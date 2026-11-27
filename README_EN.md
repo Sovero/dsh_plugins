@@ -1,4 +1,4 @@
-# DSH plugins
+﻿# DSH plugins
 
 Plugins for [DSH Desktop](https://www.deepseek.com/harness/): themes, tools and
 extensions. Every plugin lives in its own folder and is installed with the DSH
@@ -11,7 +11,7 @@ command.
 | [`dsh-client-voice-eternia`](dsh-client-voice-eternia) | "Voice of Eternia" voice input: two buttons in the composer — a microphone for dictation and a conversation button for talking out loud. Russian speech recognition, phrases sent without Enter, spoken replies with a local voice, voice histogram. Three interface languages. | 0.2.1 |
 | [`dsh-restart-buttons`](dsh-restart-buttons) | "Reload" buttons in the sidebar footer: reload the interface, or fully relaunch DSH Desktop on Windows through a detached worker. Two-step confirmation, four-sided safety fence, bilingual labels. | 1.0.0 |
 | [`dsh-veil-of-ulgard`](dsh-veil-of-ulgard) | "Veil of Ulgard" theme: a night over a dead city — towers in three planes, a veiled moon, mist, ravens and ash. A living seeker's lantern follows the pointer and drives the darkness back; ash flares up inside its light. Its own settings panel in the left column, English and Russian. Dark and light schemes. | 1.3.0 |
-| [`dsh-theme-claude-code`](dsh-theme-claude-code) | "Claude Code" theme: warm graphite instead of the blue-grey default, the coral accent `#d97757`, an ivory light scheme and code blocks in the Claude Dark terminal palette. A token layer — follows the Light / Dark / System preference, switch in Settings → General, English and Russian. | 1.0.0 |
+| [`dsh-theme-claude-code`](dsh-theme-claude-code) | "Claude Code" theme: warm graphite instead of the blue-grey default, the coral accent `#d97757`, an ivory light scheme and code blocks in the Claude Dark terminal palette. A token layer — follows the Light / Dark / System preference, switch in Settings → General, English and Russian, plus a live scheme readout. | 1.0.1 |
 
 ## Install
 

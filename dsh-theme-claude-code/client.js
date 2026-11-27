@@ -1,4 +1,4 @@
-﻿/**
+/**
  * dsh-theme-claude-code — Client half of the bundle.
  *
  * Paints the Harness with a Claude Code style palette: warm graphite surfaces,
@@ -229,10 +229,20 @@ window.__ModuleLoader__.load({
       en: {
         'row.title': 'Claude Code theme',
         'row.description': 'Warm graphite surfaces, a coral accent and an ivory light palette. Follows the light or dark scheme you picked above.',
+        'row.scheme': 'Scheme',
+        'row.system': 'system',
+        'row.light': 'Light',
+        'row.dark': 'Dark',
+        'row.pinned': 'pinned',
       },
       ru: {
         'row.title': 'Тема Claude Code',
         'row.description': 'Тёплый графит, коралловый акцент и светлая палитра цвета слоновой кости. Следует схеме «Светлая» или «Тёмная», выбранной выше.',
+        'row.scheme': 'Схема',
+        'row.system': 'система',
+        'row.light': 'Светлая',
+        'row.dark': 'Тёмная',
+        'row.pinned': 'задана вручную',
       },
     }
 
@@ -285,6 +295,50 @@ window.__ModuleLoader__.load({
       return value
     }
 
+    /**
+     * Live scheme readout for the settings row: which scheme the app paints and
+     * which one the OS asks for. The two disagree whenever the Light / Dark
+     * preference is pinned, and both move together only under "System" — which
+     * is exactly what makes an unexpected palette flip explainable instead of
+     * mysterious.
+     * @param ctx - client context owning the theme service.
+     * @returns snapshot getter plus a subscribe function for the row.
+     */
+    function createSchemeWatch(ctx) {
+      const listeners = new Set()
+      const notify = () => {
+        for (const listener of [...listeners]) {
+          try {
+            listener()
+          } catch (error) {
+            console.error('[dsh-theme-claude-code] scheme listener failed:', error)
+          }
+        }
+      }
+      const media = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-color-scheme: dark)')
+      if (media !== undefined) {
+        ctx.effect(() => {
+          media.addEventListener('change', notify)
+          return () => { media.removeEventListener('change', notify) }
+        }, 'dsh-theme-claude-code: system scheme listener')
+      }
+      ctx.effect(() => ctx.on('theme/change', notify), 'dsh-theme-claude-code: scheme readout')
+      return {
+        get() {
+          const snapshot = ctx.theme.getTheme()
+          return Object.freeze({
+            scheme: snapshot.active.colorScheme,
+            followsSystem: snapshot.preference === 'system',
+            systemScheme: media !== undefined && media.matches ? 'dark' : 'light',
+          })
+        },
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+      }
+    }
+
     const ROW_STYLE = {
       display: 'flex',
       alignItems: 'center',
@@ -305,6 +359,13 @@ window.__ModuleLoader__.load({
       fontSize: '12px',
       lineHeight: '18px',
       color: 'var(--dsw-alias-label-secondary)',
+    }
+
+    const SCHEME_STYLE = {
+      marginTop: '4px',
+      fontSize: '11px',
+      lineHeight: '16px',
+      color: 'var(--dsw-alias-label-caption)',
     }
 
     /**
@@ -375,15 +436,24 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Settings → General row: title, description, palette preview and the switch.
-     * @param props - store plus the active translate function.
+     * Settings → General row: title, description, live scheme readout, palette
+     * preview and the switch.
+     * @param props - store, scheme readout and the active translate function.
      */
-    function ThemeRow({ store, t }) {
+    function ThemeRow({ store, scheme, t }) {
       const enabled = useStoreValue(store)
+      const live = useStoreValue(scheme)
+      const label = (value) => t(value === 'dark' ? 'row.dark' : 'row.light')
+      const meta = [
+        `${t('row.scheme')}: ${label(live.scheme)}`,
+        `${t('row.system')}: ${label(live.systemScheme)}`,
+        live.followsSystem ? null : t('row.pinned'),
+      ].filter((part) => part !== null).join(' · ')
       return h('div', { style: ROW_STYLE },
         h('div', { style: { minWidth: 0 } },
           h('div', { style: TITLE_STYLE }, t('row.title')),
           h('div', { style: DESCRIPTION_STYLE }, t('row.description')),
+          h('div', { style: SCHEME_STYLE, 'data-scheme': live.scheme, 'data-system-scheme': live.systemScheme }, meta),
         ),
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '16px', flex: 'none' } },
           h(PaletteChip),
@@ -454,6 +524,7 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         const t = bindCopy(ctx)
         const store = createStore()
+        const scheme = createSchemeWatch(ctx)
         const state = { dispose: null }
 
         ctx.effect(() => {
@@ -473,7 +544,7 @@ window.__ModuleLoader__.load({
           name: 'settings.general.item',
           id: 'claude-code-theme',
           order: 12,
-        }, () => h(ThemeRow, { store, t }))), 'dsh-theme-claude-code: settings row')
+        }, () => h(ThemeRow, { store, scheme, t }))), 'dsh-theme-claude-code: settings row')
       },
     }
   },

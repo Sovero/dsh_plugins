@@ -27,6 +27,12 @@ below Appearance and Font size. The theme is on after installation; the choice
 is stored in this browser's `localStorage` (key
 `dsh.theme.claude-code.enabled`) and nothing leaves the page.
 
+Below the description the row shows a live readout:
+`Scheme: Light · system: Dark · pinned` — the first value is the scheme the app
+paints, the second is the scheme the OS asks for. If the palette changes by
+itself, this line says who moved it: the app preference (Light/Dark) or the
+system theme (under the System preference).
+
 ## Install
 
 ```bash

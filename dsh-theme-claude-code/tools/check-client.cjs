@@ -60,9 +60,13 @@ check('loader id', loaded.id === 'dsh-theme-claude-code', loaded.id)
 check('injects theme + slots', Array.isArray(mod.inject) && mod.inject.join(',') === 'theme,slots', String(mod.inject))
 
 // --- fake client context -----------------------------------------------------
-const calls = { overrides: [], disposers: [], effects: [], registers: [], locale: [] }
+const calls = { overrides: [], disposers: [], effects: [], registers: [], locale: [], events: [] }
+const listeners = new Map()
 const disposes = []
 const theme = {
+  getTheme() {
+    return { preference: 'light', active: { colorScheme: 'light', tokens: {} }, themes: [], revision: 1 }
+  },
   overrideTokens(source, tokens) {
     calls.overrides.push({ source, tokens })
     const disposer = () => { calls.disposers.push(source) }
@@ -98,6 +102,11 @@ const locale = {
 const ctx = {
   effect(setup) {
     calls.effects.push(setup())
+    return () => {}
+  },
+  on(event, listener) {
+    calls.events.push(event)
+    listeners.set(event, listener)
     return () => {}
   },
   get(name) {
@@ -169,6 +178,9 @@ check('row renders a title', rendered.includes('Claude Code') || rendered.includ
 check('row has role=switch', rendered.includes('role="switch"'), rendered.slice(0, 200))
 check('switch reports its state', /aria-checked="(true|false)"/u.test(rendered))
 check('row has a description', rendered.includes('Тёплый графит') || rendered.includes('Warm graphite'))
+check('row reports the live scheme', rendered.includes('Схема') && rendered.includes('Светлая'), rendered.slice(0, 300))
+check('scheme line carries data attributes', rendered.includes('data-scheme=\"light\"'), rendered.slice(0, 300))
+check('theme/change is observed', calls.events.includes('theme/change'), JSON.stringify(calls.events))
 check('row renders a button (switch track)', rendered.includes('<button'), rendered.slice(0, 160))
 
 // Toggle chain: off retracts the layer, on stacks a fresh one.

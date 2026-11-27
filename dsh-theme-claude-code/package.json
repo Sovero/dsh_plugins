@@ -1,53 +1,53 @@
-{
-  "name": "dsh-theme-claude-code",
-  "version": "1.0.0",
-  "type": "module",
-  "description": "Claude Code style theme for DeepSeek Harness: warm graphite surfaces, coral accent, ivory light palette.",
-  "license": "MIT",
-  "author": "Sovero",
-  "keywords": [
-    "dsh",
-    "dsh-plugin",
-    "dsh-bundle",
-    "theme",
-    "claude-code",
-    "palette"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Sovero/dsh_plugins.git",
-    "directory": "dsh-theme-claude-code"
-  },
-  "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
-    "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
-  },
-  "files": [
-    "index.js",
-    "client.js",
-    "cordis.patch.yml",
-    "locale/*.json",
-    "icon.svg",
-    "README.md",
-    "README_EN.md",
-    "PLAN.md",
-    "CHANGELOG.md",
-    "LICENSE",
-    "docs"
-  ],
-  "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    },
-    "client": {
-      "platform": "web",
-      "immediately": true,
-      "inject": [
-        "@deepseek-ai/dsh-client-ui-theme",
-        "@deepseek-ai/dsh-client-ui-slots"
-      ]
-    }
-  }
+﻿{
+    "name":  "dsh-theme-claude-code",
+    "version":  "1.0.1",
+    "type":  "module",
+    "description":  "Claude Code style theme for DeepSeek Harness: warm graphite surfaces, coral accent, ivory light palette.",
+    "license":  "MIT",
+    "author":  "Sovero",
+    "keywords":  [
+                     "dsh",
+                     "dsh-plugin",
+                     "dsh-bundle",
+                     "theme",
+                     "claude-code",
+                     "palette"
+                 ],
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://github.com/Sovero/dsh_plugins.git",
+                       "directory":  "dsh-theme-claude-code"
+                   },
+    "exports":  {
+                    ".":  "./index.js",
+                    "./client":  "./client.js",
+                    "./locale/*.json":  "./locale/*.json",
+                    "./icon":  "./icon.svg"
+                },
+    "files":  [
+                  "index.js",
+                  "client.js",
+                  "cordis.patch.yml",
+                  "locale/*.json",
+                  "icon.svg",
+                  "README.md",
+                  "README_EN.md",
+                  "PLAN.md",
+                  "CHANGELOG.md",
+                  "LICENSE",
+                  "docs"
+              ],
+    "dsh":  {
+                "bundle":  {
+                               "patch":  "./cordis.patch.yml"
+                           },
+                "client":  {
+                               "platform":  "web",
+                               "immediately":  true,
+                               "inject":  [
+                                              "@deepseek-ai/dsh-client-ui-theme",
+                                              "@deepseek-ai/dsh-client-ui-slots"
+                                          ]
+                           }
+            }
 }

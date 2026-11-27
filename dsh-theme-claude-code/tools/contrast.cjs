@@ -1,4 +1,4 @@
-// WCAG contrast audit for the theme tokens, against the surfaces they land on.
+﻿// WCAG contrast audit for the theme tokens, against the surfaces they land on.
 // Loads client.js through the same fake loader as check-client.cjs, then scores
 // the text tiers, state colours and filled controls in both palettes.
 //
@@ -29,8 +29,12 @@ const factory = loaded.factory((name) => {
 let captured = null
 factory.apply({
   effect: (setup) => { setup() },
+  on: () => () => {},
   get: () => undefined,
-  theme: { overrideTokens: (name, tokens) => { captured = tokens; return () => {} } },
+  theme: {
+    getTheme: () => ({ preference: 'light', active: { colorScheme: 'light', tokens: {} }, themes: [], revision: 1 }),
+    overrideTokens: (name, tokens) => { captured = tokens; return () => {} },
+  },
   slots: { inject: () => () => {}, register: () => () => {} },
 })
 
