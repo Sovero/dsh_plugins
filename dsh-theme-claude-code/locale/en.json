@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Claude Code theme",
+    "description": "Repaints the Harness in the Claude Code palette: warm graphite surfaces, a coral accent, an ivory light mode and terminal-warm code blocks. It is a token layer, so it follows the Light / Dark / System preference instead of replacing it. Toggle it in Settings → General; the choice is stored in this browser. Turning it off restores the stock palette immediately, and no data leaves the page."
+  }
+}

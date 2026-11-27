@@ -11,6 +11,7 @@
 | [`dsh-client-voice-eternia`](dsh-client-voice-eternia) | Голосовой ввод «Голос Этернии»: две кнопки на панели ввода — микрофон для диктовки и кнопка разговора для беседы голосом. Распознавание русской речи, отправка фраз без Enter, озвучка ответа локальным голосом, гистограмма голоса. Три языка интерфейса. | 0.2.1 |
 | [`dsh-restart-buttons`](dsh-restart-buttons) | Кнопки «перезагрузка» в подвале боковой панели: перезагрузка интерфейса и полный перезапуск DSH Desktop на Windows через отвязанный воркер. Двухшаговое подтверждение, четырёхсторонний забор безопасности, двуязычные подписи. | 1.0.0 |
 | [`dsh-veil-of-ulgard`](dsh-veil-of-ulgard) | Тема «Покров Ульгарда»: ночь над мёртвым городом — башни в три плана, луна за покровом, мгла, вороны и пепел. Живой фонарь искателя идёт за курсором, разгоняет тьму, и пепел в его свету разгорается. Выразительная луна с кратерами, свет в окнах, слои мрака. Своя панель настроек в левой колонке, русский и английский. Тёмная и светлая схемы. | 1.3.0 |
+| [`dsh-theme-claude-code`](dsh-theme-claude-code) | Тема «Claude Code»: тёплый графит вместо синевато-серого, коралловый акцент `#d97757`, светлая схема цвета слоновой кости и код-блоки в палитре терминала Claude Dark. Слой токенов — следует настройке «Светлая / Тёмная / Системная», переключатель в «Настройках → Общие», русский и английский. | 1.0.0 |
 
 ## Моды Claude Code
 
@@ -30,6 +31,7 @@ dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-ocean-theme
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-client-voice-eternia
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-restart-buttons
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-veil-of-ulgard
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-theme-claude-code
 ```
 
 После установки перезапустите DSH Desktop: хост собирает конфигурацию профиля
@@ -44,6 +46,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-ocean-theme
 dsh plugin --profile web add /absolute/path/to/dsh-client-voice-eternia
 dsh plugin --profile web add /absolute/path/to/dsh-restart-buttons
 dsh plugin --profile web add /absolute/path/to/dsh-veil-of-ulgard
+dsh plugin --profile web add /absolute/path/to/dsh-theme-claude-code
 ```
 
 ## Лицензия
