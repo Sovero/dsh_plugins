@@ -1,4 +1,4 @@
-# `dsh-poslanik-deep-space` — Deep Space theme
+﻿# `dsh-poslanik-deep-space` — Deep Space theme
 
 A deep-space theme for DSH Web. Behind the interface text: twinkling stars in three
 depth layers, drifting nebulae, planets with a terminator and a ring, ships that
@@ -144,6 +144,12 @@ the pace without breaking the rule.
   background will hide it. The plugin clears full-viewport opaque backdrops it
   can find, and only their background — never `position` or `z-index` of foreign
   nodes.
+
+## Colour scheme
+
+The theme is always dark: in a light host scheme it re-applies the dark token set
+and the dark-scheme attribute after every host write, so the composer, menus and
+dialogs never stay white over the space scene.
 
 ## Install
 

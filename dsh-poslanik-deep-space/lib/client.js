@@ -4161,6 +4161,60 @@ html[${THEME_ATTR}] .pds-popover-body .pds-settings {
         const { layer, canvas } = installLayer()
         document.documentElement.setAttribute(THEME_ATTR, '')
 
+        // Тема не имеет светлой схемы: космос всегда тёмный. Но хост в светлой
+        // схеме подставляет светлый набор токенов и не ставит атрибут тёмной
+        // схемы, поэтому всё, что тема не перекрыла своим списком (композер,
+        // меню, диалоги), оставалось белым на тёмной сцене. Здесь тёмный набор
+        // и атрибут возвращаются после каждой записи хоста: только так светлая
+        // схема выглядит как космос, а не как белый лист со звёздами.
+        let observer = null
+        let scheduled = false
+        let enforcing = false
+        const forceTokens = () => {
+          for (const target of [document.documentElement, document.body]) {
+            for (const [name, value] of Object.entries(TOKENS)) target.style.setProperty(name, value)
+          }
+        }
+        const enforce = () => {
+          if (enforcing) return
+          enforcing = true
+          try {
+            if (observer !== null) observer.disconnect()
+            forceTokens()
+            if (!document.body.hasAttribute('data-ds-dark-theme')) document.body.setAttribute('data-ds-dark-theme', '')
+          } finally {
+            if (observer !== null) {
+              observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style'] })
+            }
+            enforcing = false
+          }
+        }
+        const schedule = () => {
+          if (scheduled) return
+          scheduled = true
+          window.requestAnimationFrame(() => {
+            scheduled = false
+            enforce()
+          })
+        }
+        observer = new MutationObserver((records) => {
+          if (enforcing) return
+          for (const record of records) {
+            if (record.type !== 'attributes') continue
+            if (record.attributeName === 'data-ds-dark-theme' && !document.body.hasAttribute('data-ds-dark-theme')) {
+              schedule()
+              return
+            }
+            if (record.attributeName === 'style') {
+              schedule()
+              return
+            }
+          }
+        })
+        observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style'] })
+        enforce()
+        const stopEnforce = typeof ctx.on === 'function' ? ctx.on('theme/change', schedule) : () => {}
+
         space.canvas = canvas
         space.context = canvas.getContext('2d', { alpha: true })
         space.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
@@ -4245,6 +4299,11 @@ html[${THEME_ATTR}] .pds-popover-body .pds-settings {
           window.removeEventListener('resize', onResize)
           document.removeEventListener('visibilitychange', onVisibility)
           layer.remove()
+          observer.disconnect()
+          stopEnforce()
+          if (document.documentElement.dataset.dsThemeSource === 'light' && document.body.hasAttribute('data-ds-dark-theme')) {
+            document.body.removeAttribute('data-ds-dark-theme')
+          }
           tokens.restore()
           style?.remove()
           document.documentElement.removeAttribute(THEME_ATTR)
