@@ -30,16 +30,19 @@ const STATE = `(() => {
   }
 })()`
 
-/** Click the "Включить" button of one theme card by its title. */
-const ENABLE_THEME = `(title) => {
+/** Flip the switch of one card (theme or the stock card) by its title. */
+const TOGGLE_CARD = `(title) => {
   const cards = [...document.querySelectorAll('div')].filter((element) => {
     const label = (element.innerText || '').trim()
     return label.startsWith(title) && label.length < 240
   })
   const sorted = cards.sort((left, right) => left.innerText.length - right.innerText.length)
   for (const card of sorted) {
-    const button = [...card.querySelectorAll('button')].find((b) => ['Применить', 'Включить', 'Apply', 'Enable'].includes((b.innerText || '').trim()))
-    if (button) { button.click(); return title }
+    const toggle = card.querySelector('[role="switch"]')
+    if (!toggle) continue
+    const before = toggle.getAttribute('aria-checked')
+    toggle.click()
+    return { title, before }
   }
   return null
 }`
@@ -62,18 +65,30 @@ async function main() {
     report.steps.push({ step: 'initial', state: await gui.cdp.evaluate(STATE) })
     report.beforeShot = await gui.shot('hub-before')
 
-    const toOcean = await gui.cdp.evaluate(`(${ENABLE_THEME})('Океан')`)
-    report.steps.push({ step: 'click-ocean', clicked: toOcean })
+    const toOcean = await gui.cdp.evaluate(`(${TOGGLE_CARD})('Океан')`)
+    report.steps.push({ step: 'toggle-ocean', toggled: toOcean })
     await sleep(6000)
     await reopen(gui)
     report.steps.push({ step: 'after-ocean', state: await gui.cdp.evaluate(STATE) })
     report.oceanShot = await gui.shot('hub-ocean')
 
-    const toClaude = await gui.cdp.evaluate(`(${ENABLE_THEME})('Claude Code')`)
-    report.steps.push({ step: 'click-claude', clicked: toClaude })
+    const toClaude = await gui.cdp.evaluate(`(${TOGGLE_CARD})('Claude Code')`)
+    report.steps.push({ step: 'toggle-claude', toggled: toClaude })
     await sleep(6000)
     await reopen(gui)
     report.steps.push({ step: 'after-claude', state: await gui.cdp.evaluate(STATE) })
+
+    const toStock = await gui.cdp.evaluate(`(${TOGGLE_CARD})('Стандартное оформление DSH')`)
+    report.steps.push({ step: 'toggle-stock', toggled: toStock })
+    await sleep(6000)
+    await reopen(gui)
+    report.steps.push({ step: 'after-stock', state: await gui.cdp.evaluate(STATE) })
+
+    const backToClaude = await gui.cdp.evaluate(`(${TOGGLE_CARD})('Claude Code')`)
+    report.steps.push({ step: 'toggle-claude-back', toggled: backToClaude })
+    await sleep(6000)
+    await reopen(gui)
+    report.steps.push({ step: 'after-claude-back', state: await gui.cdp.evaluate(STATE) })
     report.claudeShot = await gui.shot('hub-claude')
 
     console.log(JSON.stringify(report, null, 1))

@@ -68,7 +68,7 @@ window.__ModuleLoader__.load({
         'page.retry': 'Повторить',
         'page.loading': 'Смотрю установленные плагины…',
         'page.error': 'Не удалось получить состояние плагинов',
-        'page.hint': 'Тема применяется после перезагрузки страницы — это делает сам Harness, загружая клиентский модуль темы.',
+        'page.hint': 'Переключатель включает выбранную тему и гасит остальные. Страница перезагрузится — клиентский модуль темы загружается при старте.',
         'page.stockTitle': 'Стандартное оформление DSH',
         'page.stockDescription': 'Отключить все темы Sovero и вернуть штатную палитру.',
         'page.stockAction': 'Вернуть штатное',
@@ -101,7 +101,7 @@ window.__ModuleLoader__.load({
         'page.retry': 'Retry',
         'page.loading': 'Reading installed plugins…',
         'page.error': 'Could not read the plugin state',
-        'page.hint': 'A theme applies after the page reloads — the Harness loads a theme client module at boot.',
+        'page.hint': 'The switch turns one theme on and the rest off. The page reloads — a theme client module loads at boot.',
         'page.stockTitle': 'Stock DSH appearance',
         'page.stockDescription': 'Turn every Sovero theme off and return to the shipped palette.',
         'page.stockAction': 'Use stock look',
@@ -173,8 +173,48 @@ window.__ModuleLoader__.load({
       })))
     }
 
+    /** `role="switch"` toggle: one theme on, the rest off. */
+    function Switch({ checked, busy, label, onChange }) {
+      return h('button', {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': checked,
+        'aria-label': label,
+        disabled: busy === true,
+        onClick: () => { if (busy !== true) onChange(!checked) },
+        style: {
+          position: 'relative',
+          flex: 'none',
+          width: '36px',
+          height: '20px',
+          padding: 0,
+          border: 'none',
+          borderRadius: '999px',
+          cursor: busy === true ? 'default' : 'pointer',
+          background: checked
+            ? 'var(--dsw-alias-state-business-primary)'
+            : 'var(--dsw-alias-state-idle-primary)',
+          boxShadow: 'inset 0 0 0 1px var(--dsw-alias-border-l3)',
+          opacity: busy === true ? 0.6 : 1,
+          transition: 'background-color 120ms ease',
+        },
+      }, h('span', {
+        'aria-hidden': true,
+        style: {
+          position: 'absolute',
+          top: '2px',
+          left: checked ? '18px' : '2px',
+          width: '16px',
+          height: '16px',
+          borderRadius: '999px',
+          background: 'var(--dsw-alias-switch-thumb)',
+          boxShadow: '0 1px 2px rgba(20, 20, 19, 0.28)',
+          transition: 'left 120ms ease',
+        },
+      }))
+    }
     /** One card per theme plus the stock option. */
-    function Card({ title, description, chips, badge, badgeTone, actionLabel, ariaAction, busy, onAction, actionTone }) {
+    function Card({ title, description, chips, badge, badgeTone, toggle, actionLabel, ariaAction, busy, onAction, actionTone }) {
       return h('div', {
         role: 'listitem',
         style: {
@@ -204,6 +244,12 @@ window.__ModuleLoader__.load({
               }, badge),
             ),
           ),
+          toggle === undefined ? null : h(Switch, {
+            checked: toggle.checked,
+            busy: busy === true,
+            label: toggle.label,
+            onChange: toggle.onChange,
+          }),
         ),
         h('div', { style: { fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, description),
         actionLabel === undefined ? null : h('div', { style: { marginTop: 'auto' } },
@@ -325,9 +371,14 @@ window.__ModuleLoader__.load({
               : t('state.off')
           const actionLabel = theme.installed === false
             ? (busy ? t('state.installing') : t('state.install'))
-            : theme.enabled
-              ? undefined
-              : (busy ? t('state.applying') : t('state.enable'))
+            : undefined
+          const toggle = theme.installed === false
+            ? undefined
+            : {
+                checked: theme.enabled,
+                label: t('theme.' + theme.id + '.name'),
+                onChange: (next) => { controller.apply(next ? theme.id : null) },
+              }
           return h(Card, {
             key: theme.id,
             title: t('theme.' + theme.id + '.name'),
@@ -336,9 +387,10 @@ window.__ModuleLoader__.load({
             badge,
             badgeTone: theme.enabled ? 'active' : 'plain',
             busy,
+            toggle,
             actionLabel,
             ariaAction: actionLabel === undefined ? undefined : actionLabel + ': ' + t('theme.' + theme.id + '.name'),
-            actionTone: theme.enabled ? 'plain' : 'primary',
+            actionTone: 'primary',
             onAction: () => { controller.apply(theme.id) },
           })
         })),
@@ -349,9 +401,11 @@ window.__ModuleLoader__.load({
             badge: stock ? t('page.stockActive') : undefined,
             badgeTone: stock ? 'active' : 'plain',
             busy: state.busy === 'stock',
-            actionLabel: stock ? undefined : (state.busy === 'stock' ? t('state.applying') : t('page.stockAction')),
-            actionTone: 'plain',
-            onAction: () => { controller.apply(null) },
+            toggle: {
+              checked: stock,
+              label: t('page.stockTitle'),
+              onChange: (next) => { if (next) controller.apply(null) },
+            },
           }),
         ),
         h('div', { style: { fontSize: '11px', lineHeight: '16px', color: 'var(--dsw-alias-label-caption)' } }, t('page.hint')),

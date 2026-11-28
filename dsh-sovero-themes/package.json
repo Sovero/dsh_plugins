@@ -1,6 +1,6 @@
 {
   "name": "dsh-sovero-themes",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "module",
   "description": "One place for every Sovero theme in DeepSeek Harness: a left-menu panel lists the installed themes, switches them on and off, and installs missing ones from GitHub.",
   "license": "MIT",
