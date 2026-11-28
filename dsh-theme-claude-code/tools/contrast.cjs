@@ -1,4 +1,4 @@
-﻿// WCAG contrast audit for the theme tokens, against the surfaces they land on.
+// WCAG contrast audit for the theme tokens, against the surfaces they land on.
 // Loads client.js through the same fake loader as check-client.cjs, then scores
 // the text tiers, state colours and filled controls in both palettes.
 //

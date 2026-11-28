@@ -1,4 +1,4 @@
-﻿// Dump the live GUI's clickable inventory so scripted flows can target real labels.
+// Dump the live GUI's clickable inventory so scripted flows can target real labels.
 // usage: node tools/probe.cjs
 const { open } = require('./gui.cjs')
 

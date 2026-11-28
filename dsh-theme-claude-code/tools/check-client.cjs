@@ -1,4 +1,4 @@
-﻿// Offline harness for the client half of dsh-theme-claude-code.
+// Offline harness for the client half of dsh-theme-claude-code.
 // Loads client.js under a fake module loader + fake Cordis context, then checks
 // the token layer shape, the settings-row registration and the toggle path.
 // usage: node tools/check-client.cjs

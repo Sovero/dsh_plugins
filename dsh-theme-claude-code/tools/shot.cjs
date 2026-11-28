@@ -1,4 +1,4 @@
-﻿// Live verification for dsh-theme-claude-code against the running Harness GUI.
+// Live verification for dsh-theme-claude-code against the running Harness GUI.
 // Exercises the installed plugin end to end in both colour schemes:
 //   - the palette is applied to the real page,
 //   - the Settings → General row renders beside Appearance,

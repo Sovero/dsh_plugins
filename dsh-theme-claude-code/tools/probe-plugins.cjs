@@ -1,4 +1,4 @@
-﻿// Inspect the installed bundle's row on the Plugins page: title, description, icon.
+// Inspect the installed bundle's row on the Plugins page: title, description, icon.
 // usage: node tools/probe-plugins.cjs
 const { open, sleep } = require('./gui.cjs')
 

@@ -1,4 +1,4 @@
-﻿// Shared headless-Chrome driver for the theme plugin's live checks.
+// Shared headless-Chrome driver for the theme plugin's live checks.
 // Mints the browser-session cookie from the stored DSH credential, so the GUI
 // opens authenticated without touching the user's own browser profile.
 // usage: const gui = await require('./gui.cjs').open()
