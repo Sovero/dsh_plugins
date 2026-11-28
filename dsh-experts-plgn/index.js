@@ -1,0 +1,777 @@
+/**
+ * dsh_experts_plgn — Host half.
+ *
+ * The «Эксперты» panel is a Client page, but its data and its one model call
+ * belong to the Host:
+ *
+ * - one authenticated JSON bridge (`POST /api/dsh-experts-plgn/rpc`) backed by
+ *   the same store the `experts` agent tool uses;
+ * - the "improve with a neural network" action, which streams one model call
+ *   through `ctx.llm` and returns plain text to the form;
+ * - a compact `experts` tool so an agent can read and curate the catalog.
+ *
+ * The bridge is an exact Web route, so it participates in the same browser
+ * authentication as every other `/api` endpoint (`ctx.connection.admit`) and
+ * refuses cross-site requests. No credential of its own is stored.
+ *
+ * @module dsh_experts_plgn
+ */
+
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import {
+  CatalogError,
+  DIRECTIONS,
+  LIMITS,
+  createStore,
+  normalizeExpert,
+  normalizeGroup,
+} from './store.js'
+import { buildImprovePrompt, sanitizeModelText } from './improve.js'
+import { createRoleStore } from './roles.js'
+import { buildRolePrompt } from './role-prompt.js'
+
+/** Exact bridge path; Registered as one `exact` Web route. */
+const RPC_PATH = '/api/dsh-experts-plgn/rpc'
+
+/** JSON body ceiling for one bridge request. */
+const MAX_BODY_BYTES = 256 * 1024
+
+/** Streaming call ceiling for the description generator. */
+const IMPROVE_TIMEOUT_MS = 180_000
+
+/** Plugin display name used by the Host half; the bundle keeps its own meta. */
+export const name = 'dsh_experts_plgn'
+
+/** Web server and tool registry are hard requirements; model and defaults are optional. */
+export const inject = ['webServer', 'tools']
+
+/** @param {unknown} value @returns {string} */
+function text(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** @returns {string} the DSH data home. */
+function dshHome() {
+  const configured = text(process.env.DSH_HOME)
+  return configured === '' ? join(homedir(), '.dsh') : configured
+}
+
+/**
+ * Resolve the stored selection for one session against the live catalog.
+ * A missing, disabled or deleted target resolves to `null`, so the prompt and
+ * the composer label fall back to "no role" without touching the record.
+ *
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @returns {{ kind: 'expert', expert: any } | { kind: 'group', group: any, members: any[] } | null}
+ */
+function resolveRole(store, roles, sessionId) {
+  const selection = roles.get(sessionId)
+  if (selection === null) return null
+  const data = store.state()
+  if (selection.kind === 'expert') {
+    const expert = data.experts.find((entry) => entry.id === selection.id && entry.enabled !== false)
+    return expert === undefined ? null : { kind: 'expert', expert }
+  }
+  const group = data.groups.find((entry) => entry.id === selection.id && entry.enabled !== false)
+  if (group === undefined) return null
+  const byId = new Map(data.experts.map((entry) => [entry.id, entry]))
+  const members = group.expertIds.map((id) => byId.get(id)).filter((entry) => entry !== undefined)
+  return { kind: 'group', group, members }
+}
+
+/**
+ * Project a resolved role for the composer.
+ * @param {ReturnType<typeof resolveRole>} selection
+ * @returns {Record<string, unknown> | null}
+ */
+function roleSelectionView(selection) {
+  if (selection === null) return null
+  if (selection.kind === 'expert') {
+    return {
+      kind: 'expert',
+      id: selection.expert.id,
+      name: selection.expert.name,
+      direction: selection.expert.direction,
+      icon: selection.expert.icon,
+    }
+  }
+  return {
+    kind: 'group',
+    id: selection.group.id,
+    name: selection.group.name,
+    icon: selection.group.icon,
+    memberCount: selection.members.length,
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function requireSessionId(value) {
+  const id = text(value)
+  if (id === '') throw new CatalogError('session-required', 'Не указан диалог для выбранной роли.')
+  if (id.length > 200) throw new CatalogError('session-invalid', 'Некорректный идентификатор диалога.')
+  return id
+}
+
+/**
+ * Prompt block for one session, read afresh on every assembly so a role change
+ * applies to the next model step without a restart.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @returns {string}
+ */
+function rolePromptForSession(store, roles, sessionId) {
+  return buildRolePrompt(resolveRole(store, roles, sessionId))
+}
+
+/**
+ * Resolve the catalog document path: `<DSH_HOME>/experts-plgn/data.json`.
+ * @returns {string}
+ */
+export function resolveDataFile() {
+  return join(dshHome(), 'experts-plgn', 'data.json')
+}
+
+/**
+ * Write one JSON response.
+ * @param {import('node:http').ServerResponse} response
+ * @param {number} status
+ * @param {unknown} body
+ */
+function sendJson(response, status, body) {
+  const payload = JSON.stringify(body)
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'referrer-policy': 'no-referrer',
+    'x-content-type-options': 'nosniff',
+  })
+  response.end(payload)
+}
+
+/**
+ * Read and parse one bounded JSON request body.
+ * @param {import('node:http').IncomingMessage} request
+ * @returns {Promise<Record<string, unknown>>}
+ */
+async function readJsonBody(request) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of request) {
+    const buffer = /** @type {Buffer} */ (chunk)
+    size += buffer.length
+    if (size > MAX_BODY_BYTES) throw new CatalogError('body-too-large', 'Слишком большой запрос.')
+    chunks.push(buffer)
+  }
+  if (size === 0) return {}
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    return parsed !== null && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    throw new CatalogError('bad-json', 'Некорректный JSON в запросе.')
+  }
+}
+
+/**
+ * Decide whether a bridge request may run.
+ *
+ * The exact route matches before the `/api` prefix owner, so admission is not
+ * inherited: ask the connection service for the same browser-authentication
+ * decision, and refuse cross-site requests first.
+ *
+ * @param {import('cordis').Context} ctx
+ * @param {import('node:http').IncomingMessage} request
+ * @returns {number | undefined} rejection status, or undefined when admitted.
+ */
+function rejectionOf(ctx, request) {
+  const headers = /** @type {Record<string, string | string[] | undefined>} */ (request.headers)
+  if (headers['sec-fetch-site'] === 'cross-site') return 403
+  const origin = headers.origin
+  if (typeof origin === 'string' && origin !== '') {
+    try {
+      if (new URL(origin).host !== headers.host) return 403
+    } catch {
+      return 403
+    }
+  }
+  const connection = ctx.get('connection')
+  if (connection === undefined || connection === null) return 503
+  try {
+    if (typeof connection.admit === 'function') {
+      const admission = connection.admit(/** @type {never} */ (request))
+      if (admission !== null && typeof admission === 'object' && 'rejection' in admission) {
+        return typeof admission.rejection === 'number' ? admission.rejection : 503
+      }
+      return admission !== null && typeof admission === 'object' && 'peer' in admission ? undefined : 503
+    }
+    if (typeof connection.requestRejection === 'function') {
+      const rejection = connection.requestRejection(/** @type {never} */ (request))
+      return typeof rejection === 'number' ? rejection : undefined
+    }
+    return 503
+  } catch {
+    return 503
+  }
+}
+
+/**
+ * Resolve the provider/model used by the description generator: the deployment
+ * default first, then the first advertised model of any registered provider.
+ * @param {import('cordis').Context} ctx
+ * @param {any} llm
+ * @returns {Promise<{ provider: string, model: string }>}
+ */
+async function resolveImproveRoute(ctx, llm) {
+  try {
+    const selection = ctx.get('agentDefaultModel')?.currentSelection?.()
+    if (
+      selection !== null &&
+      typeof selection === 'object' &&
+      typeof selection.provider === 'string' &&
+      selection.provider !== '' &&
+      typeof selection.model === 'string' &&
+      selection.model !== ''
+    ) {
+      return { provider: selection.provider, model: selection.model }
+    }
+  } catch {
+    // Fall through to the provider directory.
+  }
+  const providers = await Promise.resolve(llm.listProviders())
+  for (const provider of Array.isArray(providers) ? providers : []) {
+    const id = typeof provider?.id === 'string' ? provider.id : ''
+    if (id === '') continue
+    try {
+      const models = await llm.listModels(id)
+      const model = Array.isArray(models) ? models.find((entry) => typeof entry?.id === 'string' && entry.id !== '') : undefined
+      if (model !== undefined) return { provider: id, model: model.id }
+    } catch {
+      // Try the next provider.
+    }
+  }
+  throw new CatalogError(
+    'no-model',
+    'Не найдена модель по умолчанию. Выберите модель в настройках DSH и повторите.',
+  )
+}
+
+/**
+ * Turn a terminal stream reason into a user-facing message.
+ * @param {any} reason
+ * @returns {string}
+ */
+function describeFinish(reason) {
+  if (reason?.kind === 'aborted') return 'Запрос к модели отменён или превысил время ожидания.'
+  if (reason?.kind === 'max-tokens') {
+    return 'Модель израсходовала лимит ответа и не успела написать описание. Попробуйте ещё раз.'
+  }
+  const message = typeof reason?.failure?.message === 'string' ? reason.failure.message : ''
+  const code = typeof reason?.failure?.code === 'string' ? reason.failure.code : ''
+  const status = typeof reason?.failure?.status === 'number' ? ` (HTTP ${reason.failure.status})` : ''
+  if (message !== '') return `Модель вернула ошибку${code === '' ? '' : ` ${code}`}: ${message}`
+  return `Модель завершила ответ с ошибкой (${String(reason?.kind ?? 'unknown')}${code === '' ? '' : `, ${code}`}${status}).`
+}
+
+/**
+ * Generate or improve one expert description with the configured model.
+ * @param {import('cordis').Context} ctx
+ * @param {{ name?: unknown, direction?: unknown, description?: unknown }} payload
+ * @returns {Promise<{ text: string, provider: string, model: string }>}
+ */
+async function improveDescription(ctx, payload) {
+  const name = text(payload?.name)
+  const direction = text(payload?.direction)
+  const description = text(payload?.description)
+  if (name === '') throw new CatalogError('name-required', 'Сначала укажите имя эксперта.')
+  if (direction === '') throw new CatalogError('direction-required', 'Сначала укажите направление эксперта.')
+  const llm = ctx.get('llm')
+  if (llm === undefined || llm === null || typeof llm.stream !== 'function') {
+    throw new CatalogError('llm-unavailable', 'Сервис моделей недоступен в этом профиле DSH.')
+  }
+  const route = await resolveImproveRoute(ctx, llm)
+  const controller = new AbortController()
+  const timer = setTimeout(() => { controller.abort() }, IMPROVE_TIMEOUT_MS)
+  let output = ''
+  /** @type {any} */
+  let terminalFailure
+  try {
+    const stream = llm.stream({
+      provider: route.provider,
+      model: route.model,
+      messages: [{ role: 'user', content: [{ type: 'text', text: buildImprovePrompt({ name, direction, description }) }] }],
+      maxTokens: 12000,
+      temperature: 0.6,
+      signal: controller.signal,
+    })
+    for await (const chunk of stream) {
+      if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') output += chunk.text
+      else if (chunk?.type === 'finish' && chunk.reason?.kind !== 'stop') terminalFailure = chunk.reason
+    }
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new CatalogError('timeout', 'Модель не ответила за 180 секунд. Попробуйте ещё раз.')
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new CatalogError('model-failed', `Не удалось получить ответ модели: ${detail}`)
+  } finally {
+    clearTimeout(timer)
+  }
+  // A reasoning model can hit the output cap after producing an acceptable
+  // description; keep that text. Any other terminal failure is reported.
+  if (terminalFailure !== undefined && !(terminalFailure.kind === 'max-tokens' && output.trim() !== '')) {
+    throw new CatalogError('model-failed', describeFinish(terminalFailure))
+  }
+  const generated = sanitizeModelText(output)
+  if (generated === '') throw new CatalogError('empty-result', 'Модель вернула пустой ответ. Попробуйте ещё раз.')
+  return { text: generated, provider: route.provider, model: route.model }
+}
+
+/**
+ * Cursor-readable summary of one expert for the agent tool.
+ * @param {import('./store.js').Expert} expert
+ * @param {import('./store.js').Group[]} groups
+ * @returns {Record<string, unknown>}
+ */
+function expertView(expert, groups) {
+  return {
+    id: expert.id,
+    name: expert.name,
+    direction: expert.direction,
+    icon: expert.icon,
+    description: expert.description,
+    enabled: expert.enabled !== false,
+    updatedAt: expert.updatedAt,
+    groups: groups.filter((group) => group.expertIds.includes(expert.id)).map((group) => group.name),
+  }
+}
+
+/**
+ * Build the `experts` agent tool definition.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @returns {any}
+ */
+function makeExpertsTool(store, roles) {
+  return {
+    name: 'experts',
+    description:
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use it to pick specialists for a task, inspect team compositions, or add/update/remove experts and groups the user asks for.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: [
+            'list',
+            'get',
+            'create_expert',
+            'update_expert',
+            'delete_expert',
+            'create_group',
+            'update_group',
+            'delete_group',
+          ],
+          description: 'Operation to run.',
+        },
+        id: { type: 'string', description: 'Expert or group id for get/update/delete.' },
+        name: { type: 'string', description: 'Expert or group name (max 80 characters).' },
+        direction: { type: 'string', description: 'Expert direction (max 60 characters), for example «1С» or «Аналитика».' },
+        icon: { type: 'string', description: 'Face or group icon id from the shipped set (face-1…face-36, group-1…group-48). Omit to keep the current icon or pick a stable default.' },
+        description: { type: 'string', description: 'Expert or group role brief in Russian (max 12000 characters).' },
+        expertIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Group member ids. Omit on update to keep the current members.',
+        },
+        enabled: {
+          type: 'boolean',
+          description: 'Whether the composer role picker offers this expert or group.',
+        },
+        query: { type: 'string', description: 'Case-insensitive filter over names, directions and descriptions, for list.' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'string' },
+      render(_args, value) {
+        return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }]
+      },
+    },
+    /**
+     * @param {Record<string, any>} args
+     * @returns {Promise<string>}
+     */
+    async execute(args) {
+      const action = text(args?.action)
+      try {
+        const state = () => store.state()
+        if (action === 'list') {
+          const query = text(args?.query).toLocaleLowerCase('ru')
+          const data = store.state()
+          const match = (value) => query === '' || value.toLocaleLowerCase('ru').includes(query)
+          const experts = data.experts
+            .filter((expert) => match(expert.name) || match(expert.direction) || match(expert.description))
+            .map((expert) => ({
+              id: expert.id,
+              name: expert.name,
+              direction: expert.direction,
+              description: expert.description.length > 220 ? `${expert.description.slice(0, 219)}…` : expert.description,
+              enabled: expert.enabled !== false,
+              groups: data.groups.filter((group) => group.expertIds.includes(expert.id)).map((group) => group.name),
+            }))
+          const groups = data.groups
+            .filter((group) => match(group.name) || match(group.description))
+            .map((group) => ({
+              id: group.id,
+              name: group.name,
+              description: group.description,
+              enabled: group.enabled !== false,
+              memberCount: group.expertIds.length,
+              members: group.expertIds
+                .map((expertId) => data.experts.find((expert) => expert.id === expertId)?.name)
+                .filter((entry) => typeof entry === 'string'),
+            }))
+          return JSON.stringify({ ok: true, experts, groups, totalExperts: data.experts.length, totalGroups: data.groups.length })
+        }
+        if (action === 'get') {
+          const id = text(args?.id)
+          const data = store.state()
+          const expert = data.experts.find((entry) => entry.id === id)
+          if (expert !== undefined) return JSON.stringify({ ok: true, expert: expertView(expert, data.groups) })
+          const group = data.groups.find((entry) => entry.id === id)
+          if (group !== undefined) {
+            return JSON.stringify({
+              ok: true,
+              group: {
+                ...group,
+                members: group.expertIds
+                  .map((expertId) => data.experts.find((entry) => entry.id === expertId))
+                  .filter(Boolean)
+                  .map((entry) => ({ id: entry.id, name: entry.name, direction: entry.direction, icon: entry.icon })),
+              },
+            })
+          }
+          return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Эксперт или группа с таким id не найдены.' } })
+        }
+        if (action === 'create_expert' || action === 'update_expert') {
+          let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, description: args?.description }
+          if (action === 'update_expert') {
+            const id = text(args?.id)
+            const current = state().experts.find((entry) => entry.id === id)
+            if (current === undefined) {
+              return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Эксперт не найден.' } })
+            }
+            draft = {
+              name: args?.name ?? current.name,
+              direction: args?.direction ?? current.direction,
+              icon: args?.icon ?? current.icon,
+              description: args?.description ?? current.description,
+            }
+          }
+          const normalized = normalizeExpert(draft)
+          const updateId = action === 'update_expert' ? text(args?.id) : ''
+          let data = store.saveExpert({ id: updateId, ...normalized, icon: draft.icon })
+          const savedId = updateId === '' ? data.experts[0]?.id : updateId
+          if (typeof args?.enabled === 'boolean' && typeof savedId === 'string') {
+            data = store.setSelectable('expert', savedId, args.enabled)
+            if (args.enabled === false) roles.clearByTarget('expert', savedId)
+          }
+          const saved = typeof savedId === 'string' ? data.experts.find((entry) => entry.id === savedId) : undefined
+          return JSON.stringify({ ok: true, expert: saved === undefined ? null : expertView(saved, data.groups) })
+        }
+        if (action === 'delete_expert') {
+          const id = text(args?.id)
+          const data = store.deleteExpert(id)
+          roles.clearByTarget('expert', id)
+          return JSON.stringify({ ok: true, experts: data.experts.length, groups: data.groups.length })
+        }
+        if (action === 'create_group' || action === 'update_group') {
+          let draft = { name: args?.name, icon: args?.icon, description: args?.description, expertIds: args?.expertIds }
+          if (action === 'update_group') {
+            const id = text(args?.id)
+            const current = state().groups.find((entry) => entry.id === id)
+            if (current === undefined) {
+              return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Группа не найдена.' } })
+            }
+            draft = {
+              name: args?.name ?? current.name,
+              icon: args?.icon ?? current.icon,
+              description: args?.description ?? current.description,
+              expertIds: args?.expertIds ?? current.expertIds,
+            }
+          }
+          const normalized = normalizeGroup(draft)
+          const updateId = action === 'update_group' ? text(args?.id) : ''
+          let data = store.saveGroup({ id: updateId, ...normalized, icon: draft.icon })
+          const savedId = updateId === '' ? data.groups[0]?.id : updateId
+          if (typeof args?.enabled === 'boolean' && typeof savedId === 'string') {
+            data = store.setSelectable('group', savedId, args.enabled)
+            if (args.enabled === false) roles.clearByTarget('group', savedId)
+          }
+          const saved = typeof savedId === 'string' ? data.groups.find((entry) => entry.id === savedId) : undefined
+          return JSON.stringify({ ok: true, group: saved ?? null })
+        }
+        if (action === 'delete_group') {
+          const id = text(args?.id)
+          const data = store.deleteGroup(id)
+          roles.clearByTarget('group', id)
+          return JSON.stringify({ ok: true, experts: data.experts.length, groups: data.groups.length })
+        }
+        return JSON.stringify({ ok: false, error: { code: 'unknown-action', message: `Неизвестное действие: ${action}` } })
+      } catch (error) {
+        if (error instanceof CatalogError) {
+          return JSON.stringify({ ok: false, error: { code: error.code, message: error.message } })
+        }
+        const message = error instanceof Error ? error.message : String(error)
+        return JSON.stringify({ ok: false, error: { code: 'internal', message: `Ошибка каталога: ${message}` } })
+      }
+    },
+  }
+}
+
+/**
+ * JSON envelope returned to the panel for the current catalog.
+ * @param {ReturnType<typeof createStore>} store
+ * @returns {Record<string, unknown>}
+ */
+function catalogView(store) {
+  const data = store.state()
+  return {
+    version: data.version,
+    experts: data.experts,
+    groups: data.groups,
+    directions: DIRECTIONS,
+    limits: LIMITS,
+  }
+}
+
+/**
+ * Dispatch one bridge operation.
+ * @param {import('cordis').Context} ctx
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} op
+ * @param {unknown} payload
+ * @returns {Promise<unknown>}
+ */
+async function dispatch(ctx, store, roles, op, payload) {
+  const body = payload !== null && typeof payload === 'object' ? /** @type {Record<string, unknown>} */ (payload) : {}
+  switch (op) {
+    case 'state':
+      return catalogView(store)
+    case 'expert.save':
+      store.saveExpert(body)
+      return catalogView(store)
+    case 'expert.delete': {
+      const id = text(body.id)
+      store.deleteExpert(id)
+      roles.clearByTarget('expert', id)
+      return catalogView(store)
+    }
+    case 'group.save':
+      store.saveGroup(body)
+      return catalogView(store)
+    case 'group.delete': {
+      const id = text(body.id)
+      store.deleteGroup(id)
+      roles.clearByTarget('group', id)
+      return catalogView(store)
+    }
+    case 'selectable.set': {
+      const kind = body.kind === 'expert' || body.kind === 'group' ? body.kind : ''
+      if (kind === '') throw new CatalogError('bad-kind', 'Неизвестный тип записи.')
+      const id = text(body.id)
+      const enabled = body.enabled !== false
+      store.setSelectable(kind, id, enabled)
+      if (!enabled) roles.clearByTarget(kind, id)
+      return catalogView(store)
+    }
+    case 'role.view': {
+      const sessionId = requireSessionId(body.sessionId)
+      const data = store.state()
+      return {
+        selection: roleSelectionView(resolveRole(store, roles, sessionId)),
+        experts: data.experts
+          .filter((expert) => expert.enabled !== false)
+          .map((expert) => ({ id: expert.id, name: expert.name, direction: expert.direction, icon: expert.icon })),
+        groups: data.groups
+          .filter((group) => group.enabled !== false)
+          .map((group) => ({ id: group.id, name: group.name, icon: group.icon, memberCount: group.expertIds.length })),
+      }
+    }
+    case 'role.set': {
+      const sessionId = requireSessionId(body.sessionId)
+      const kind = body.kind === 'expert' || body.kind === 'group' ? body.kind : ''
+      const id = text(body.id)
+      if (kind === '') throw new CatalogError('bad-kind', 'Неизвестный тип роли.')
+      if (id === '') throw new CatalogError('id-required', 'Не указана роль.')
+      const data = store.state()
+      const target = kind === 'expert'
+        ? data.experts.find((entry) => entry.id === id && entry.enabled !== false)
+        : data.groups.find((entry) => entry.id === id && entry.enabled !== false)
+      if (target === undefined) throw new CatalogError('not-selectable', 'Эта роль отключена или удалена.')
+      roles.set(sessionId, kind, id)
+      return { selection: roleSelectionView(resolveRole(store, roles, sessionId)) }
+    }
+    case 'role.clear': {
+      const sessionId = requireSessionId(body.sessionId)
+      roles.clear(sessionId)
+      return { selection: null }
+    }
+    case 'improve':
+      return improveDescription(ctx, body)
+    default:
+      throw new CatalogError('unknown-op', `Неизвестная операция: ${op}`)
+  }
+}
+
+/**
+ * Mount the Host half.
+ * @param {import('cordis').Context} ctx
+ */
+export function apply(ctx) {
+  const logger = {
+    /** @param {string} message */
+    info(message) {
+      try {
+        ctx.logger?.info?.(message)
+      } catch {
+        // logging must never break activation
+      }
+    },
+    /** @param {string} message */
+    warn(message) {
+      try {
+        ctx.logger?.warn?.(message)
+      } catch {
+        // logging must never break activation
+      }
+    },
+  }
+  const dataFile = resolveDataFile()
+  const store = createStore({ file: dataFile, log: logger })
+  const roles = createRoleStore({ file: join(dirname(dataFile), 'roles.json'), log: logger })
+
+  ctx.effect(
+    () =>
+      ctx.webServer.register({
+        kind: 'exact',
+        path: RPC_PATH,
+        /**
+         * @param {import('node:http').IncomingMessage} request
+         * @param {import('node:http').ServerResponse} response
+         */
+        handler: async (request, response) => {
+          const rejection = rejectionOf(ctx, request)
+          if (rejection !== undefined) {
+            sendJson(response, rejection, { ok: false, error: { code: 'forbidden', message: 'Требуется вход в DSH.' } })
+            return
+          }
+          if (request.method !== 'POST') {
+            sendJson(response, 405, { ok: false, error: { code: 'method', message: 'Разрешён только POST.' } })
+            return
+          }
+          let envelope
+          try {
+            envelope = await readJsonBody(request)
+          } catch (error) {
+            const failure = error instanceof CatalogError ? error : new CatalogError('bad-request', 'Некорректный запрос.')
+            sendJson(response, 400, { ok: false, error: { code: failure.code, message: failure.message } })
+            return
+          }
+          const op = text(envelope.op)
+          if (op === '') {
+            sendJson(response, 400, { ok: false, error: { code: 'op-required', message: 'Не указана операция.' } })
+            return
+          }
+          try {
+            const value = await dispatch(ctx, store, roles, op, envelope.payload)
+            sendJson(response, 200, { ok: true, value })
+          } catch (error) {
+            if (error instanceof CatalogError) {
+              sendJson(response, 200, { ok: false, error: { code: error.code, message: error.message } })
+              return
+            }
+            const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+            logger.warn(`[dsh_experts_plgn] ${op} failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
+            sendJson(response, 500, {
+              ok: false,
+              error: {
+                code: 'internal',
+                message: 'Внутренняя ошибка каталога. Подробности — в журнале DSH.',
+                detail,
+              },
+            })
+          }
+        },
+      }),
+    'dsh_experts_plgn: JSON bridge',
+  )
+
+  ctx.effect(() => ctx.tools.register(makeExpertsTool(store, roles)), 'dsh_experts_plgn: experts tool')
+
+  // Per-session role blocks: one scoped prompt section per live agent. The text
+  // callback re-reads the selection on every assembly, so changing the role in
+  // the composer applies to the next model step without a restart.
+  const roleAttachments = new Map()
+  /**
+   * @param {any} agent
+   */
+  function attachRoleSection(agent) {
+    if (agent === null || typeof agent !== 'object' || typeof agent.id !== 'string' || roleAttachments.has(agent.id)) return
+    const scope = agent.ctx
+    const systemPrompt = scope?.systemPrompt ?? scope?.get?.('systemPrompt')
+    if (!scope || !systemPrompt || typeof systemPrompt.section !== 'function' || typeof scope.effect !== 'function') return
+    try {
+      const dispose = scope.effect(
+        () =>
+          systemPrompt.section({
+            name: 'dsh-experts-plgn:role',
+            order: 9000,
+            text: () => rolePromptForSession(store, roles, agent.id),
+          }),
+        'dsh_experts_plgn: selected role',
+      )
+      roleAttachments.set(agent.id, dispose)
+    } catch (error) {
+      logger.warn(
+        `[dsh_experts_plgn] could not attach the role prompt to ${agent.id}: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+
+  ctx.effect(() => {
+    const agents = ctx.get('agents')
+    const onCreated = ctx.on('agent/created', (payload) => {
+      attachRoleSection(payload?.agent)
+    })
+    const onDisposed = ctx.on('agent/disposed', (payload) => {
+      const id = payload?.agent?.id
+      if (typeof id === 'string') roleAttachments.delete(id)
+    })
+    if (typeof agents?.list === 'function') {
+      for (const agent of agents.list()) attachRoleSection(agent)
+    }
+    return () => {
+      onCreated()
+      onDisposed()
+      for (const [id, dispose] of roleAttachments) {
+        try {
+          dispose()
+        } catch {
+          // already unwound with the agent scope
+        }
+        roleAttachments.delete(id)
+      }
+    }
+  }, 'dsh_experts_plgn: role prompt sections')
+
+  logger.info(`[dsh_experts_plgn] catalog at ${store.file}`)
+}

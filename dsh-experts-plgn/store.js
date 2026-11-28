@@ -1,0 +1,538 @@
+/**
+ * dsh-expert-plgn — data layer.
+ *
+ * Owns the expert catalog: validation, CRUD, group membership and the on-disk
+ * JSON file. Both callers (the Host HTTP bridge used by the «Эксперты» panel and
+ * the `experts` agent tool) go through this one store, so the two surfaces can
+ * never drift.
+ *
+ * The file is small user content, not session history: one readable JSON
+ * document, written atomically (temp file + rename) after every mutation. A
+ * corrupt document is moved aside instead of blocking the whole plugin.
+ *
+ * @module dsh-experts-plgn/store
+ */
+
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { dirname } from 'node:path'
+import { SEED_EXPERTS, SEED_REVISION } from './seed-content.js'
+import { SEED_GROUPS } from './seed-groups.js'
+import { EXTRA_SEED_EXPERTS, EXTRA_SEED_GROUPS } from './seed-extra.js'
+import { GAME_SEED_EXPERTS, GAME_SEED_GROUPS } from './seed-game.js'
+import { normalizeIcon } from './icon-catalog.js'
+
+/** Complete shipped catalog, including management and game-studio roles. */
+const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS]
+const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS]
+
+/** Envelope version of the persisted document. */
+export const DATA_VERSION = 7
+
+/** Suggested directions shown in the expert form (free-form text is allowed). */
+export const DIRECTIONS = [
+  'Backend',
+  'Frontend',
+  'Fullstack',
+  'Мобильная разработка',
+  'DevOps / инфраструктура',
+  'Архитектура',
+  'Управление',
+  'Разработка игр',
+  '1С',
+  'Аналитика',
+  'Данные',
+  'QA / тестирование',
+  'Дизайн',
+  'Безопасность',
+  'Документация',
+]
+
+/** Hard limits shared by the form, the bridge and the agent tool. */
+export const LIMITS = {
+  name: 80,
+  direction: 60,
+  description: 12000,
+  groupDescription: 12000,
+  groupMembers: 60,
+}
+
+const EMPTY = Object.freeze({ version: DATA_VERSION, seedRevision: SEED_REVISION, experts: [], groups: [] })
+
+/** @returns {string} ISO timestamp. */
+function now() {
+  return new Date().toISOString()
+}
+
+/**
+ * @typedef {object} Expert
+ * @property {string} id
+ * @property {string} name
+ * @property {string} direction
+ * @property {string} icon face icon id from the shipped set
+ * @property {string} description
+ * @property {boolean} enabled whether the composer role picker offers this expert
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ */
+
+/**
+ * @typedef {object} Group
+ * @property {string} id
+ * @property {string} name
+ * @property {string} icon group icon id from the shipped set
+ * @property {string} description
+ * @property {string[]} expertIds
+ * @property {boolean} enabled whether the composer role picker offers this group
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ */
+
+/**
+ * @typedef {object} CatalogData
+ * @property {number} version
+ * @property {number} seedRevision revision of the shipped catalog text
+ * @property {Expert[]} experts
+ * @property {Group[]} groups
+ */
+
+/**
+ * A user-facing validation failure.
+ */
+export class CatalogError extends Error {
+  /**
+   * @param {string} code stable machine code.
+   * @param {string} message Russian user-facing message.
+   */
+  constructor(code, message) {
+    super(message)
+    this.name = 'CatalogError'
+    this.code = code
+  }
+}
+
+/** @param {unknown} value @returns {string} */
+function text(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/**
+ * Validate and normalize one expert payload.
+ * @param {unknown} input raw payload from the bridge or the tool.
+ * @returns {{ name: string, direction: string, description: string }}
+ */
+export function normalizeExpert(input) {
+  const source = input !== null && typeof input === 'object' ? input : {}
+  const name = text(source.name)
+  const direction = text(source.direction)
+  const description = text(source.description)
+  if (name === '') throw new CatalogError('name-required', 'Укажите имя эксперта.')
+  if (name.length > LIMITS.name) {
+    throw new CatalogError('name-too-long', `Имя длиннее ${LIMITS.name} символов.`)
+  }
+  if (direction === '') throw new CatalogError('direction-required', 'Укажите направление эксперта.')
+  if (direction.length > LIMITS.direction) {
+    throw new CatalogError('direction-too-long', `Направление длиннее ${LIMITS.direction} символов.`)
+  }
+  if (description.length > LIMITS.description) {
+    throw new CatalogError('description-too-long', `Описание длиннее ${LIMITS.description} символов.`)
+  }
+  return { name, direction, description }
+}
+
+/**
+ * Validate and normalize one group payload. Membership is filtered against the
+ * existing experts by the store before saving.
+ * @param {unknown} input raw payload.
+ * @returns {{ name: string, description: string, expertIds: string[] }}
+ */
+export function normalizeGroup(input) {
+  const source = input !== null && typeof input === 'object' ? input : {}
+  const name = text(source.name)
+  const description = text(source.description)
+  if (name === '') throw new CatalogError('name-required', 'Укажите название группы.')
+  if (name.length > LIMITS.name) {
+    throw new CatalogError('name-too-long', `Название длиннее ${LIMITS.name} символов.`)
+  }
+  if (description.length > LIMITS.groupDescription) {
+    throw new CatalogError('description-too-long', `Описание длиннее ${LIMITS.groupDescription} символов.`)
+  }
+  const ids = Array.isArray(source.expertIds) ? source.expertIds : []
+  const expertIds = [...new Set(ids.filter((id) => typeof id === 'string' && id !== ''))]
+  if (expertIds.length > LIMITS.groupMembers) {
+    throw new CatalogError('too-many-members', `В группу можно добавить не больше ${LIMITS.groupMembers} экспертов.`)
+  }
+  return { name, description, expertIds }
+}
+
+/** @returns {CatalogData} deep copy of the seeded catalog. */
+export function seedData() {
+  const stamp = now()
+  return {
+    version: DATA_VERSION,
+    seedRevision: SEED_REVISION,
+    experts: ALL_SEED_EXPERTS.map((expert) => ({ ...expert, enabled: true, createdAt: stamp, updatedAt: stamp })),
+    groups: ALL_SEED_GROUPS.map((group) => ({ ...group, expertIds: [...group.expertIds], enabled: true, createdAt: stamp, updatedAt: stamp })),
+  }
+}
+
+/**
+ * Accept only a well-formed document; anything else is treated as unusable and
+ * replaced by the seed (the caller keeps a backup of the unreadable file).
+ * @param {unknown} value parsed JSON.
+ * @returns {CatalogData | null}
+ */
+export function sanitizeData(value) {
+  if (value === null || typeof value !== 'object') return null
+  const source = /** @type {Record<string, unknown>} */ (value)
+  if (!Array.isArray(source.experts) || !Array.isArray(source.groups)) return null
+  const stamp = now()
+  const experts = []
+  const seenExperts = new Set()
+  for (const raw of source.experts) {
+    if (raw === null || typeof raw !== 'object') continue
+    const item = /** @type {Record<string, unknown>} */ (raw)
+    const id = typeof item.id === 'string' && item.id !== '' && !seenExperts.has(item.id) ? item.id : randomUUID()
+    if (seenExperts.has(id)) continue
+    try {
+      // A missing direction is the only tolerated gap: fall back to a generic
+      // label instead of dropping a note the user already wrote.
+      const normalized = normalizeExpert({
+        name: item.name,
+        direction: text(item.direction) === '' ? 'Без направления' : item.direction,
+        description: item.description,
+      })
+      seenExperts.add(id)
+      experts.push({
+        id,
+        ...normalized,
+        icon: normalizeIcon('expert', item.icon, id),
+        enabled: item.enabled !== false,
+        createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
+        updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
+      })
+    } catch {
+      // Skip an entry that cannot be repaired; the rest of the catalog stays.
+    }
+  }
+  const groups = []
+  const seenGroups = new Set()
+  for (const raw of source.groups) {
+    if (raw === null || typeof raw !== 'object') continue
+    const item = /** @type {Record<string, unknown>} */ (raw)
+    const id = typeof item.id === 'string' && item.id !== '' && !seenGroups.has(item.id) ? item.id : randomUUID()
+    if (seenGroups.has(id)) continue
+    try {
+      const normalized = normalizeGroup(item)
+      seenGroups.add(id)
+      groups.push({
+        id,
+        name: normalized.name,
+        icon: normalizeIcon('group', item.icon, id),
+        description: normalized.description,
+        expertIds: normalized.expertIds.filter((expertId) => seenExperts.has(expertId)),
+        enabled: item.enabled !== false,
+        createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
+        updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
+      })
+    } catch {
+      // Skip malformed groups.
+    }
+  }
+  return {
+    version: DATA_VERSION,
+    seedRevision: Number.isInteger(source.seedRevision) && source.seedRevision >= 0 ? source.seedRevision : 0,
+    experts,
+    groups,
+  }
+}
+
+/**
+ * Refresh built-in records when the shipped role briefs change.
+ *
+ * Only known seed records are touched: user-created experts and groups stay
+ * untouched, and seed records the user deleted are not resurrected. The two
+ * experts introduced with this revision are added when missing. `enabled`,
+ * `createdAt` and user-authored membership of non-seed groups are preserved.
+ *
+ * @param {CatalogData} data sanitized document (mutated in place).
+ * @returns {{ data: CatalogData, changed: boolean }}
+ */
+export function upgradeSeedContent(data) {
+  if (data.seedRevision === SEED_REVISION) return { data, changed: false }
+  const stamp = now()
+  const previousRevision = data.seedRevision
+  const existingExperts = new Map(data.experts.map((expert) => [expert.id, expert]))
+
+  for (const seed of ALL_SEED_EXPERTS) {
+    const existing = existingExperts.get(seed.id)
+    if (existing !== undefined) {
+      existing.name = seed.name
+      existing.direction = seed.direction
+      existing.icon = normalizeIcon('expert', seed.icon, seed.id)
+      existing.description = seed.description
+      existing.updatedAt = stamp
+      continue
+    }
+    // Only a role newer than the document is added. A seed the user deleted
+    // after its introduction is left deleted.
+    if (previousRevision >= (seed.introduced ?? 0)) continue
+    const created = { ...seed, enabled: true, createdAt: stamp, updatedAt: stamp }
+    data.experts.push(created)
+    existingExperts.set(created.id, created)
+  }
+
+  const existingGroups = new Map(data.groups.map((group) => [group.id, group]))
+  for (const seed of ALL_SEED_GROUPS) {
+    const group = existingGroups.get(seed.id)
+    if (group !== undefined) {
+      group.name = seed.name
+      group.icon = normalizeIcon('group', seed.icon, seed.id)
+      group.description = seed.description
+      group.expertIds = seed.expertIds.filter((expertId) => existingExperts.has(expertId))
+      group.updatedAt = stamp
+      continue
+    }
+    if (previousRevision >= (seed.introduced ?? 0)) continue
+    const created = {
+      ...seed,
+      expertIds: seed.expertIds.filter((expertId) => existingExperts.has(expertId)),
+      enabled: true,
+      createdAt: stamp,
+      updatedAt: stamp,
+    }
+    data.groups.push(created)
+    existingGroups.set(created.id, created)
+  }
+
+  data.version = DATA_VERSION
+  data.seedRevision = SEED_REVISION
+  return { data, changed: true }
+}
+
+/**
+ * Create the catalog store bound to one file.
+ * @param {object} options
+ * @param {string} options.file absolute path of the JSON document.
+ * @param {{ info?: (message: string) => void, warn?: (message: string) => void }} [options.log]
+ */
+export function createStore({ file, log }) {
+  const sink = log ?? {}
+  /** @type {CatalogData} */
+  let data = EMPTY
+  let loaded = false
+
+  /** Read the document once, seeding or recovering as needed. */
+  function load() {
+    if (loaded) return
+    loaded = true
+    try {
+      const raw = readFileSync(file, 'utf8')
+      const parsed = JSON.parse(raw)
+      const sanitized = sanitizeData(parsed)
+      if (sanitized === null) throw new Error('unexpected document shape')
+      const upgraded = upgradeSeedContent(sanitized)
+      data = upgraded.data
+      if (upgraded.changed) {
+        persist(data)
+        sink.info?.(`[dsh_experts_plgn] upgraded built-in role briefs to revision ${SEED_REVISION}`)
+      }
+      sink.info?.(`[dsh_experts_plgn] loaded ${sanitized.experts.length} experts, ${sanitized.groups.length} groups from ${file}`)
+      return
+    } catch (error) {
+      if (error !== null && typeof error === 'object' && /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') {
+        data = seedData()
+        persist(data)
+        sink.info?.(`[dsh_experts_plgn] seeded ${data.experts.length} experts into ${file}`)
+        return
+      }
+      // Unreadable document: keep a copy for the user, then start from the seed
+      // so the panel stays usable instead of showing an empty broken page.
+      try {
+        const backup = `${file}.corrupt-${Date.now()}.json`
+        renameSync(file, backup)
+        sink.warn?.(`[dsh_experts_plgn] unreadable data file moved to ${backup}`)
+      } catch {
+        try {
+          rmSync(file, { force: true })
+        } catch {
+          // ignore: persist() below will surface a real I/O failure
+        }
+      }
+      data = seedData()
+      persist(data)
+    }
+  }
+
+  /**
+   * Atomically replace the document.
+   * @param {CatalogData} next document to write.
+   */
+  function persist(next) {
+    mkdirSync(dirname(file), { recursive: true })
+    const temp = `${file}.${process.pid}.tmp`
+    writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+    renameSync(temp, file)
+  }
+
+  /**
+   * Run one mutation with rollback on failure.
+   * @param {(draft: CatalogData) => void} mutate drafts document.
+   * @returns {CatalogData} the committed document.
+   */
+  function commit(mutate) {
+    load()
+    const draft = structuredClone(data)
+    mutate(draft)
+    persist(draft)
+    data = draft
+    return data
+  }
+
+  /** @param {CatalogData} source @returns {CatalogData} */
+  function detach(source) {
+    return structuredClone(source)
+  }
+
+  return {
+    /** Absolute path of the persisted file. */
+    file,
+
+    /** @returns {CatalogData} */
+    state() {
+      load()
+      return detach(data)
+    },
+
+    /**
+     * Create or update one expert.
+     * @param {{ id?: unknown, name?: unknown, direction?: unknown, icon?: unknown, description?: unknown }} input
+     * @returns {CatalogData}
+     */
+    saveExpert(input) {
+      const source = /** @type {Record<string, unknown>} */ (input)
+      const normalized = normalizeExpert(input)
+      const id = text(source.id)
+      const requestedIcon = typeof source.icon === 'string' ? source.icon.trim() : ''
+      return commit((draft) => {
+        const stamp = now()
+        const existing = id === '' ? undefined : draft.experts.find((expert) => expert.id === id)
+        if (existing !== undefined) {
+          const icon = normalizeIcon('expert', requestedIcon === '' ? existing.icon : requestedIcon, existing.id)
+          Object.assign(existing, normalized, { icon, updatedAt: stamp })
+          return
+        }
+        const expertId = randomUUID()
+        draft.experts.unshift({
+          id: expertId,
+          ...normalized,
+          icon: normalizeIcon('expert', requestedIcon, expertId),
+          enabled: true,
+          createdAt: stamp,
+          updatedAt: stamp,
+        })
+      })
+    },
+
+    /**
+     * Remove one expert and every group membership that referenced them.
+     * @param {string} id
+     * @returns {CatalogData}
+     */
+    deleteExpert(id) {
+      const target = text(id)
+      if (target === '') throw new CatalogError('id-required', 'Не указан эксперт.')
+      return commit((draft) => {
+        const index = draft.experts.findIndex((expert) => expert.id === target)
+        if (index < 0) throw new CatalogError('not-found', 'Эксперт не найден — возможно, его уже удалили.')
+        draft.experts.splice(index, 1)
+        const stamp = now()
+        for (const group of draft.groups) {
+          const before = group.expertIds.length
+          group.expertIds = group.expertIds.filter((expertId) => expertId !== target)
+          if (group.expertIds.length !== before) group.updatedAt = stamp
+        }
+      })
+    },
+
+    /**
+     * Create or update one group. Unknown member ids are dropped.
+     * @param {{ id?: unknown, name?: unknown, icon?: unknown, description?: unknown, expertIds?: unknown }} input
+     * @returns {CatalogData}
+     */
+    saveGroup(input) {
+      const source = /** @type {Record<string, unknown>} */ (input)
+      const normalized = normalizeGroup(input)
+      const id = text(source.id)
+      const requestedIcon = typeof source.icon === 'string' ? source.icon.trim() : ''
+      return commit((draft) => {
+        const known = new Set(draft.experts.map((expert) => expert.id))
+        const expertIds = normalized.expertIds.filter((expertId) => known.has(expertId))
+        const stamp = now()
+        const existing = id === '' ? undefined : draft.groups.find((group) => group.id === id)
+        if (existing !== undefined) {
+          const icon = normalizeIcon('group', requestedIcon === '' ? existing.icon : requestedIcon, existing.id)
+          Object.assign(existing, { name: normalized.name, icon, description: normalized.description, expertIds, updatedAt: stamp })
+          return
+        }
+        const groupId = randomUUID()
+        draft.groups.unshift({
+          id: groupId,
+          name: normalized.name,
+          icon: normalizeIcon('group', requestedIcon, groupId),
+          description: normalized.description,
+          expertIds,
+          enabled: true,
+          createdAt: stamp,
+          updatedAt: stamp,
+        })
+      })
+    },
+
+    /**
+     * Remove one group. Experts themselves stay in the catalog.
+     * @param {string} id
+     * @returns {CatalogData}
+     */
+    deleteGroup(id) {
+      const target = text(id)
+      if (target === '') throw new CatalogError('id-required', 'Не указана группа.')
+      return commit((draft) => {
+        const index = draft.groups.findIndex((group) => group.id === target)
+        if (index < 0) throw new CatalogError('not-found', 'Группа не найдена — возможно, её уже удалили.')
+        draft.groups.splice(index, 1)
+      })
+    },
+
+    /**
+     * Enable or disable one expert or group for the composer role picker.
+     * Disabling keeps the record and every group membership intact.
+     * @param {'expert' | 'group'} kind
+     * @param {string} id
+     * @param {boolean} enabled
+     * @returns {CatalogData}
+     */
+    setSelectable(kind, id, enabled) {
+      const which = kind === 'expert' || kind === 'group' ? kind : ''
+      if (which === '') throw new CatalogError('bad-kind', 'Неизвестный тип записи.')
+      const target = text(id)
+      if (target === '') throw new CatalogError('id-required', 'Не указана запись.')
+      const nextEnabled = enabled !== false
+      return commit((draft) => {
+        const list = which === 'expert' ? draft.experts : draft.groups
+        const entry = list.find((item) => item.id === target)
+        if (entry === undefined) {
+          throw new CatalogError('not-found', which === 'expert' ? 'Эксперт не найден.' : 'Группа не найдена.')
+        }
+        entry.enabled = nextEnabled
+        entry.updatedAt = now()
+      })
+    },
+
+    /** @returns {{ experts: number, groups: number }} */
+    counts() {
+      load()
+      return { experts: data.experts.length, groups: data.groups.length }
+    },
+  }
+}

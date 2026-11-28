@@ -1,0 +1,200 @@
+// Structural checks for the dsh_experts_plgn bundle before installation.
+// usage: node tools/check-client.mjs
+import assert from 'node:assert/strict'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)))
+const read = (relative) => readFileSync(join(root, relative), 'utf8')
+const pkg = JSON.parse(read('package.json'))
+const client = read('client.js')
+const host = read('index.js')
+const patch = read('cordis.patch.yml')
+
+const checks = []
+/** @param {string} name @param {() => void} fn */
+function check(name, fn) {
+  try {
+    fn()
+    checks.push({ name, ok: true })
+    console.log(`ok - ${name}`)
+  } catch (error) {
+    checks.push({ name, ok: false, error })
+    console.error(`not ok - ${name}`)
+    console.error(error)
+  }
+}
+
+check('package name matches the requested plugin id', () => {
+  assert.equal(pkg.name, 'dsh_experts_plgn')
+  assert.equal(pkg.type, 'module')
+  assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
+  assert.equal(pkg.dsh.client.platform, 'web')
+  assert.ok(Array.isArray(pkg.dsh.client.inject))
+})
+
+check('client module id equals the package name and exports a client loader', () => {
+  assert.match(client, /window\.__ModuleLoader__\.load\(\{/u)
+  assert.match(client, /id:\s*'dsh_experts_plgn'/u)
+  assert.match(client, /factory\(require\)/u)
+  assert.match(client, /return \{\s*inject: \['slots', 'locale'\]/u)
+})
+
+check('client registers both the sidebar row and the main page under one id', () => {
+  assert.match(client, /const PANEL_ID = 'experts'/u)
+  assert.match(client, /inject\('sidebar\.panellist'/u)
+  assert.match(client, /name: 'sidebar\.panellist',\s*id: PANEL_ID/u)
+  assert.match(client, /inject\('main'/u)
+  assert.match(client, /name: 'main', key: PANEL_ID/u)
+})
+
+check('client adds the composer role picker and the settings section', () => {
+  assert.match(client, /inject\('conversation\.input\.right'/u)
+  assert.match(client, /name: 'conversation\.input\.right', id: 'experts-role'/u)
+  assert.match(client, /inject\('settings\.section'/u)
+  assert.match(client, /name: 'settings\.section',\s*id: PANEL_ID/u)
+  assert.match(client, /role\.view/u)
+  assert.match(client, /selectable\.set/u)
+  assert.match(client, /createPortal/u)
+})
+
+check('client imports only browser-allowed modules', () => {
+  const requires = [...client.matchAll(/require\('([^']+)'\)/gu)].map((match) => match[1])
+  assert.deepEqual([...new Set(requires)].sort(), ['react', 'react-dom'])
+  assert.doesNotMatch(client, /@deepseek-ai\/dsh-client-/u)
+  assert.doesNotMatch(client, /https?:\/\//u)
+})
+
+check('styles use theme tokens, not literal colours', () => {
+  // The role icon set is fixed artwork and deliberately carries its own palette;
+  // UI chrome must still come from theme tokens, so scan only the CSS template.
+  const cssStart = client.indexOf('const CSS = `')
+  const cssEnd = client.indexOf('\n`', cssStart)
+  const styles = cssStart >= 0 && cssEnd > cssStart ? client.slice(cssStart, cssEnd) : client
+  const literals = [...styles.matchAll(/#[0-9a-fA-F]{3,8}\b/gu)].map((match) => match[0])
+  assert.deepEqual(literals, [], `literal colours in client styles: ${literals.join(', ')}`)
+  assert.match(client, /var\(--dsw-alias-bg-base\)/u)
+})
+
+check('visible copy goes through the locale service', () => {
+  assert.match(client, /locale\.register\(NS, id, dict\)/u)
+  assert.match(client, /locale\.bind\(NS\)/u)
+  assert.match(client, /'panel\.label': 'Эксперты'/u)
+})
+
+check('host registers the authenticated bridge, roles, the model path and the agent tool', () => {
+  assert.match(host, /\/api\/dsh-experts-plgn\/rpc/u)
+  assert.match(host, /connection\.admit/u)
+  assert.match(host, /ctx\.get\('llm'\)/u)
+  assert.match(host, /ctx\.tools\.register/u)
+  assert.match(host, /export const inject = \['webServer', 'tools'\]/u)
+  assert.match(host, /case 'role\.view'/u)
+  assert.match(host, /case 'role\.set'/u)
+  assert.match(host, /case 'selectable\.set'/u)
+  assert.match(host, /agent\/created/u)
+  assert.match(host, /systemPrompt\.section/u)
+  assert.match(host, /order: 9000/u)
+})
+
+check('host imports only Node builtins and local modules', () => {
+  const imports = [...host.matchAll(/from '([^']+)'/gu)].map((match) => match[1])
+  for (const specifier of imports) {
+    assert.ok(specifier.startsWith('node:') || specifier.startsWith('./'), `unexpected Host import ${specifier}`)
+  }
+})
+
+check('role icons are shipped as a complete asset set', () => {
+  const faces = readdirSync(join(root, 'assets', 'icons')).filter((name) => /^face-\d+\.webp$/u.test(name))
+  const groups = readdirSync(join(root, 'assets', 'icons')).filter((name) => /^group-\d+\.webp$/u.test(name))
+  assert.equal(faces.length, 36)
+  assert.equal(groups.length, 48)
+})
+
+check('catalog ships versioned Russian role briefs and a seed migration', () => {
+  const store = read('store.js')
+  const seeds = read('seed-content.js')
+  const extra = read('seed-extra.js')
+  const game = read('seed-game.js')
+  const icons = read('icon-catalog.js')
+  const client = read('client.js')
+  assert.match(store, /export const DATA_VERSION = 7/u)
+  assert.match(store, /description: 12000/u)
+  assert.match(store, /export function upgradeSeedContent/u)
+  assert.match(seeds, /export const SEED_REVISION = 6/u)
+  assert.match(seeds, /Ты — \*\*Ведущий разработчик\*\*/u)
+  assert.match(seeds, /Ты — \*\*GameDesigner\*\*/u)
+  assert.match(extra, /seed-team-lead/u)
+  assert.match(extra, /seed-cio/u)
+  assert.match(extra, /seed-1c-analyst/u)
+  assert.match(extra, /seed-group-architecture/u)
+  assert.match(game, /seed-game-producer/u)
+  assert.match(game, /seed-unity-developer/u)
+  assert.match(game, /seed-game-qa/u)
+  assert.match(game, /seed-group-games/u)
+  assert.ok((game.match(/id: 'seed-/gu) ?? []).length >= 13)
+  assert.match(seeds, /name: 'Иван — Ведущий разработчик'/u)
+  assert.match(seeds, /name: 'Маргарита — Геймдизайнер'/u)
+  assert.ok((seeds.match(/id: 'seed-/gu) ?? []).length >= 22)
+  assert.ok((extra.match(/id: 'seed-/gu) ?? []).length >= 10)
+  assert.match(icons, /length: 36/u)
+  assert.match(icons, /length: 48/u)
+  assert.match(client, /const EXPERT_ICON_COUNT = 36/u)
+  assert.match(client, /const ICON_DATA = \{/u)
+  assert.match(client, /data:image\/webp;base64,/u)
+  assert.match(client, /function IconPicker/u)
+})
+
+check('bundle patch inserts the package row once', () => {
+  assert.match(patch, /id: experts-plgn/u)
+  assert.match(patch, /name: dsh_experts_plgn/u)
+  assert.equal((patch.match(/name: dsh_experts_plgn/gu) ?? []).length, 1)
+})
+
+check('display metadata is present in both locales and the detail document resolves', () => {
+  for (const id of ['ru', 'en']) {
+    const locale = JSON.parse(read(`locale/${id}.json`))
+    assert.ok(typeof locale.meta?.title === 'string' && locale.meta.title !== '')
+    assert.ok(typeof locale.meta?.description === 'string' && locale.meta.description.length > 80)
+  }
+  const ru = JSON.parse(read('locale/ru.json'))
+  assert.equal(ru.meta.detail, 'docs/DETAIL.md')
+  assert.ok(existsSync(join(root, 'docs', 'DETAIL.md')))
+  const detail = read('docs/DETAIL.md').trim()
+  assert.match(detail, /^!\[[^\]]+\]\(preview\.svg\)$/u)
+  assert.ok(existsSync(join(root, 'docs', 'preview.svg')))
+
+  const en = JSON.parse(read('locale/en.json'))
+  assert.equal(en.meta.detail, 'docs/DETAIL.en.md')
+  assert.ok(existsSync(join(root, 'docs', 'DETAIL.en.md')))
+  assert.match(read('docs/DETAIL.en.md').trim(), /^!\[[^\]]+\]\(preview\.svg\)$/u)
+})
+
+check('icon is a self-contained SVG within the icon rules', () => {
+  const icon = read('icon.svg').trim()
+  assert.match(icon, /^<svg[^>]+viewBox="0 0 36 36"/u)
+  assert.match(icon, /<\/svg>$/u)
+  for (const banned of ['<script', '<style', '<image', 'foreignObject', ' onload=']) {
+    assert.equal(icon.includes(banned), false, `icon must not contain ${banned}`)
+  }
+  assert.ok(Buffer.byteLength(icon, 'utf8') <= 256 * 1024)
+})
+
+check('manifest exports and files cover every runtime resource', () => {
+  for (const exported of ['./index.js', './client.js', './locale/*.json', './icon.svg']) {
+    assert.ok(Object.values(pkg.exports).includes(exported), `missing export ${exported}`)
+  }
+  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
+    assert.ok(pkg.files.includes(file), `missing files entry ${file}`)
+  }
+  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
+    assert.ok(existsSync(join(root, file)), `missing file ${file}`)
+  }
+})
+
+const failed = checks.filter((entry) => !entry.ok)
+if (failed.length > 0) {
+  console.error(`\n${failed.length} structural check(s) failed`)
+  process.exit(1)
+}
+console.log(`\nAll ${checks.length} structural checks passed`)

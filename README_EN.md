@@ -1,4 +1,4 @@
-﻿# DSH plugins
+# DSH plugins
 
 Plugins for [DSH Desktop](https://www.deepseek.com/harness/): themes, tools and
 extensions. Every plugin lives in its own folder and is installed with the DSH
@@ -12,6 +12,7 @@ command.
 | [`dsh-restart-buttons`](dsh-restart-buttons) | "Reload" buttons in the sidebar footer: reload the interface, or fully relaunch DSH Desktop on Windows through a detached worker. Two-step confirmation, four-sided safety fence, bilingual labels. | 1.0.0 |
 | [`dsh-veil-of-ulgard`](dsh-veil-of-ulgard) | "Veil of Ulgard" theme: a night over a dead city — towers in three planes, a veiled moon, mist, ravens and ash. A living seeker's lantern follows the pointer and drives the darkness back; ash flares up inside its light. Its own settings panel in the left column, English and Russian. Dark and light schemes. | 1.3.0 |
 | [`dsh-theme-claude-code`](dsh-theme-claude-code) | "Claude Code" theme: warm graphite instead of the blue-grey default, the coral accent `#d97757`, an ivory light scheme and code blocks in the Claude Dark terminal palette. A token layer — follows the Light / Dark / System preference, switch in Settings → General, English and Russian, plus a live scheme readout. | 1.0.1 |
+| [`dsh-experts-plgn`](dsh-experts-plgn) | "Experts": 43 Russian role prompts and 8 teams — software, 1C, analytics, design, QA, platform, architecture/IT management, and PC/mobile game development. The «ЭКСПЕРТЫ» button left of the model selector assigns a role to the conversation, and Settings lets you enable or disable roles. 36 portraits and 48 group icons, plus AI-written role briefs. | 1.3.2 |
 
 ## Install
 
@@ -24,6 +25,7 @@ dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-client-voice-ete
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-restart-buttons
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-veil-of-ulgard
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-theme-claude-code
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-experts-plgn
 ```
 
 Restart DSH Desktop afterwards: the host composes the profile config at startup.
@@ -39,6 +41,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-client-voice-eternia
 dsh plugin --profile web add /absolute/path/to/dsh-restart-buttons
 dsh plugin --profile web add /absolute/path/to/dsh-veil-of-ulgard
 dsh plugin --profile web add /absolute/path/to/dsh-theme-claude-code
+dsh plugin --profile web add /absolute/path/to/dsh-experts-plgn
 ```
 
 ## License

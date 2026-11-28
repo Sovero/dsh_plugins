@@ -1,0 +1,121 @@
+/**
+ * dsh-experts-plgn — role text for the system prompt.
+ *
+ * One selected expert or group becomes an instruction block attached to the
+ * exact session's prompt. Expert blocks carry the full role brief verbatim: the
+ * shipped briefs are detailed personas (identity, rules, process, success
+ * criteria), so truncating them would silently change the role.
+ *
+ * Group blocks carry the lead brief plus a roster with member ids. The lead is
+ * instructed to load a member's full brief through the `experts` tool before
+ * delegating substantial work, which keeps the system prompt bounded while
+ * still making the team's expertise available.
+ *
+ * @module dsh-experts-plgn/role-prompt
+ */
+
+/** Maximum characters of one member summary inside a group roster. */
+export const MAX_MEMBER_SUMMARY = 220
+
+/**
+ * Collapse whitespace for short single-line fields and roster summaries.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function oneLine(value) {
+  return String(value ?? '').replace(/\s+/gu, ' ').trim()
+}
+
+/**
+ * Keep the role brief's Markdown structure but normalise outer whitespace and
+ * runs of blank lines.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function brief(value) {
+  return String(value ?? '')
+    .replace(/\r\n/gu, '\n')
+    .replace(/[ \t]+$/gmu, '')
+    .replace(/\n{4,}/gu, '\n\n\n')
+    .trim()
+}
+
+/**
+ * @param {unknown} value
+ * @param {number} limit
+ * @returns {string}
+ */
+function clip(value, limit) {
+  const text = oneLine(value)
+  if (text.length <= limit) return text
+  return `${text.slice(0, limit - 1).trimEnd()}…`
+}
+
+/**
+ * Build the instruction block for one resolved selection.
+ *
+ * `selection` is resolved by the Host, so this module never reads the catalog:
+ * - `{ kind: 'expert', expert }`
+ * - `{ kind: 'group', group, members }`
+ *
+ * @param {{ kind?: string, expert?: Record<string, unknown>, group?: Record<string, unknown>, members?: Array<Record<string, unknown>> } | null | undefined} selection
+ * @returns {string} empty when there is nothing usable to attach.
+ */
+export function buildRolePrompt(selection) {
+  if (selection === null || selection === undefined || typeof selection !== 'object') return ''
+
+  if (selection.kind === 'expert' && selection.expert !== null && selection.expert !== undefined) {
+    const expert = selection.expert
+    const name = oneLine(expert.name)
+    if (name === '') return ''
+    const direction = oneLine(expert.direction)
+    const description = brief(expert.description)
+    return [
+      '## Selected expert role',
+      '',
+      `The user assigned this conversation the role «${name}»${direction === '' ? '' : ` (${direction})`} from the Experts catalog. The role brief below is authoritative for this conversation.`,
+      '',
+      description,
+      '',
+      'Line of duty: stay inside this role\'s responsibilities. If a request falls outside them, say so and name a more suitable role instead of improvising outside it.',
+    ]
+      .join('\n')
+      .replace(/\n{3,}/gu, '\n\n')
+      .trim()
+  }
+
+  if (selection.kind === 'group' && selection.group !== null && selection.group !== undefined) {
+    const group = selection.group
+    const name = oneLine(group.name)
+    if (name === '') return ''
+    const members = Array.isArray(selection.members) ? selection.members : []
+    const lines = [
+      '## Selected expert team',
+      '',
+      `The user assigned this conversation the team «${name}» (${members.length} experts) from the Experts catalog. The team brief below is authoritative for this conversation.`,
+      '',
+      brief(group.description),
+      '',
+      'Team roster:',
+    ]
+    for (const member of members) {
+      const memberName = oneLine(member.name)
+      if (memberName === '') continue
+      const direction = oneLine(member.direction)
+      const memberId = oneLine(member.id)
+      const summary = clip(member.description, MAX_MEMBER_SUMMARY)
+      const meta = [direction === '' ? '' : direction, memberId === '' ? '' : `id: ${memberId}`].filter((part) => part !== '').join(' · ')
+      lines.push(`- ${memberName}${meta === '' ? '' : ` (${meta})`}${summary === '' ? '' : `: ${summary}`}`)
+    }
+    if (members.length === 0) lines.push('- (the group has no members yet)')
+    lines.push(
+      '',
+      members.length === 0
+        ? 'Act as the lead of this team and say that no member roles are configured yet.'
+        : 'Act as the lead of this team: split the work across these roles, name the role a contribution belongs to when that helps the user, and keep each contribution inside that role\'s scope. Before delegating a substantial piece of work, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). Do not invent roles outside the roster.',
+    )
+    return lines.join('\n').trim()
+  }
+
+  return ''
+}

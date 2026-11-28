@@ -1,0 +1,62 @@
+{
+  "name": "dsh_experts_plgn",
+  "version": "1.3.2",
+  "private": true,
+  "type": "module",
+  "description": "Каталог экспертов и групп в левом меню DeepSeek Harness: 43 подробных русских role prompt'а, имена по специальности, 36 портретов и 48 групповых иконок, кнопка выбора роли слева от модели в диалоге, настройки включения ролей и восемь готовых команд для разработки, 1С, аналитики, дизайна, QA, платформы, управления ИТ и разработки игр.",
+  "license": "MIT",
+  "author": "Sovero",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "experts",
+    "team",
+    "catalog",
+    "experts-panel"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "store.js",
+    "seed-content.js",
+    "seed-groups.js",
+    "seed-extra.js",
+    "seed-game.js",
+    "icon-catalog.js",
+    "improve.js",
+    "roles.js",
+    "role-prompt.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "assets/icons",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

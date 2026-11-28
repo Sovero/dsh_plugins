@@ -1,0 +1,8 @@
+# dsh_experts_plgn — bundle patch.
+#
+# One Host row backs the «Эксперты» panel: the JSON bridge used by the Client
+# page, the description generator and the agent tool. The Client half is
+# declared by package.json `dsh.client`, so it needs no patch row of its own.
+- insert:
+    - id: experts-plgn
+      name: dsh_experts_plgn

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" fill="none" role="img" aria-label="Каталог экспертов: карточки специалистов и группа">
+  <rect width="640" height="300" rx="14" fill="#F7F5EF"/>
+  <rect x="1" y="1" width="638" height="298" rx="13" stroke="#DAD5C8" stroke-width="1.5"/>
+
+  <!-- Panel heading -->
+  <circle cx="40" cy="40" r="12" fill="#4F5BD5"/>
+  <circle cx="40" cy="36.5" r="3.6" fill="#F7F5EF"/>
+  <path d="M34.6 45.4c0-3 2.4-5.2 5.4-5.2s5.4 2.2 5.4 5.2" stroke="#F7F5EF" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="62" y="30" width="88" height="10" rx="5" fill="#24242A"/>
+  <rect x="62" y="45" width="150" height="7" rx="3.5" fill="#8C877B"/>
+
+  <!-- Primary button -->
+  <rect x="500" y="27" width="112" height="28" rx="8" fill="#24242A"/>
+  <rect x="512" y="39" width="10" height="2" rx="1" fill="#F7F5EF"/>
+  <rect x="516" y="35" width="2" height="10" rx="1" fill="#F7F5EF"/>
+  <rect x="530" y="37" width="66" height="5" rx="2.5" fill="#F7F5EF"/>
+
+  <!-- Tabs -->
+  <rect x="28" y="71" width="54" height="22" rx="6" fill="#FFFFFF" stroke="#DAD5C8" stroke-width="1.2"/>
+  <rect x="38" y="80" width="34" height="5" rx="2.5" fill="#24242A"/>
+  <rect x="38" y="90" width="34" height="2.5" rx="1.25" fill="#4F5BD5"/>
+  <rect x="94" y="80" width="44" height="5" rx="2.5" fill="#8C877B"/>
+  <rect x="150" y="80" width="36" height="5" rx="2.5" fill="#B9B3A5"/>
+  <line x1="28" y1="104" x2="612" y2="104" stroke="#DAD5C8" stroke-width="1.2"/>
+
+  <!-- Search and chips -->
+  <rect x="28" y="116" width="212" height="26" rx="7" fill="#FFFFFF" stroke="#DAD5C8" stroke-width="1.2"/>
+  <circle cx="44" cy="129" r="5.2" stroke="#8C877B" stroke-width="1.6"/>
+  <line x1="48" y1="133" x2="52" y2="137" stroke="#8C877B" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="60" y="126.5" width="104" height="5" rx="2.5" fill="#B9B3A5"/>
+
+  <rect x="252" y="116" width="46" height="26" rx="13" fill="#ECEBF9" stroke="#4F5BD5" stroke-width="1.2"/>
+  <rect x="264" y="126.5" width="22" height="5" rx="2.5" fill="#4F5BD5"/>
+  <rect x="306" y="116" width="62" height="26" rx="13" fill="#FFFFFF" stroke="#DAD5C8" stroke-width="1.2"/>
+  <rect x="318" y="126.5" width="38" height="5" rx="2.5" fill="#6E6A60"/>
+  <rect x="376" y="116" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#DAD5C8" stroke-width="1.2"/>
+  <rect x="388" y="126.5" width="48" height="5" rx="2.5" fill="#6E6A60"/>
+  <rect x="456" y="116" width="66" height="26" rx="13" fill="#FFFFFF" stroke="#DAD5C8" stroke-width="1.2"/>
+  <rect x="468" y="126.5" width="42" height="5" rx="2.5" fill="#6E6A60"/>
+
+  <!-- Expert card 1 -->
+  <rect x="28" y="156" width="286" height="116" rx="12" fill="#FFFFFF" stroke="#DAD5C8" stroke-width="1.2"/>
+  <circle cx="52" cy="182" r="14" fill="#ECEBF9"/>
+  <circle cx="52" cy="178" r="4.4" fill="#4F5BD5"/>
+  <path d="M44.4 190.4c0-4 3.4-6.8 7.6-6.8s7.6 2.8 7.6 6.8" fill="#4F5BD5"/>
+  <rect x="74" y="172" width="86" height="8" rx="4" fill="#24242A"/>
+  <rect x="74" y="185" width="62" height="12" rx="6" fill="#EEF1FB" stroke="#D6DCF7" stroke-width="1"/>
+  <rect x="81" y="189" width="48" height="4" rx="2" fill="#4F5BD5"/>
+  <rect x="44" y="206" width="250" height="5" rx="2.5" fill="#B9B3A5"/>
+  <rect x="44" y="217" width="232" height="5" rx="2.5" fill="#B9B3A5"/>
+  <rect x="44" y="228" width="180" height="5" rx="2.5" fill="#B9B3A5"/>
+  <rect x="44" y="246" width="34" height="14" rx="7" fill="#F1EFE8"/>
+  <rect x="51" y="250.5" width="20" height="5" rx="2.5" fill="#6E6A60"/>
+  <rect x="84" y="246" width="44" height="14" rx="7" fill="#F1EFE8"/>
+  <rect x="91" y="250.5" width="30" height="5" rx="2.5" fill="#6E6A60"/>
+  <circle cx="294" cy="253" r="7" fill="#F1EFE8"/>
+  <circle cx="282" cy="253" r="7" fill="#F1EFE8"/>
+
+  <!-- Expert card 2 -->
+  <rect x="326" y="156" width="286" height="116" rx="12" fill="#FFFFFF" stroke="#DAD5C8" stroke-width="1.2"/>
+  <circle cx="350" cy="182" r="14" fill="#FBEDE4"/>
+  <circle cx="350" cy="178" r="4.4" fill="#E8833A"/>
+  <path d="M342.4 190.4c0-4 3.4-6.8 7.6-6.8s7.6 2.8 7.6 6.8" fill="#E8833A"/>
+  <rect x="372" y="172" width="96" height="8" rx="4" fill="#24242A"/>
+  <rect x="372" y="185" width="74" height="12" rx="6" fill="#FDF3EC" stroke="#F3D9C6" stroke-width="1"/>
+  <rect x="379" y="189" width="60" height="4" rx="2" fill="#C96C2C"/>
+  <rect x="342" y="206" width="250" height="5" rx="2.5" fill="#B9B3A5"/>
+  <rect x="342" y="217" width="232" height="5" rx="2.5" fill="#B9B3A5"/>
+  <rect x="342" y="228" width="196" height="5" rx="2.5" fill="#B9B3A5"/>
+  <rect x="342" y="246" width="40" height="14" rx="7" fill="#F1EFE8"/>
+  <rect x="349" y="250.5" width="26" height="5" rx="2.5" fill="#6E6A60"/>
+  <rect x="388" y="246" width="44" height="14" rx="7" fill="#F1EFE8"/>
+  <rect x="395" y="250.5" width="30" height="5" rx="2.5" fill="#6E6A60"/>
+  <circle cx="592" cy="253" r="7" fill="#F1EFE8"/>
+  <circle cx="580" cy="253" r="7" fill="#F1EFE8"/>
+
+  <!-- Group strip -->
+  <rect x="28" y="284" width="584" height="2" rx="1" fill="#DAD5C8"/>
+</svg>

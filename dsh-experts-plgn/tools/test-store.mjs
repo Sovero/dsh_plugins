@@ -1,0 +1,495 @@
+// Unit checks for dsh_experts_plgn's data layer and model-text helpers.
+// Runs without the DSH runtime: `node tools/test-store.mjs`.
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  CatalogError,
+  LIMITS,
+  createStore,
+  normalizeExpert,
+  normalizeGroup,
+  sanitizeData,
+  seedData,
+} from '../store.js'
+import { buildImprovePrompt, sanitizeModelText } from '../improve.js'
+import { createRoleStore } from '../roles.js'
+import { buildRolePrompt } from '../role-prompt.js'
+
+const silent = {}
+let passed = 0
+const failures = []
+
+/**
+ * @param {string} name
+ * @param {() => void | Promise<void>} fn
+ */
+async function test(name, fn) {
+  try {
+    await fn()
+    passed += 1
+    console.log(`ok ${passed} - ${name}`)
+  } catch (error) {
+    failures.push({ name, error })
+    console.error(`not ok - ${name}`)
+    console.error(error)
+  }
+}
+
+const root = mkdtempSync(join(tmpdir(), 'dsh-experts-test-'))
+
+try {
+  await test('seed catalog has the promised experts and groups', () => {
+    const data = seedData()
+    assert.equal(data.version, 7)
+    assert.equal(data.seedRevision, 6)
+    assert.equal(data.experts.length, 43)
+    assert.equal(data.groups.length, 8)
+    assert.ok(data.experts.some((expert) => expert.id === 'seed-premium-dev'))
+    assert.ok(data.experts.some((expert) => expert.id === 'seed-game-designer'))
+    assert.equal(data.experts.find((expert) => expert.id === 'seed-premium-dev').name, 'Иван — Ведущий разработчик')
+    assert.equal(data.experts.find((expert) => expert.id === 'seed-game-designer').name, 'Маргарита — Геймдизайнер')
+    for (const [id, name] of [
+      ['seed-team-lead', 'Олег — Тимлид'],
+      ['seed-cio', 'Светлана — CIO / ИТ-директор'],
+      ['seed-project-manager', 'Андрей — Руководитель проекта'],
+      ['seed-enterprise-architect', 'Михаил — Корпоративный архитектор'],
+      ['seed-solution-architect', 'Елена — Архитектор решений'],
+      ['seed-data-architect', 'Никита — Архитектор данных'],
+      ['seed-integration-architect', 'Оксана — Архитектор интеграций'],
+      ['seed-1c-architect', 'Дмитрий — Архитектор 1С'],
+      ['seed-1c-analyst', 'Ирина — Аналитик 1С'],
+    ]) {
+      const expert = data.experts.find((entry) => entry.id === id)
+      assert.ok(expert !== undefined, `missing new role ${id}`)
+      assert.equal(expert.name, name)
+    }
+    const architecture = data.groups.find((group) => group.id === 'seed-group-architecture')
+    assert.ok(architecture !== undefined, 'management/architecture team exists')
+    assert.equal(architecture.name, 'Архитектура и управление ИТ')
+    assert.equal(architecture.expertIds.length, 8)
+    const games = data.groups.find((group) => group.id === 'seed-group-games')
+    assert.ok(games !== undefined, 'game studio team exists')
+    assert.equal(games.name, 'Разработка игр')
+    assert.equal(games.icon, 'group-11')
+    assert.equal(games.expertIds.length, 13)
+    assert.equal(data.groups.find((group) => group.id === 'seed-group-design').icon, 'group-40')
+    for (const [id, name] of [
+      ['seed-game-producer', 'Станислав — Продюсер игр'],
+      ['seed-unity-developer', 'Денис — Unity-разработчик'],
+      ['seed-unreal-developer', 'Владислав — Unreal-разработчик'],
+      ['seed-gameplay-programmer', 'Глеб — Gameplay-программист'],
+      ['seed-mobile-game-developer', 'Ксения — Мобильный игровой разработчик'],
+      ['seed-game-network-engineer', 'Руслан — Сетевой инженер игр'],
+      ['seed-game-3d-artist', 'Алиса — 3D-художник'],
+      ['seed-game-technical-artist', 'Марк — Технический художник'],
+      ['seed-level-designer', 'Полина — Дизайнер уровней'],
+      ['seed-game-qa', 'Вадим — QA игр'],
+      ['seed-game-audio-designer', 'Вера — Звуковой дизайнер'],
+      ['seed-game-economy-designer', 'Семён — Экономист игр'],
+    ]) {
+      const expert = data.experts.find((entry) => entry.id === id)
+      assert.ok(expert !== undefined, `missing game role ${id}`)
+      assert.equal(expert.name, name)
+    }
+    assert.equal(data.groups.find((group) => group.id === 'seed-group-software-company').expertIds.length, 15)
+    assert.equal(data.groups.find((group) => group.id === 'seed-group-1c').expertIds.length, 6)
+    assert.equal(data.groups.find((group) => group.id === 'seed-group-platform').expertIds.length, 8)
+    assert.ok(data.experts.every((expert) => /^face-(?:[1-9]|[12]\d|3[0-6])$/u.test(expert.icon)), 'every expert has a face icon')
+    assert.ok(data.groups.every((group) => /^group-(?:[1-9]|[1-3]\d|4[0-8])$/u.test(group.icon)), 'every group has a group icon')
+    assert.ok(data.experts.every((expert) => expert.name.includes(' — ')), 'seed names pair a person with a specialty')
+    assert.ok(data.experts.every((expert) => expert.id.startsWith('seed-')))
+    assert.ok(data.experts.every((expert) => expert.enabled === true))
+    assert.ok(data.groups.every((group) => group.enabled === true))
+    assert.ok(data.groups.every((group) => group.id.startsWith('seed-group-')))
+    const ids = new Set(data.experts.map((expert) => expert.id))
+    assert.equal(ids.size, data.experts.length, 'seed expert ids must be unique')
+    for (const group of data.groups) {
+      assert.ok(group.expertIds.length > 0, `${group.name} must have members`)
+      for (const id of group.expertIds) assert.ok(ids.has(id), `${group.name} references unknown ${id}`)
+    }
+    for (const expert of data.experts) {
+      assert.ok(expert.name.trim() !== '')
+      assert.ok(expert.direction.trim() !== '')
+      assert.ok(expert.description.length >= 100, `${expert.name} needs a substantive description`)
+      assert.ok(expert.description.length <= LIMITS.description)
+    }
+    // The selected role briefs are full personas, not one-line summaries.
+    const rich = data.experts.filter((expert) => expert.description.length >= 1000)
+    assert.ok(rich.length >= 10, `expected rich role briefs, got ${rich.length}`)
+    assert.match(data.experts.find((expert) => expert.id === 'seed-premium-dev').description, /Ты — \*\*Ведущий разработчик\*\*/u)
+    assert.match(data.experts.find((expert) => expert.id === 'seed-game-designer').description, /Ты — \*\*GameDesigner\*\*/u)
+    // Interest areas requested by the user must be represented.
+    const directions = new Set(data.experts.map((expert) => expert.direction))
+    for (const required of ['Backend', 'Аналитика', '1С', 'Дизайн', 'QA / тестирование', 'Управление', 'Архитектура', 'Разработка игр']) {
+      assert.ok(directions.has(required), `missing direction ${required}`)
+    }
+  })
+
+  await test('normalizeExpert validates and trims every field', () => {
+    assert.deepEqual(normalizeExpert({ name: '  Имя  ', direction: ' Backend ', description: ' текст ' }), {
+      name: 'Имя',
+      direction: 'Backend',
+      description: 'текст',
+    })
+    assert.throws(() => normalizeExpert({ name: '', direction: 'Backend' }), (error) => error instanceof CatalogError && error.code === 'name-required')
+    assert.throws(() => normalizeExpert({ name: 'Имя', direction: '' }), (error) => error.code === 'direction-required')
+    assert.throws(() => normalizeExpert({ name: 'Имя', direction: 'Backend', description: 'x'.repeat(LIMITS.description + 1) }), (error) => error.code === 'description-too-long')
+  })
+
+  await test('normalizeGroup dedupes members and rejects an empty name', () => {
+    const group = normalizeGroup({ name: ' Команда ', description: '', expertIds: ['a', 'a', 'b', 7, ''] })
+    assert.deepEqual(group, { name: 'Команда', description: '', expertIds: ['a', 'b'] })
+    assert.throws(() => normalizeGroup({ name: '  ' }), (error) => error.code === 'name-required')
+  })
+
+  await test('first open seeds the JSON document', () => {
+    const file = join(root, 'fresh', 'data.json')
+    const store = createStore({ file, log: silent })
+    const state = store.state()
+    assert.equal(state.experts.length, 43)
+    assert.equal(state.groups.length, 8)
+    assert.ok(existsSync(file))
+    const onDisk = JSON.parse(readFileSync(file, 'utf8'))
+    assert.equal(onDisk.version, 7)
+    assert.equal(onDisk.seedRevision, 6)
+    assert.equal(onDisk.experts.length, 43)
+    assert.deepEqual(readdirSync(join(root, 'fresh')), ['data.json'], 'no temporary files may survive a write')
+  })
+
+  await test('experts can be created, updated and deleted', () => {
+    const file = join(root, 'crud', 'data.json')
+    const store = createStore({ file, log: silent })
+    const created = store.saveExpert({ name: 'Тест Тестов', direction: 'Backend', description: 'Пишет тесты.' })
+    assert.equal(created.experts.length, 44)
+    const newExpert = created.experts[0]
+    assert.equal(newExpert.name, 'Тест Тестов')
+    assert.ok(newExpert.id !== undefined && !newExpert.id.startsWith('seed-'))
+    assert.match(newExpert.icon, /^face-(?:[1-9]|[12]\d|3[0-6])$/u, 'new expert gets a default face icon')
+
+    const updated = store.saveExpert({ id: newExpert.id, name: 'Тест Обновлённый', direction: 'Backend', icon: 'face-7', description: 'Пишет и ревьюит тесты.' })
+    assert.equal(updated.experts.length, 44)
+    assert.equal(updated.experts.find((expert) => expert.id === newExpert.id).name, 'Тест Обновлённый')
+    assert.equal(updated.experts.find((expert) => expert.id === newExpert.id).icon, 'face-7')
+
+    const deleted = store.deleteExpert(newExpert.id)
+    assert.equal(deleted.experts.length, 43)
+    assert.equal(deleted.experts.some((expert) => expert.id === newExpert.id), false)
+    assert.throws(() => store.deleteExpert(newExpert.id), (error) => error.code === 'not-found')
+  })
+
+  await test('deleting an expert prunes every group membership', () => {
+    const file = join(root, 'prune', 'data.json')
+    const store = createStore({ file, log: silent })
+    const before = store.state()
+    assert.ok(before.groups.some((group) => group.expertIds.includes('seed-qa-manual')))
+    const after = store.deleteExpert('seed-qa-manual')
+    assert.equal(after.groups.some((group) => group.expertIds.includes('seed-qa-manual')), false)
+    assert.equal(after.experts.some((expert) => expert.id === 'seed-qa-manual'), false)
+  })
+
+  await test('groups can be created, updated and deleted; unknown members are dropped', () => {
+    const file = join(root, 'groups', 'data.json')
+    const store = createStore({ file, log: silent })
+    const state = store.state()
+    const memberIds = state.experts.slice(0, 2).map((expert) => expert.id)
+    const created = store.saveGroup({
+      name: 'Тестовая группа',
+      description: 'Для проверки.',
+      expertIds: [...memberIds, 'ghost-id'],
+    })
+    const group = created.groups.find((entry) => entry.name === 'Тестовая группа')
+    assert.ok(group !== undefined)
+    assert.deepEqual(group.expertIds, memberIds)
+    assert.match(group.icon, /^group-(?:[1-9]|[1-3]\d|4[0-8])$/u, 'new group gets a default group icon')
+
+    const updated = store.saveGroup({ id: group.id, name: 'Тестовая группа 2', icon: 'group-3', description: 'Обновлено.', expertIds: [memberIds[0]] })
+    assert.equal(updated.groups.find((entry) => entry.id === group.id).name, 'Тестовая группа 2')
+    assert.equal(updated.groups.find((entry) => entry.id === group.id).icon, 'group-3')
+    assert.deepEqual(updated.groups.find((entry) => entry.id === group.id).expertIds, [memberIds[0]])
+
+    const deleted = store.deleteGroup(group.id)
+    assert.equal(deleted.groups.some((entry) => entry.id === group.id), false)
+    assert.throws(() => store.deleteGroup(group.id), (error) => error.code === 'not-found')
+  })
+
+  await test('experts and groups can be disabled for the composer without being removed', () => {
+    const file = join(root, 'selectable', 'data.json')
+    const store = createStore({ file, log: silent })
+    const before = store.state()
+    assert.equal(before.experts[0].enabled, true)
+    const disabled = store.setSelectable('expert', before.experts[0].id, false)
+    assert.equal(disabled.experts[0].enabled, false)
+    assert.equal(disabled.experts.length, before.experts.length)
+    assert.equal(disabled.groups.some((group) => group.expertIds.includes(before.experts[0].id)), true, 'group membership survives disabling')
+
+    const enabledAgain = store.setSelectable('expert', before.experts[0].id, true)
+    assert.equal(enabledAgain.experts[0].enabled, true)
+    const group = store.setSelectable('group', before.groups[0].id, false)
+    assert.equal(group.groups.find((entry) => entry.id === before.groups[0].id).enabled, false)
+    assert.throws(() => store.setSelectable('nonsense', 'x', false), (error) => error.code === 'bad-kind')
+    assert.throws(() => store.setSelectable('expert', 'missing', false), (error) => error.code === 'not-found')
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).experts[0].enabled, true)
+  })
+
+  await test('an older catalog upgrades built-in roles to the new revision and keeps user records', () => {
+    const directory = join(root, 'upgrade')
+    mkdirSync(directory, { recursive: true })
+    const file = join(directory, 'data.json')
+    const legacy = seedData()
+    legacy.version = 2
+    legacy.seedRevision = 0
+    const removedIds = new Set([
+      'seed-premium-dev',
+      'seed-game-designer',
+      'seed-team-lead',
+      'seed-cio',
+      'seed-project-manager',
+      'seed-enterprise-architect',
+      'seed-solution-architect',
+      'seed-data-architect',
+      'seed-integration-architect',
+      'seed-1c-architect',
+      'seed-1c-analyst',
+      'seed-game-producer',
+      'seed-unity-developer',
+      'seed-unreal-developer',
+      'seed-gameplay-programmer',
+      'seed-mobile-game-developer',
+      'seed-game-network-engineer',
+      'seed-game-3d-artist',
+      'seed-game-technical-artist',
+      'seed-level-designer',
+      'seed-game-qa',
+      'seed-game-audio-designer',
+      'seed-game-economy-designer',
+    ])
+    legacy.experts = legacy.experts.filter((entry) => !removedIds.has(entry.id))
+    for (const entry of legacy.experts) {
+      entry.name = 'Старое имя'
+      entry.description = 'Старое короткое описание.'
+      delete entry.icon
+    }
+    legacy.experts.push({
+      id: 'user-expert',
+      name: 'Мой эксперт',
+      direction: 'Backend',
+      description: 'Пользовательское описание, его нельзя перезаписывать.',
+      enabled: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    legacy.groups = [legacy.groups.find((entry) => entry.id === 'seed-group-software-company')]
+    legacy.groups[0].name = 'Старое имя команды'
+    legacy.groups[0].description = 'Старое описание команды.'
+    delete legacy.groups[0].icon
+    legacy.groups.push({
+      id: 'user-group',
+      name: 'Моя группа',
+      description: 'Пользовательская группа.',
+      expertIds: ['user-expert'],
+      enabled: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
+    const store = createStore({ file, log: silent })
+    const state = store.state()
+    assert.equal(state.seedRevision, 6)
+    assert.equal(state.version, 7)
+    assert.equal(state.experts.length, 44, '20 old seeds + user + 23 introduced roles')
+    assert.ok(state.experts.some((entry) => entry.id === 'seed-premium-dev'), 'new agency role added')
+    assert.ok(state.experts.some((entry) => entry.id === 'seed-game-designer'), 'new game role added')
+    for (const id of ['seed-team-lead', 'seed-cio', 'seed-project-manager', 'seed-enterprise-architect', 'seed-solution-architect', 'seed-data-architect', 'seed-integration-architect', 'seed-1c-architect', 'seed-1c-analyst', 'seed-game-producer', 'seed-unity-developer', 'seed-unreal-developer', 'seed-gameplay-programmer', 'seed-mobile-game-developer', 'seed-game-network-engineer', 'seed-game-3d-artist', 'seed-game-technical-artist', 'seed-level-designer', 'seed-game-qa', 'seed-game-audio-designer', 'seed-game-economy-designer']) {
+      assert.ok(state.experts.some((entry) => entry.id === id), `new role ${id} added`)
+    }
+    assert.match(state.experts.find((entry) => entry.id === 'seed-backend-python').description, /Ты — \*\*Backend-разработчик/u)
+    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').name, 'Анна — Backend (Python)')
+    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').icon, 'face-7')
+    assert.match(state.experts.find((entry) => entry.id === 'seed-premium-dev').icon, /^face-/u)
+    assert.match(state.experts.find((entry) => entry.id === 'user-expert').icon, /^face-/u, 'user record gets a default icon')
+    assert.equal(state.experts.find((entry) => entry.id === 'user-expert').description, 'Пользовательское описание, его нельзя перезаписывать.')
+    const company = state.groups.find((entry) => entry.id === 'seed-group-software-company')
+    assert.equal(company.name, 'Компания по разработке ПО')
+    assert.equal(company.icon, 'group-1')
+    assert.match(company.description, /Руководитель компании/u)
+    assert.ok(company.expertIds.includes('seed-premium-dev'))
+    assert.equal(company.expertIds.length, 15)
+    const architecture = state.groups.find((entry) => entry.id === 'seed-group-architecture')
+    assert.ok(architecture !== undefined, 'new management/architecture team added')
+    assert.equal(architecture.name, 'Архитектура и управление ИТ')
+    assert.equal(architecture.icon, 'group-12')
+    assert.equal(architecture.expertIds.length, 8)
+    const games = state.groups.find((entry) => entry.id === 'seed-group-games')
+    assert.ok(games !== undefined, 'game studio team added')
+    assert.equal(games.name, 'Разработка игр')
+    assert.equal(games.icon, 'group-11')
+    assert.equal(games.expertIds.length, 13)
+    const userGroup = state.groups.find((entry) => entry.id === 'user-group')
+    assert.equal(userGroup.description, 'Пользовательская группа.')
+    assert.match(userGroup.icon, /^group-/u, 'user group gets a default icon')
+    assert.deepEqual(userGroup.expertIds, ['user-expert'])
+    // A second load must not rewrite the file again.
+    const before = readFileSync(file, 'utf8')
+    const second = createStore({ file, log: silent })
+    second.state()
+    assert.equal(readFileSync(file, 'utf8'), before)
+  })
+
+  await test('role selections are stored per session, survive reload, and can be cleared by target', () => {
+    const file = join(root, 'roles', 'roles.json')
+    const roles = createRoleStore({ file, log: silent })
+    assert.equal(roles.size(), 0)
+    assert.equal(roles.get('session-a'), null)
+    roles.set('session-a', 'expert', 'seed-backend-python')
+    roles.set('session-b', 'group', 'seed-group-1c')
+    assert.deepEqual(roles.get('session-a'), { kind: 'expert', id: 'seed-backend-python', updatedAt: roles.get('session-a').updatedAt })
+    assert.equal(roles.size(), 2)
+
+    const reloaded = createRoleStore({ file, log: silent })
+    assert.equal(reloaded.get('session-b').id, 'seed-group-1c')
+    assert.equal(reloaded.clear('session-a'), true)
+    assert.equal(reloaded.clear('session-a'), false)
+    assert.equal(reloaded.size(), 1)
+
+    reloaded.set('session-c', 'group', 'seed-group-1c')
+    assert.equal(reloaded.clearByTarget('group', 'seed-group-1c'), 2)
+    assert.equal(reloaded.size(), 0)
+    assert.throws(() => reloaded.set('session-d', 'nonsense', 'x'), /invalid role kind/u)
+  })
+
+  await test('role selections keep only the newest sessions', async () => {
+    const file = join(root, 'roles-pruned', 'roles.json')
+    const roles = createRoleStore({ file, limit: 2, log: silent })
+    roles.set('first', 'expert', 'seed-backend-python')
+    await new Promise((resolve) => { setTimeout(resolve, 5) })
+    roles.set('second', 'expert', 'seed-frontend')
+    await new Promise((resolve) => { setTimeout(resolve, 5) })
+    roles.set('third', 'expert', 'seed-designer')
+    assert.equal(roles.size(), 2)
+    const reloaded = createRoleStore({ file, limit: 2, log: silent })
+    assert.equal(reloaded.size(), 2)
+    assert.equal(reloaded.get('first'), null)
+  })
+
+  await test('role prompt describes an expert or a team and hides unknown selections', () => {
+    const longBrief = `Ты — **Backend-разработчик**, специалист.\\n\\n${'Правило. '.repeat(400)}`
+    const expertPrompt = buildRolePrompt({
+      kind: 'expert',
+      expert: { name: 'Анна Соколова', direction: 'Backend', description: longBrief },
+    })
+    assert.match(expertPrompt, /Selected expert role/u)
+    assert.match(expertPrompt, /Анна Соколова/u)
+    assert.match(expertPrompt, /Backend/u)
+    assert.match(expertPrompt, /Ты — \*\*Backend-разработчик\*\*/u)
+    assert.ok(expertPrompt.length > longBrief.length, 'the full role brief is preserved')
+    assert.ok(expertPrompt.includes('Правило. '.repeat(20)), 'the repeated rules are present')
+
+    const groupPrompt = buildRolePrompt({
+      kind: 'group',
+      group: { name: 'Группа аналитиков', description: 'Требования и данные.' },
+      members: [
+        { id: 'seed-system-analyst', name: 'Алина Гусева', direction: 'Аналитика', description: 'Собирает требования.' },
+        { id: 'seed-data-analyst', name: 'Наталья Фомина', direction: 'Данные', description: 'Строит отчёты.' },
+      ],
+    })
+    assert.match(groupPrompt, /Selected expert team/u)
+    assert.match(groupPrompt, /Группа аналитиков/u)
+    assert.match(groupPrompt, /Алина Гусева/u)
+    assert.match(groupPrompt, /seed-system-analyst/u)
+    assert.match(groupPrompt, /Наталья Фомина/u)
+    assert.match(groupPrompt, /`experts` tool/u)
+
+    assert.equal(buildRolePrompt(null), '')
+    assert.equal(buildRolePrompt({ kind: 'expert', expert: { name: '' } }), '')
+    assert.equal(buildRolePrompt({ kind: 'group', group: { name: '' } }), '')
+  })
+
+  await test('state survives a reload from disk', () => {
+    const file = join(root, 'reload', 'data.json')
+    const first = createStore({ file, log: silent })
+    first.saveExpert({ name: 'Перезапуск', direction: '1С', description: 'Проверяет сохранность.' })
+    const second = createStore({ file, log: silent })
+    const state = second.state()
+    assert.equal(state.experts.length, 44)
+    assert.ok(state.experts.some((expert) => expert.name === 'Перезапуск'))
+  })
+
+  await test('a corrupted document is backed up and the catalog reseeded', () => {
+    const directory = join(root, 'broken')
+    const file = join(directory, 'data.json')
+    const store = createStore({ file, log: silent })
+    store.state()
+    writeFileSync(file, '{ this is not json', 'utf8')
+    const recovered = createStore({ file, log: silent })
+    const state = recovered.state()
+    assert.equal(state.experts.length, 43)
+    assert.equal(state.groups.length, 8)
+    const backups = readdirSync(directory).filter((name) => name.includes('.corrupt-'))
+    assert.equal(backups.length, 1)
+  })
+
+  await test('sanitizeData repairs a missing direction and skips unusable records', () => {
+    const clean = sanitizeData({
+      version: 1,
+      experts: [
+        { id: 'keep', name: 'Живой эксперт', description: 'Описание.' },
+        { id: 'drop', name: '', direction: 'Backend' },
+        { id: 'keep', name: 'Дубликат', direction: 'QA' },
+      ],
+      groups: [{ id: 'g1', name: 'Группа', expertIds: ['keep', 'missing'] }],
+    })
+    assert.ok(clean !== null)
+    assert.equal(clean.experts.length, 2, 'the nameless record is skipped, the duplicate survives with a fresh id')
+    assert.equal(clean.version, 7)
+    assert.equal(clean.seedRevision, 0)
+    assert.equal(clean.experts[0].enabled, true, 'missing enabled defaults to true')
+    assert.equal(clean.experts[0].direction, 'Без направления')
+    assert.deepEqual(clean.groups[0].expertIds, ['keep'])
+    assert.equal(clean.groups[0].enabled, true)
+
+    const explicit = sanitizeData({
+      version: 1,
+      experts: [{ id: 'off', name: 'Выключенный', direction: 'QA', description: '', enabled: false }],
+      groups: [{ id: 'g', name: 'Группа', description: '', expertIds: ['off'], enabled: false }],
+    })
+    assert.equal(explicit.experts[0].enabled, false)
+    assert.equal(explicit.groups[0].enabled, false)
+    assert.equal(sanitizeData(null), null)
+    assert.equal(sanitizeData({ experts: [] }), null)
+  })
+
+  await test('improve prompt asks for a full Russian role persona', () => {
+    const fromScratch = buildImprovePrompt({ name: 'Анна', direction: 'Backend', description: '' })
+    assert.ok(fromScratch.includes('Анна'))
+    assert.ok(fromScratch.includes('Backend'))
+    assert.ok(fromScratch.includes('с нуля'))
+    assert.ok(fromScratch.includes('500–900 слов'))
+    assert.match(fromScratch, /Личность и память/u)
+    assert.match(fromScratch, /Критические правила/u)
+    assert.match(fromScratch, /только по-русски/u)
+    assert.ok(fromScratch.includes('Выведи только текст описания роли'))
+
+    const rewrite = buildImprovePrompt({ name: 'Анна', direction: 'Backend', description: 'Старое описание.' })
+    assert.ok(rewrite.includes('Старое описание.'))
+    assert.ok(rewrite.includes('сохрани все факты'))
+  })
+
+  await test('model text cleanup removes wrappers and clamps the length', () => {
+    assert.equal(sanitizeModelText('```\nОписание: Пишет API.\n```'), 'Пишет API.')
+    assert.equal(sanitizeModelText('  «Аккуратный текст.»  '), 'Аккуратный текст.')
+    const long = sanitizeModelText('а'.repeat(LIMITS.description + 500))
+    assert.equal(long.length, LIMITS.description)
+    assert.ok(long.endsWith('…'))
+    assert.equal(sanitizeModelText(''), '')
+  })
+} finally {
+  rmSync(root, { recursive: true, force: true })
+}
+
+if (failures.length > 0) {
+  console.error(`\n${failures.length} test(s) failed, ${passed} passed`)
+  process.exit(1)
+}
+console.log(`\nAll ${passed} checks passed`)
