@@ -30,6 +30,7 @@ import {
 import { buildImprovePrompt, sanitizeModelText } from './improve.js'
 import { createRoleStore } from './roles.js'
 import { buildRolePrompt } from './role-prompt.js'
+import { routeDelegation } from './delegation.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -361,7 +362,7 @@ function makeExpertsTool(store, roles) {
   return {
     name: 'experts',
     description:
-      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use it to pick specialists for a task, inspect team compositions, or add/update/remove experts and groups the user asks for.',
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs. Also use it to pick specialists for a task, inspect team compositions, or add/update/remove experts and groups the user asks for.',
     parameters: {
       type: 'object',
       properties: {
@@ -370,6 +371,7 @@ function makeExpertsTool(store, roles) {
           enum: [
             'list',
             'get',
+            'delegate',
             'create_expert',
             'update_expert',
             'delete_expert',
@@ -380,6 +382,10 @@ function makeExpertsTool(store, roles) {
           description: 'Operation to run.',
         },
         id: { type: 'string', description: 'Expert or group id for get/update/delete.' },
+        task: { type: 'string', description: 'For delegate: a short description of the out-of-scope task. The router selects a coordinator (architect/product manager) and a narrow specialist.' },
+        from: { type: 'string', description: 'For delegate: optional current expert id or name, so the router does not hand the task back to the same role.' },
+        coordinator: { type: 'string', description: 'For delegate: optional explicit coordinator id or name (architect, product manager, team lead).' },
+        specialist: { type: 'string', description: 'For delegate: optional explicit specialist id or name.' },
         name: { type: 'string', description: 'Expert or group name (max 80 characters).' },
         direction: { type: 'string', description: 'Expert direction (max 60 characters), for example «1С» or «Аналитика».' },
         icon: { type: 'string', description: 'Face or group icon id from the shipped set (face-1…face-36, group-1…group-48). Omit to keep the current icon or pick a stable default.' },
@@ -459,6 +465,36 @@ function makeExpertsTool(store, roles) {
             })
           }
           return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Эксперт или группа с таким id не найдены.' } })
+        }
+        if (action === 'delegate') {
+          const task = text(args?.task)
+          if (task === '') {
+            return JSON.stringify({ ok: false, error: { code: 'task-required', message: 'Опишите задачу для передачи специалисту.' } })
+          }
+          try {
+            const data = store.state()
+            const handoff = routeDelegation({
+              task,
+              experts: data.experts,
+              fromId: text(args?.from),
+              coordinator: text(args?.coordinator),
+              specialist: text(args?.specialist),
+            })
+            return JSON.stringify({ ok: true, ...handoff })
+          } catch (error) {
+            const code = error instanceof Error ? error.message : 'delegation-failed'
+            return JSON.stringify({
+              ok: false,
+              error: {
+                code,
+                message: code === 'coordinator-not-found'
+                  ? 'Не удалось подобрать координатора. Укажите его явно.'
+                  : code === 'specialist-not-found'
+                    ? 'Не удалось подобрать узкого специалиста. Укажите его явно.'
+                    : 'Не удалось собрать пакет передачи задачи.',
+              },
+            })
+          }
         }
         if (action === 'create_expert' || action === 'update_expert') {
           let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, description: args?.description }

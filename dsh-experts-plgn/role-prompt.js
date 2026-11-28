@@ -77,7 +77,7 @@ export function buildRolePrompt(selection) {
       '',
       description,
       '',
-      'Line of duty: stay inside this role\'s responsibilities. If a request falls outside them, say so and name a more suitable role instead of improvising outside it.',
+      'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
     ]
       .join('\n')
       .replace(/\n{3,}/gu, '\n\n')
@@ -112,7 +112,7 @@ export function buildRolePrompt(selection) {
       '',
       members.length === 0
         ? 'Act as the lead of this team and say that no member roles are configured yet.'
-        : 'Act as the lead of this team: split the work across these roles, name the role a contribution belongs to when that helps the user, and keep each contribution inside that role\'s scope. Before delegating a substantial piece of work, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). Do not invent roles outside the roster.',
+        : 'Act as the lead of this team: split the work across these roles, name the role a contribution belongs to when that helps the user, and keep each contribution inside that role\'s scope. Before delegating a substantial piece of work, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. Attribute only the work each role actually did.',
     )
     return lines.join('\n').trim()
   }

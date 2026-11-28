@@ -373,11 +373,11 @@ async function main() {
     await step('sidebar entry opens the page and the seeded catalog renders', async () => {
       await openPanel()
       assert.equal(await evaluate(`document.querySelectorAll('[data-dsh-experts-view] .dx-tab').length`), 2)
-      assert.equal(await cardCount(), 43, 'forty-three seeded experts')
+      assert.equal(await cardCount(), 44, 'forty-four seeded experts')
       const tabs = await evaluate(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-tab')].map((element) => (element.innerText || '').trim())`)
       assert.match(tabs[0], /Эксперты/u)
       assert.match(tabs[1], /Группы/u)
-      assert.match(tabs[0], /43/u)
+      assert.match(tabs[0], /44/u)
       assert.match(tabs[1], /8/u)
       const directions = await evaluate(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-chip')].map((element) => (element.innerText || '').trim())`)
       for (const required of ['Все', 'Backend', '1С', 'Аналитика', 'Дизайн', 'QA / тестирование']) {
@@ -400,14 +400,14 @@ async function main() {
       await waitFor(`!!document.querySelector('[data-dsh-experts-view] .dx-empty')`, 'no-results state')
       assert.match(await evaluate(`document.querySelector('[data-dsh-experts-view] .dx-empty').innerText`), /Ничего не найдено/u)
       await click('Сбросить фильтры')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 43`, 'cards restored')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 44`, 'cards restored')
 
       await clickStartsWith('Аналитика')
       await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 2`, 'direction-filtered cards')
       const filtered = await evaluate(`[...document.querySelectorAll('[data-dsh-experts-view] article.dx-card .dx-direction')].map((element) => (element.innerText || '').trim())`)
       assert.deepEqual(filtered, ['Аналитика', 'Аналитика'])
       await clickStartsWith('Все')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 43`, 'cards restored again')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 44`, 'cards restored again')
     })
 
     await step('the add form validates and closes on Escape', async () => {
@@ -465,7 +465,7 @@ async function main() {
       await click('Сохранить', '.dx-dialog')
       await waitFor(`!document.querySelector('.dx-dialog')`, 'dialog closed after save')
       await waitFor(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-name')].some((element) => element.innerText.trim() === ${JSON.stringify(EXPERT)})`, 'new expert card')
-      assert.equal(await cardCount(), 44)
+      assert.equal(await cardCount(), 45)
       await shot('expert-created')
       const document = readDocument()
       const stored = document.experts.find((entry) => entry.name === EXPERT)
@@ -478,7 +478,7 @@ async function main() {
       await sleep(1000)
       await openPanel()
       await waitFor(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-name')].some((element) => element.innerText.trim() === ${JSON.stringify(EXPERT)})`, 'persisted expert after reload')
-      assert.equal(await cardCount(), 44)
+      assert.equal(await cardCount(), 45)
     })
 
     await step('an expert can be edited', async () => {
@@ -504,7 +504,7 @@ async function main() {
       await shot('expert-delete-confirm')
       await click('Удалить', '.dx-dialog')
       await waitFor(`!document.querySelector('.dx-dialog')`, 'confirmation closed')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 43`, 'deleted expert gone')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 44`, 'deleted expert gone')
       assert.equal(readDocument().experts.some((entry) => entry.name === EXPERT_EDITED), false)
     })
 
@@ -533,7 +533,7 @@ async function main() {
         return true
       })()`)
       assert.equal(expanded, true, 'member list toggle found')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] .dx-members .dx-member').length === 15`, 'expanded member list')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] .dx-members .dx-member').length === 16`, 'expanded member list')
       const memberLines = await evaluate(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-members .dx-member')].map((element) => element.innerText.replace(/\\n+/gu, ' | '))`)
       assert.ok(memberLines.some((line) => line.includes(ANNA)), 'member names in expanded list')
       assert.ok(memberLines.every((line) => line.includes('|')), 'every member shows a direction')
@@ -613,8 +613,8 @@ async function main() {
         }
       })()`)
       assert.match(page.title, /Роли экспертов/u)
-      assert.equal(page.rows, 51, 'forty-three experts and eight groups are listed')
-      assert.equal(page.switches, 51)
+      assert.equal(page.rows, 52, 'forty-four experts and eight groups are listed')
+      assert.equal(page.switches, 52)
       assert.ok(page.groups.some((line) => line.includes('Эксперты')) && page.groups.some((line) => line.includes('Группы')))
       await shot('settings-roles')
 

@@ -27,7 +27,7 @@ const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_E
 const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS]
 
 /** Envelope version of the persisted document. */
-export const DATA_VERSION = 7
+export const DATA_VERSION = 8
 
 /** Suggested directions shown in the expert form (free-form text is allowed). */
 export const DIRECTIONS = [
