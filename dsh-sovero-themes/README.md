@@ -2,6 +2,8 @@
 
 Одна панель в левом меню — **«Темы от Sovero»** — для всех тем Sovero сразу.
 
+![Панель «Темы от Sovero»](docs/shots/panel.png)
+
 ## Что делает
 
 Панель показывает все темы из репозитория [Sovero/dsh_plugins](https://github.com/Sovero/dsh_plugins):

@@ -1,4 +1,4 @@
-﻿# DSH plugins
+# DSH plugins
 
 Plugins for [DSH Desktop](https://www.deepseek.com/harness/): themes, tools and
 extensions. Every plugin lives in its own folder and is installed with the DSH
