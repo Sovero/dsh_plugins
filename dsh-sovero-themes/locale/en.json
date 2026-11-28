@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sovero themes",
+    "description": "One place for every Sovero theme: the left menu opens a panel that lists the installed themes, shows which one paints the app, switches the chosen one on while switching the rest off, and installs missing themes straight from the GitHub repository. Changing a theme reloads the page — a theme client module is loaded at boot."
+  }
+}

@@ -11,7 +11,8 @@
 | [`dsh-client-voice-eternia`](dsh-client-voice-eternia) | Голосовой ввод «Голос Этернии»: две кнопки на панели ввода — микрофон для диктовки и кнопка разговора для беседы голосом. Распознавание русской речи, отправка фраз без Enter, озвучка ответа локальным голосом, гистограмма голоса. Три языка интерфейса. | 0.2.1 |
 | [`dsh-restart-buttons`](dsh-restart-buttons) | Кнопки «перезагрузка» в подвале боковой панели: перезагрузка интерфейса и полный перезапуск DSH Desktop на Windows через отвязанный воркер. Двухшаговое подтверждение, четырёхсторонний забор безопасности, двуязычные подписи. | 1.0.0 |
 | [`dsh-veil-of-ulgard`](dsh-veil-of-ulgard) | Тема «Покров Ульгарда»: ночь над мёртвым городом — башни в три плана, луна за покровом, мгла, вороны и пепел. Живой фонарь искателя идёт за курсором, разгоняет тьму, и пепел в его свету разгорается. Выразительная луна с кратерами, свет в окнах, слои мрака. Своя панель настроек в левой колонке, русский и английский. Тёмная и светлая схемы. | 1.3.0 |
-| [`dsh-theme-claude-code`](dsh-theme-claude-code) | Тема «Claude Code»: тёплый графит вместо синевато-серого, коралловый акцент `#d97757`, светлая схема цвета слоновой кости и код-блоки в палитре терминала Claude Dark. Слой токенов — следует настройке «Светлая / Тёмная / Системная», переключатель в «Настройках → Общие», русский и английский. Показывает активную схему и системную. | 1.0.1 |
+| [`dsh-theme-claude-code`](dsh-theme-claude-code) | Тема «Claude Code»: тёплый графит вместо синевато-серого, коралловый акцент `#d97757`, светлая схема цвета слоновой кости и код-блоки в палитре терминала Claude Dark. Слой токенов — следует настройке «Светлая / Тёмная / Системная», переключатель в «Настройках → Общие», русский и английский. Показывает активную схему и системную. | 1.0.2 |
+| [`dsh-sovero-themes`](dsh-sovero-themes) | Панель «Темы от Sovero» в левом меню: все темы Sovero в одном месте — строка «Сейчас: <тема>» отвечает, что включено, переключение в один клик гасит остальные, недостающие темы ставятся из репозитория, отдельная карточка возвращает штатное оформление. | 1.0.4 |
 | [`dsh-experts-plgn`](dsh-experts-plgn) | «Эксперты»: 44 русских role prompt’а и 8 команд — разработка, 1С, аналитика, дизайн, QA, платформа, архитектура/управление ИТ и разработка игр для ПК и мобильных. Кнопка «ЭКСПЕРТЫ» слева от выбора модели назначает роль диалогу, в настройках роли включаются и отключаются. Если задача вне направления роли, эксперт вызывает `delegate`: архитектор или продакт-менеджер назначает узкого специалиста. 36 портретов и 48 групповых иконок, генерация описания нейросетью. | 1.4.2 |
 
 ## Моды Claude Code
@@ -33,6 +34,7 @@ dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-client-voice-ete
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-restart-buttons
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-veil-of-ulgard
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-theme-claude-code
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-sovero-themes
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-experts-plgn
 ```
 
@@ -49,6 +51,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-client-voice-eternia
 dsh plugin --profile web add /absolute/path/to/dsh-restart-buttons
 dsh plugin --profile web add /absolute/path/to/dsh-veil-of-ulgard
 dsh plugin --profile web add /absolute/path/to/dsh-theme-claude-code
+dsh plugin --profile web add /absolute/path/to/dsh-sovero-themes
 dsh plugin --profile web add /absolute/path/to/dsh-experts-plgn
 ```
 

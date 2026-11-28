@@ -1,0 +1,50 @@
+{
+  "name": "dsh-sovero-themes",
+  "version": "1.0.4",
+  "type": "module",
+  "description": "One place for every Sovero theme in DeepSeek Harness: a left-menu panel lists the installed themes, switches them on and off, and installs missing ones from GitHub.",
+  "license": "MIT",
+  "author": "Sovero",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "theme",
+    "themes",
+    "sovero"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sovero/dsh_plugins.git",
+    "directory": "dsh-sovero-themes"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

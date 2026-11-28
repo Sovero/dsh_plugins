@@ -1,0 +1,5 @@
+# Артефакты сборки и локальной проверки.
+node_modules/
+artifacts/
+.shots/
+.dsh-project-memory/
