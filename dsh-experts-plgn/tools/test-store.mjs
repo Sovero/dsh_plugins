@@ -9,6 +9,7 @@ import {
   LIMITS,
   createStore,
   normalizeExpert,
+  normalizeGender,
   normalizeGroup,
   sanitizeData,
   seedData,
@@ -17,6 +18,7 @@ import { buildImprovePrompt, sanitizeModelText } from '../improve.js'
 import { createRoleStore } from '../roles.js'
 import { buildRolePrompt } from '../role-prompt.js'
 import { classifyTask, routeDelegation } from '../delegation.js'
+import { faceMatchesGender } from '../icon-catalog.js'
 
 const silent = {}
 let passed = 0
@@ -43,10 +45,14 @@ const root = mkdtempSync(join(tmpdir(), 'dsh-experts-test-'))
 try {
   await test('seed catalog has the promised experts and groups', () => {
     const data = seedData()
-    assert.equal(data.version, 8)
-    assert.equal(data.seedRevision, 7)
+    assert.equal(data.version, 9)
+    assert.equal(data.seedRevision, 8)
     assert.equal(data.experts.length, 44)
     assert.equal(data.groups.length, 8)
+    assert.ok(data.experts.every((expert) => expert.gender === 'male' || expert.gender === 'female'), 'every seeded expert has a gender')
+    assert.ok(data.experts.every((expert) => faceMatchesGender(expert.icon, expert.gender)), 'every seeded portrait matches the gender')
+    assert.equal(data.experts.filter((expert) => expert.gender === 'female').length, 20)
+    assert.equal(data.experts.filter((expert) => expert.gender === 'male').length, 24)
     assert.ok(data.experts.some((expert) => expert.id === 'seed-premium-dev'))
     assert.ok(data.experts.some((expert) => expert.id === 'seed-game-designer'))
     assert.equal(data.experts.find((expert) => expert.id === 'seed-premium-dev').name, 'Иван — Ведущий разработчик')
@@ -155,8 +161,8 @@ try {
     assert.equal(state.groups.length, 8)
     assert.ok(existsSync(file))
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
-    assert.equal(onDisk.version, 8)
-    assert.equal(onDisk.seedRevision, 7)
+    assert.equal(onDisk.version, 9)
+    assert.equal(onDisk.seedRevision, 8)
     assert.equal(onDisk.experts.length, 44)
     assert.deepEqual(readdirSync(join(root, 'fresh')), ['data.json'], 'no temporary files may survive a write')
   })
@@ -300,8 +306,8 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.seedRevision, 7)
-    assert.equal(state.version, 8)
+    assert.equal(state.seedRevision, 8)
+    assert.equal(state.version, 9)
     assert.equal(state.experts.length, 45, '20 old seeds + user + 24 introduced roles')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-premium-dev'), 'new agency role added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-game-designer'), 'new game role added')
@@ -310,7 +316,8 @@ try {
     }
     assert.match(state.experts.find((entry) => entry.id === 'seed-backend-python').description, /Ты — \*\*Backend-разработчик/u)
     assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').name, 'Анна — Backend (Python)')
-    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').icon, 'face-7')
+    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').gender, 'female')
+    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').icon, 'face-3')
     assert.match(state.experts.find((entry) => entry.id === 'seed-premium-dev').icon, /^face-/u)
     assert.match(state.experts.find((entry) => entry.id === 'user-expert').icon, /^face-/u, 'user record gets a default icon')
     assert.equal(state.experts.find((entry) => entry.id === 'user-expert').description, 'Пользовательское описание, его нельзя перезаписывать.')
@@ -417,7 +424,54 @@ try {
       specialist: 'seed-art-director',
     })
     assert.equal(explicit.specialist.id, 'seed-art-director')
+
+    const legal = routeDelegation({
+      task: 'Нужен юрист, чтобы проверить договор',
+      experts: data.experts,
+      groups: data.groups,
+    })
+    assert.equal(legal.kind, 'proposal')
+    assert.equal(legal.needsConfirmation, true)
+    assert.equal(legal.proposal.direction, 'Право')
+    assert.match(legal.proposal.name, /Юрист/u)
+
+    const team = routeDelegation({
+      task: 'Нужно собрать дизайн-систему',
+      experts: data.experts,
+      groups: data.groups,
+      team: 'Студия дизайна',
+    })
+    assert.equal(team.kind, 'group')
+    assert.equal(team.team.name, 'Студия дизайна')
+    assert.ok(team.team.memberCount >= 5)
     assert.throws(() => routeDelegation({ task: '', experts: data.experts }), /task-required/u)
+  })
+
+  await test('normalizeGender accepts only the portrait genders', () => {
+    assert.equal(normalizeGender('female'), 'female')
+    assert.equal(normalizeGender('MALE'), 'male')
+    assert.equal(normalizeGender('не указан'), '')
+    assert.equal(normalizeGender(null), '')
+  })
+
+  await test('an expert gender keeps the icon inside the matching portrait set', () => {
+    const file = join(root, 'gender', 'data.json')
+    const store = createStore({ file, log: silent })
+    const created = store.saveExpert({
+      name: 'Тестовая женщина',
+      direction: 'Дизайн',
+      gender: 'female',
+      icon: 'face-7',
+      description: 'Проверяет фильтрацию портретов.',
+    })
+    const woman = created.experts[0]
+    assert.equal(woman.gender, 'female')
+    assert.equal(woman.icon, 'face-2', 'a male icon is replaced by the first female portrait')
+
+    const corrected = store.saveExpert({ id: woman.id, name: woman.name, direction: woman.direction, gender: 'male', description: 'Пол изменён.' })
+    const man = corrected.experts.find((expert) => expert.id === woman.id)
+    assert.equal(man.gender, 'male')
+    assert.equal(man.icon, 'face-1', 'omitting the icon picks a portrait for the new gender')
   })
 
   await test('role prompt describes an expert or a team and hides unknown selections', () => {
@@ -490,7 +544,7 @@ try {
     })
     assert.ok(clean !== null)
     assert.equal(clean.experts.length, 2, 'the nameless record is skipped, the duplicate survives with a fresh id')
-    assert.equal(clean.version, 8)
+    assert.equal(clean.version, 9)
     assert.equal(clean.seedRevision, 0)
     assert.equal(clean.experts[0].enabled, true, 'missing enabled defaults to true')
     assert.equal(clean.experts[0].direction, 'Без направления')

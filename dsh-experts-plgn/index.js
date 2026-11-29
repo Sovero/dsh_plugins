@@ -109,6 +109,31 @@ function roleSelectionView(selection) {
 }
 
 /**
+ * Session id carried by a tool execution. DSH exposes the executing agent as
+ * `context.agent`, and its id is the conversation session id.
+ * @param {any} context
+ * @returns {string}
+ */
+function toolSessionId(context) {
+  return typeof context?.agent?.id === 'string' ? context.agent.id : ''
+}
+
+/**
+ * Switch the role of the conversation that called the tool and return its view.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @param {'expert' | 'group'} kind
+ * @param {string} id
+ * @returns {Record<string, any> | null}
+ */
+function selectSessionRole(store, roles, sessionId, kind, id) {
+  if (sessionId === '') return null
+  roles.set(sessionId, kind, id)
+  return roleSelectionView(resolveRole(store, roles, sessionId))
+}
+
+/**
  * @param {unknown} value
  * @returns {string}
  */
@@ -345,6 +370,7 @@ function expertView(expert, groups) {
     name: expert.name,
     direction: expert.direction,
     icon: expert.icon,
+    gender: expert.gender ?? '',
     description: expert.description,
     enabled: expert.enabled !== false,
     updatedAt: expert.updatedAt,
@@ -362,7 +388,7 @@ function makeExpertsTool(store, roles) {
   return {
     name: 'experts',
     description:
-      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs. Also use it to pick specialists for a task, inspect team compositions, or add/update/remove experts and groups the user asks for.',
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for.',
     parameters: {
       type: 'object',
       properties: {
@@ -372,6 +398,7 @@ function makeExpertsTool(store, roles) {
             'list',
             'get',
             'delegate',
+            'assign',
             'create_expert',
             'update_expert',
             'delete_expert',
@@ -386,8 +413,11 @@ function makeExpertsTool(store, roles) {
         from: { type: 'string', description: 'For delegate: optional current expert id or name, so the router does not hand the task back to the same role.' },
         coordinator: { type: 'string', description: 'For delegate: optional explicit coordinator id or name (architect, product manager, team lead).' },
         specialist: { type: 'string', description: 'For delegate: optional explicit specialist id or name.' },
+        team: { type: 'string', description: 'For delegate: optional group id or name to bring in a whole team instead of a coordinator/specialist pair.' },
+        kind: { type: 'string', enum: ['expert', 'group'], description: 'For assign: role kind; inferred from the id when omitted.' },
         name: { type: 'string', description: 'Expert or group name (max 80 characters).' },
         direction: { type: 'string', description: 'Expert direction (max 60 characters), for example «1С» or «Аналитика».' },
+        gender: { type: 'string', enum: ['male', 'female'], description: 'Portrait gender for an expert. Required for a new expert in the UI; the icon is kept within the matching portrait set.' },
         icon: { type: 'string', description: 'Face or group icon id from the shipped set (face-1…face-36, group-1…group-48). Omit to keep the current icon or pick a stable default.' },
         description: { type: 'string', description: 'Expert or group role brief in Russian (max 12000 characters).' },
         expertIds: {
@@ -414,7 +444,7 @@ function makeExpertsTool(store, roles) {
      * @param {Record<string, any>} args
      * @returns {Promise<string>}
      */
-    async execute(args) {
+    async execute(args, context) {
       const action = text(args?.action)
       try {
         const state = () => store.state()
@@ -476,11 +506,20 @@ function makeExpertsTool(store, roles) {
             const handoff = routeDelegation({
               task,
               experts: data.experts,
+              groups: data.groups,
               fromId: text(args?.from),
               coordinator: text(args?.coordinator),
               specialist: text(args?.specialist),
+              team: text(args?.team),
             })
-            return JSON.stringify({ ok: true, ...handoff })
+            const sessionId = toolSessionId(context)
+            let selection = null
+            if (handoff.kind === 'expert' && handoff.specialist !== undefined) {
+              selection = selectSessionRole(store, roles, sessionId, 'expert', handoff.specialist.id)
+            } else if (handoff.kind === 'group' && handoff.team !== undefined) {
+              selection = selectSessionRole(store, roles, sessionId, 'group', handoff.team.id)
+            }
+            return JSON.stringify({ ok: true, ...handoff, selection, autoSelected: selection !== null })
           } catch (error) {
             const code = error instanceof Error ? error.message : 'delegation-failed'
             return JSON.stringify({
@@ -491,13 +530,47 @@ function makeExpertsTool(store, roles) {
                   ? 'Не удалось подобрать координатора. Укажите его явно.'
                   : code === 'specialist-not-found'
                     ? 'Не удалось подобрать узкого специалиста. Укажите его явно.'
-                    : 'Не удалось собрать пакет передачи задачи.',
+                    : code === 'team-not-found'
+                      ? 'Команда не найдена. Укажите её id или название.'
+                      : 'Не удалось собрать пакет передачи задачи.',
               },
             })
           }
         }
+        if (action === 'assign') {
+          const reference = text(args?.id)
+          if (reference === '') {
+            return JSON.stringify({ ok: false, error: { code: 'id-required', message: 'Укажите эксперта или команду.' } })
+          }
+          const data = store.state()
+          const kindArg = text(args?.kind)
+          const needle = reference.toLocaleLowerCase('ru')
+          const expert = kindArg === 'group'
+            ? undefined
+            : data.experts.find((entry) => entry.id === reference)
+              ?? data.experts.find((entry) => entry.name.toLocaleLowerCase('ru') === needle)
+              ?? data.experts.find((entry) => entry.name.toLocaleLowerCase('ru').includes(needle))
+          const group = expert !== undefined || kindArg === 'expert'
+            ? undefined
+            : data.groups.find((entry) => entry.id === reference)
+              ?? data.groups.find((entry) => entry.name.toLocaleLowerCase('ru') === needle)
+              ?? data.groups.find((entry) => entry.name.toLocaleLowerCase('ru').includes(needle))
+          const target = expert ?? group
+          if (target === undefined) {
+            return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Эксперт или команда не найдены.' } })
+          }
+          if (target.enabled === false) {
+            return JSON.stringify({ ok: false, error: { code: 'not-selectable', message: 'Эта роль отключена.' } })
+          }
+          const sessionId = toolSessionId(context)
+          if (sessionId === '') {
+            return JSON.stringify({ ok: false, error: { code: 'no-session', message: 'Не удалось определить текущий диалог.' } })
+          }
+          const selection = selectSessionRole(store, roles, sessionId, expert === undefined ? 'group' : 'expert', target.id)
+          return JSON.stringify({ ok: true, selection })
+        }
         if (action === 'create_expert' || action === 'update_expert') {
-          let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, description: args?.description }
+          let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, gender: args?.gender, description: args?.description }
           if (action === 'update_expert') {
             const id = text(args?.id)
             const current = state().experts.find((entry) => entry.id === id)
@@ -508,12 +581,13 @@ function makeExpertsTool(store, roles) {
               name: args?.name ?? current.name,
               direction: args?.direction ?? current.direction,
               icon: args?.icon ?? current.icon,
+              gender: args?.gender ?? current.gender,
               description: args?.description ?? current.description,
             }
           }
           const normalized = normalizeExpert(draft)
           const updateId = action === 'update_expert' ? text(args?.id) : ''
-          let data = store.saveExpert({ id: updateId, ...normalized, icon: draft.icon })
+          let data = store.saveExpert({ id: updateId, ...normalized, icon: draft.icon, gender: draft.gender })
           const savedId = updateId === '' ? data.experts[0]?.id : updateId
           if (typeof args?.enabled === 'boolean' && typeof savedId === 'string') {
             data = store.setSelectable('expert', savedId, args.enabled)
@@ -641,6 +715,10 @@ async function dispatch(ctx, store, roles, op, payload) {
           .filter((group) => group.enabled !== false)
           .map((group) => ({ id: group.id, name: group.name, icon: group.icon, memberCount: group.expertIds.length })),
       }
+    }
+    case 'role.current': {
+      const sessionId = requireSessionId(body.sessionId)
+      return { selection: roleSelectionView(resolveRole(store, roles, sessionId)) }
     }
     case 'role.set': {
       const sessionId = requireSessionId(body.sessionId)

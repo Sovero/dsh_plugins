@@ -128,6 +128,18 @@ async function fieldValue(selector) {
   return evaluate(`(() => document.querySelector(${JSON.stringify(selector)})?.value ?? null)()`)
 }
 
+async function setSelect(selector, value) {
+  const applied = await evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)})
+    if (!element) return false
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set
+    setter.call(element, ${JSON.stringify(value)})
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+    return element.value
+  })()`)
+  assert.equal(applied, value, `select ${selector} did not accept the value`)
+}
+
 async function findControl(selector, label) {
   return evaluate(`(() => {
     const scope = document.querySelector(${JSON.stringify(selector)})
@@ -434,8 +446,9 @@ async function main() {
       await waitFor(`!!document.querySelector('.dx-dialog')`, 'expert dialog')
       await setField('#dx-expert-name', EXPERT)
       await setField('#dx-expert-direction', 'Backend')
+      await setSelect('#dx-expert-gender', 'female')
       const iconChoices = await evaluate(`document.querySelectorAll('.dx-dialog .dx-icon-choice').length`)
-      assert.equal(iconChoices, 36, 'thirty-six face icons are offered')
+      assert.equal(iconChoices, 13, 'thirteen female portraits are offered')
       await evaluate(`document.querySelectorAll('.dx-dialog .dx-icon-choice')[9].click()`)
       assert.equal(await evaluate(`document.querySelectorAll('.dx-dialog .dx-icon-choice[data-selected="true"]').length`), 1, 'one face icon is selected')
       const improve = await findControl('.dx-dialog', 'Улучшить нейросетью')
@@ -472,7 +485,8 @@ async function main() {
       assert.ok(stored !== undefined, 'expert written to disk')
       assert.ok(stored.description.length > 100)
       assert.equal(stored.direction, 'Backend')
-      assert.equal(stored.icon, 'face-10', 'the chosen face icon is stored')
+      assert.equal(stored.gender, 'female', 'the chosen gender is stored')
+      assert.equal(stored.icon, 'face-24', 'the chosen face icon is stored')
 
       await gui.load('light')
       await sleep(1000)
@@ -494,7 +508,8 @@ async function main() {
       const stored = readDocument().experts.find((entry) => entry.name === EXPERT_EDITED)
       assert.ok(stored !== undefined)
       assert.match(stored.description, /E2E-описание/u)
-      assert.equal(stored.icon, 'face-10', 'editing keeps the chosen icon')
+      assert.equal(stored.gender, 'female', 'editing keeps the chosen gender')
+      assert.equal(stored.icon, 'face-24', 'editing keeps the chosen icon')
     })
 
     await step('an expert can be deleted, and groups keep working', async () => {
@@ -657,6 +672,7 @@ async function main() {
       assert.equal(await evaluate(`document.querySelector('.dx-role-trigger').getAttribute('data-selected')`), 'true')
       const expertSelection = await pageFetch('role.view', { sessionId: composerSessionId })
       assert.equal(JSON.parse(expertSelection.body).value.selection.name, ANNA)
+      await waitFor(`(document.querySelector('.dx-active-role')?.innerText ?? '').includes(${JSON.stringify(ANNA)})`, 'active role banner for expert')
       await shot('composer-role-expert')
 
       await openRoleMenu()
@@ -664,7 +680,14 @@ async function main() {
       await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Группа аналитиков'`, 'group label')
       const groupSelection = await pageFetch('role.view', { sessionId: composerSessionId })
       assert.equal(JSON.parse(groupSelection.body).value.selection.kind, 'group')
+      await waitFor(`(document.querySelector('.dx-active-role')?.innerText ?? '').includes('Группа аналитиков')`, 'active role banner for group')
       await shot('composer-role-group')
+
+      const autoSwitch = await pageFetch('role.set', { sessionId: composerSessionId, kind: 'expert', id: 'seed-backend-node' })
+      assert.equal(autoSwitch.status, 200, 'external role switch accepted')
+      await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Максим — Backend (Node.js)'`, 'composer follows an external role switch')
+      assert.ok((await evaluate(`document.querySelector('.dx-active-role')?.innerText ?? ''`)).includes('Максим — Backend (Node.js)'), 'banner follows an external role switch')
+      await shot('composer-role-auto-switched')
 
       await openRoleMenu()
       await pickRoleItem('Без роли')
@@ -672,6 +695,7 @@ async function main() {
       assert.equal(await evaluate(`document.querySelector('.dx-role-trigger').getAttribute('data-selected')`), 'false')
       const cleared = await pageFetch('role.view', { sessionId: composerSessionId })
       assert.equal(JSON.parse(cleared.body).value.selection, null)
+      await waitFor(`!document.querySelector('.dx-active-role')`, 'active role banner cleared')
       await shot('composer-role-cleared')
     })
 

@@ -83,8 +83,69 @@ export const DELEGATION_RULES = [
 ]
 
 /**
- * Lowercase and count keyword hits; the best category wins, ties prefer the
- * order above (game/design first).
+ * Domains that are not represented in the seeded catalog yet. When such a task
+ * arrives, delegate returns a proposal instead of silently assigning a poor fit.
+ * The user confirms creation; the agent writes the full role brief.
+ */
+export const SPECIALTY_HINTS = [
+  { keywords: ['юрист', 'юридич', 'право', 'договор', 'суд'], direction: 'Право', role: 'Юрист', gender: 'male', icon: 'face-1' },
+  { keywords: ['бухгал', 'налог', 'аудит', 'счетовод'], direction: 'Бухгалтерия', role: 'Бухгалтер', gender: 'female', icon: 'face-2' },
+  { keywords: ['врач', 'медицин', 'клиник', 'пациент'], direction: 'Медицина', role: 'Врач', gender: 'male', icon: 'face-25' },
+  { keywords: ['перевод', 'локализац', 'переводчик'], direction: 'Переводы', role: 'Переводчик', gender: 'female', icon: 'face-22' },
+  { keywords: ['музык', 'аранжиров', 'композитор', 'оркестр'], direction: 'Музыка', role: 'Композитор', gender: 'male', icon: 'face-13' },
+  { keywords: ['видео', 'монтаж', 'режисс', 'сценар'], direction: 'Видео', role: 'Режиссёр монтажа', gender: 'male', icon: 'face-12' },
+  { keywords: ['маркет', 'реклам', 'бренд', 'smm'], direction: 'Маркетинг', role: 'Маркетолог', gender: 'female', icon: 'face-17' },
+  { keywords: ['hr', 'рекрут', 'персонал', 'найм'], direction: 'HR', role: 'HR-специалист', gender: 'female', icon: 'face-20' },
+]
+
+/**
+ * Resolve a group by exact id or a case-insensitive name substring.
+ * @param {Array<Record<string, any>>} groups
+ * @param {string} reference
+ * @returns {Record<string, any> | undefined}
+ */
+function resolveGroup(groups, reference) {
+  const needle = String(reference ?? '').trim().toLocaleLowerCase('ru')
+  if (needle === '') return undefined
+  return groups.find((entry) => entry.id === reference)
+    ?? groups.find((entry) => String(entry.name ?? '').toLocaleLowerCase('ru') === needle)
+    ?? groups.find((entry) => String(entry.name ?? '').toLocaleLowerCase('ru').includes(needle))
+}
+
+/**
+ * A role the catalog does not cover yet.
+ * @param {string} task
+ * @param {{ category: string, hits: string[] }} classification
+ * @returns {Record<string, any> | null}
+ */
+function buildProposal(task, classification) {
+  const value = String(task ?? '').toLocaleLowerCase('ru')
+  const hint = SPECIALTY_HINTS.find((entry) => entry.keywords.some((keyword) => value.includes(keyword)))
+  if (hint !== undefined) {
+    return {
+      kind: 'expert',
+      name: `${hint.gender === 'female' ? 'Мария' : 'Алекс'} — ${hint.role}`,
+      direction: hint.direction,
+      gender: hint.gender,
+      icon: hint.icon,
+      role: hint.role,
+      reason: `В каталоге нет роли «${hint.role}» для задачи: ${classification.hits.length > 0 ? classification.hits.join(', ') : hint.keywords.filter((keyword) => value.includes(keyword)).join(', ')}.`,
+      briefHint: `Опишите роль «${hint.role}»: личность, правила, процесс, инструменты и критерии успеха.`,
+    }
+  }
+  return {
+    kind: 'expert',
+    name: 'Алекс — Специалист',
+    direction: 'Новое направление',
+    gender: 'male',
+    icon: 'face-1',
+    role: 'Специалист',
+    reason: 'В каталоге нет эксперта, который уверенно покрывает эту задачу.',
+    briefHint: 'Опишите роль под задачу: личность, правила, процесс, инструменты и критерии успеха.',
+  }
+}
+
+/**
  * @param {string} task
  * @returns {{ category: string, score: number, hits: string[] }}
  */
@@ -119,7 +180,7 @@ function firstUsable(experts, ids, excluded) {
  * @param {string} task
  * @param {Array<Record<string, any>>} experts
  * @param {string[]} excluded
- * @returns {Record<string, any> | undefined}
+ * @returns {{ expert: Record<string, any> | undefined, score: number }}
  */
 function scoreSpecialist(task, experts, excluded) {
   const blocked = new Set(excluded.filter(Boolean))
@@ -136,7 +197,7 @@ function scoreSpecialist(task, experts, excluded) {
       bestScore = score
     }
   }
-  return best
+  return { expert: best, score: bestScore }
 }
 
 /**
@@ -167,24 +228,10 @@ function resolveRole(experts, reference) {
  *   protocol: string,
  * }}
  */
-export function routeDelegation({ task, experts, fromId = '', coordinator = '', specialist = '' }) {
+export function routeDelegation({ task, experts, groups = [], fromId = '', coordinator = '', specialist = '', team = '' }) {
   const text = String(task ?? '').trim()
   if (text === '') throw new Error('task-required')
   const usable = experts.filter((entry) => entry.enabled !== false)
-  const classification = classifyTask(text)
-  const rule = DELEGATION_RULES.find((entry) => entry.category === classification.category)
-  const from = experts.find((entry) => entry.id === fromId) ?? null
-  const coordinatorRole = resolveRole(usable, coordinator)
-    ?? firstUsable(usable, rule?.coordinators ?? ['seed-product-manager', 'seed-architect'], from === null ? [] : [from.id])
-    ?? firstUsable(usable, ['seed-product-manager', 'seed-architect', 'seed-team-lead'], from === null ? [] : [from.id])
-  if (coordinatorRole === undefined) throw new Error('coordinator-not-found')
-
-  const specialistRole = resolveRole(usable, specialist)
-    ?? firstUsable(usable, rule?.specialists ?? [], [from?.id, coordinatorRole.id])
-    ?? scoreSpecialist(text, usable, [from?.id, coordinatorRole.id])
-    ?? firstUsable(usable, ['seed-designer', 'seed-backend-python', 'seed-system-analyst'], [from?.id, coordinatorRole.id])
-  if (specialistRole === undefined) throw new Error('specialist-not-found')
-
   const brief = (entry) => ({
     id: entry.id,
     name: entry.name,
@@ -192,10 +239,109 @@ export function routeDelegation({ task, experts, fromId = '', coordinator = '', 
     icon: entry.icon,
     description: entry.description,
   })
+  const from = experts.find((entry) => entry.id === fromId) ?? null
+
+  if (String(team ?? '').trim() !== '') {
+    const group = resolveGroup(groups.filter((entry) => entry.enabled !== false), team)
+    if (group === undefined) throw new Error('team-not-found')
+    const members = (group.expertIds ?? [])
+      .map((expertId) => usable.find((entry) => entry.id === expertId))
+      .filter(Boolean)
+    return {
+      kind: 'group',
+      category: 'team',
+      hits: [],
+      from: from === null ? null : brief(from),
+      team: {
+        id: group.id,
+        name: group.name,
+        icon: group.icon,
+        description: group.description,
+        memberCount: members.length,
+        members: members.map(brief),
+      },
+      protocol: [
+        'Handoff package from the Experts catalog: a whole team was called.',
+        '1. Announce that the team takes the task and name its lead.',
+        '2. Follow the team brief and assign concrete parts to the members.',
+        '3. Attribute each contribution to the member who made it; load a member brief before substantial work.',
+      ].join('\n'),
+    }
+  }
+
+  const classification = classifyTask(text)
+  const rule = DELEGATION_RULES.find((entry) => entry.category === classification.category)
+  const coordinatorRole = resolveRole(usable, coordinator)
+    ?? firstUsable(usable, rule?.coordinators ?? ['seed-product-manager', 'seed-architect'], from === null ? [] : [from.id])
+    ?? firstUsable(usable, ['seed-product-manager', 'seed-architect', 'seed-team-lead'], from === null ? [] : [from.id])
+  if (coordinatorRole === undefined) throw new Error('coordinator-not-found')
+
+  const excluded = [from?.id, coordinatorRole.id]
+  const scored = scoreSpecialist(text, usable, excluded)
+  const explicitSpecialist = resolveRole(usable, specialist)
+  const hint = SPECIALTY_HINTS.find((entry) => entry.keywords.some((keyword) => text.toLocaleLowerCase('ru').includes(keyword)))
+  const hintExpert = hint === undefined
+    ? undefined
+    : usable.find((entry) => entry.direction.toLocaleLowerCase('ru').includes(hint.direction.toLocaleLowerCase('ru'))
+      || entry.name.toLocaleLowerCase('ru').includes(hint.role.toLocaleLowerCase('ru')))
+  let specialistRole = explicitSpecialist
+    ?? firstUsable(usable, rule?.specialists ?? [], excluded)
+    ?? scored.expert
+    ?? hintExpert
+
+  const shouldPropose = explicitSpecialist === undefined
+    && classification.category === 'general'
+    && (
+      (hint !== undefined && hintExpert === undefined)
+      || scored.score === 0
+      || specialistRole === undefined
+    )
+
+  if (shouldPropose) {
+    const proposal = buildProposal(text, classification)
+    return {
+      kind: 'proposal',
+      category: classification.category,
+      hits: classification.hits,
+      needsConfirmation: true,
+      from: from === null ? null : brief(from),
+      coordinator: brief(coordinatorRole),
+      proposal,
+      protocol: [
+        'No existing specialist covers this task. Do not create anything silently.',
+        `1. Ask the user with ask_user_question whether to create «${proposal.name}» (${proposal.direction}). Show the proposed role and why the catalog has no fit.`,
+        '2. If the user confirms, write a complete Russian role brief from proposal.briefHint, then call experts create_expert with proposal.name, proposal.direction, proposal.gender, proposal.icon and that description.',
+        '3. Call experts assign with the new expert id so the conversation role switches to it; then continue the task with its brief.',
+        '4. If the user declines, keep the returned coordinator and ask for an existing role instead of inventing one.',
+      ].join('\n'),
+    }
+  }
+
+  if (specialistRole === undefined) {
+    const fallback = firstUsable(usable, ['seed-designer', 'seed-backend-python', 'seed-system-analyst'], excluded)
+    if (fallback === undefined) throw new Error('specialist-not-found')
+    return {
+      kind: 'expert',
+      category: classification.category,
+      hits: classification.hits,
+      needsConfirmation: false,
+      from: from === null ? null : brief(from),
+      coordinator: brief(coordinatorRole),
+      specialist: brief(fallback),
+      protocol: [
+        'Handoff package from the Experts catalog.',
+        '1. Announce the handoff in one short line: who takes the coordinator role and which narrow specialist is assigned.',
+        '2. Follow the coordinator brief to frame the assignment; then use the specialist brief for the actual work.',
+        '3. Attribute the result to the specialist role, not to the original role.',
+      ].join('\n'),
+    }
+  }
 
   return {
+    kind: 'expert',
     category: classification.category,
     hits: classification.hits,
+    needsConfirmation: false,
     from: from === null ? null : brief(from),
     coordinator: brief(coordinatorRole),
     specialist: brief(specialistRole),

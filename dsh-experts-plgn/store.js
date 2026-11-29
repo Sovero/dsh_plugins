@@ -20,14 +20,14 @@ import { SEED_EXPERTS, SEED_REVISION } from './seed-content.js'
 import { SEED_GROUPS } from './seed-groups.js'
 import { EXTRA_SEED_EXPERTS, EXTRA_SEED_GROUPS } from './seed-extra.js'
 import { GAME_SEED_EXPERTS, GAME_SEED_GROUPS } from './seed-game.js'
-import { normalizeIcon } from './icon-catalog.js'
+import { defaultFaceForGender, faceMatchesGender, normalizeIcon } from './icon-catalog.js'
 
 /** Complete shipped catalog, including management and game-studio roles. */
 const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS]
 const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS]
 
 /** Envelope version of the persisted document. */
-export const DATA_VERSION = 8
+export const DATA_VERSION = 9
 
 /** Suggested directions shown in the expert form (free-form text is allowed). */
 export const DIRECTIONS = [
@@ -70,6 +70,7 @@ function now() {
  * @property {string} name
  * @property {string} direction
  * @property {string} icon face icon id from the shipped set
+ * @property {'male' | 'female' | ''} gender portrait gender, empty for legacy records
  * @property {string} description
  * @property {boolean} enabled whether the composer role picker offers this expert
  * @property {string} createdAt
@@ -141,6 +142,16 @@ export function normalizeExpert(input) {
 }
 
 /**
+ * Accept only the two portrait genders; legacy records keep an empty value.
+ * @param {unknown} value
+ * @returns {'male' | 'female' | ''}
+ */
+export function normalizeGender(value) {
+  const gender = text(value).toLocaleLowerCase('en')
+  return gender === 'male' || gender === 'female' ? gender : ''
+}
+
+/**
  * Validate and normalize one group payload. Membership is filtered against the
  * existing experts by the store before saving.
  * @param {unknown} input raw payload.
@@ -202,11 +213,15 @@ export function sanitizeData(value) {
         direction: text(item.direction) === '' ? 'Без направления' : item.direction,
         description: item.description,
       })
+      const gender = normalizeGender(item.gender)
+      let icon = normalizeIcon('expert', item.icon, id)
+      if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
       seenExperts.add(id)
       experts.push({
         id,
         ...normalized,
-        icon: normalizeIcon('expert', item.icon, id),
+        gender,
+        icon,
         enabled: item.enabled !== false,
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
@@ -270,6 +285,7 @@ export function upgradeSeedContent(data) {
       existing.name = seed.name
       existing.direction = seed.direction
       existing.icon = normalizeIcon('expert', seed.icon, seed.id)
+      existing.gender = normalizeGender(seed.gender)
       existing.description = seed.description
       existing.updatedAt = stamp
       continue
@@ -277,7 +293,7 @@ export function upgradeSeedContent(data) {
     // Only a role newer than the document is added. A seed the user deleted
     // after its introduction is left deleted.
     if (previousRevision >= (seed.introduced ?? 0)) continue
-    const created = { ...seed, enabled: true, createdAt: stamp, updatedAt: stamp }
+    const created = { ...seed, gender: normalizeGender(seed.gender), enabled: true, createdAt: stamp, updatedAt: stamp }
     data.experts.push(created)
     existingExperts.set(created.id, created)
   }
@@ -414,19 +430,27 @@ export function createStore({ file, log }) {
       const normalized = normalizeExpert(input)
       const id = text(source.id)
       const requestedIcon = typeof source.icon === 'string' ? source.icon.trim() : ''
+      const requestedGender = normalizeGender(source.gender)
+      const genderProvided = source.gender !== undefined
       return commit((draft) => {
         const stamp = now()
         const existing = id === '' ? undefined : draft.experts.find((expert) => expert.id === id)
         if (existing !== undefined) {
-          const icon = normalizeIcon('expert', requestedIcon === '' ? existing.icon : requestedIcon, existing.id)
-          Object.assign(existing, normalized, { icon, updatedAt: stamp })
+          const gender = genderProvided ? requestedGender : normalizeGender(existing.gender)
+          let icon = normalizeIcon('expert', requestedIcon === '' ? existing.icon : requestedIcon, existing.id)
+          if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
+          Object.assign(existing, normalized, { icon, gender, updatedAt: stamp })
           return
         }
         const expertId = randomUUID()
+        const gender = requestedGender
+        let icon = normalizeIcon('expert', requestedIcon, expertId)
+        if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
         draft.experts.unshift({
           id: expertId,
           ...normalized,
-          icon: normalizeIcon('expert', requestedIcon, expertId),
+          icon,
+          gender,
           enabled: true,
           createdAt: stamp,
           updatedAt: stamp,

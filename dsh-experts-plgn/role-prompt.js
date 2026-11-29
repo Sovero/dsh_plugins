@@ -77,7 +77,7 @@ export function buildRolePrompt(selection) {
       '',
       description,
       '',
-      'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
+      'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs, and switches the conversation role to that specialist. If the result has `needsConfirmation`, no suitable specialist exists: ask the user with `ask_user_question` whether to create the proposed expert. If the user agrees, write a complete Russian role brief from `proposal.briefHint`, call `experts create_expert` with the proposal fields, then `experts assign` with the new id. If the user declines, use the returned coordinator or ask for an existing role; never create silently. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
     ]
       .join('\n')
       .replace(/\n{3,}/gu, '\n\n')
@@ -112,7 +112,7 @@ export function buildRolePrompt(selection) {
       '',
       members.length === 0
         ? 'Act as the lead of this team and say that no member roles are configured yet.'
-        : 'Act as the lead of this team: split the work across these roles, name the role a contribution belongs to when that helps the user, and keep each contribution inside that role\'s scope. Before delegating a substantial piece of work, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. Attribute only the work each role actually did.',
+        : 'Act as the lead of this team: split the work across these roles, name the role a contribution belongs to when that helps the user, and keep each contribution inside that role\'s scope. Before delegating a substantial piece of work, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. If it returns `needsConfirmation`, ask the user with `ask_user_question` before creating the proposed expert; on confirmation create it and call `experts assign`. Attribute only the work each role actually did.',
     )
     return lines.join('\n').trim()
   }
