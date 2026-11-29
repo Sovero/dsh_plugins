@@ -1,0 +1,24 @@
+{
+  "name": "dsh-deft-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deft UI skills MCP server for DeepSeek Harness: search and read 400+ UI/UX/frontend skills through the free read-only https://usedeft.dev/mcp endpoint.",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-mcp",
+    "deft",
+    "ui",
+    "ux",
+    "design"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "cordis.patch.yml",
+    "README.md"
+  ]
+}

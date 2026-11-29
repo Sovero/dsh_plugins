@@ -1,0 +1,9 @@
+# Deft UI skills MCP — configuration-only bundle.
+- insert:
+    - id: mcp-deft
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: deft
+        transport: streamable-http
+        url: https://usedeft.dev/mcp
+        failOnStartupError: false

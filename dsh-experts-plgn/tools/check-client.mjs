@@ -162,6 +162,7 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   assert.match(delegation, /SPECIALTY_HINTS/u)
   const rolePrompt = read('role-prompt.js')
   assert.match(rolePrompt, /action `delegate`/u)
+  assert.match(rolePrompt, /mcp__deft__search_skills/u)
 })
 
 check('bundle patch inserts the package row once', () => {

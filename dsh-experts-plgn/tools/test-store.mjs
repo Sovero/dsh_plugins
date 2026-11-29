@@ -485,6 +485,8 @@ try {
     assert.match(expertPrompt, /Backend/u)
     assert.match(expertPrompt, /Ты — \*\*Backend-разработчик\*\*/u)
     assert.match(expertPrompt, /action `delegate`/u)
+    assert.match(expertPrompt, /mcp__deft__search_skills/u)
+    assert.match(expertPrompt, /mcp__deft__get_skill/u)
     assert.ok(expertPrompt.length > longBrief.length, 'the full role brief is preserved')
     assert.ok(expertPrompt.includes('Правило. '.repeat(20)), 'the repeated rules are present')
 
@@ -502,6 +504,7 @@ try {
     assert.match(groupPrompt, /seed-system-analyst/u)
     assert.match(groupPrompt, /Наталья Фомина/u)
     assert.match(groupPrompt, /`experts` tool/u)
+    assert.match(groupPrompt, /mcp__deft__search_skills/u)
 
     assert.equal(buildRolePrompt(null), '')
     assert.equal(buildRolePrompt({ kind: 'expert', expert: { name: '' } }), '')
