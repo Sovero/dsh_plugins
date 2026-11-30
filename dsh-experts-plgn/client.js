@@ -67,6 +67,8 @@ window.__ModuleLoader__.load({
         'role.search': 'Поиск эксперта или группы',
         'role.experts': 'Эксперты',
         'role.groups': 'Группы',
+        'role.teams': 'Команды',
+        'role.noResultsTab': 'В этой вкладке ничего не найдено',
         'role.clear': 'Без роли',
         'role.clearHint': 'Обычный ассистент',
         'role.empty': 'Все роли отключены',
@@ -198,7 +200,9 @@ window.__ModuleLoader__.load({
         'role.menuHint': 'The choice applies to the next message. An answer already in progress is unchanged.',
         'role.search': 'Search an expert or group',
         'role.experts': 'Experts',
-        'role.groups': 'Groups',
+        'role.groups': 'Teams',
+        'role.teams': 'Teams',
+        'role.noResultsTab': 'Nothing in this tab',
         'role.clear': 'No role',
         'role.clearHint': 'Ordinary assistant',
         'role.empty': 'All roles are disabled',
@@ -606,6 +610,8 @@ window.__ModuleLoader__.load({
       const total = (view?.experts?.length ?? 0) + (view?.groups?.length ?? 0)
       const loading = view?.loading === true && view?.experts === null
       const selected = view?.selection ?? null
+      const [tab, setTab] = React.useState(selected?.kind === 'group' ? 'group' : 'expert')
+      const visibleCount = tab === 'group' ? groups.length : experts.length
       return h(
         'div',
         {
@@ -641,14 +647,53 @@ window.__ModuleLoader__.load({
         ),
         h(
           'div',
-          { className: 'dx-role-menu-body' },
+          { className: 'dx-role-tabs', role: 'tablist', 'aria-label': t('role.menuTitle') },
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'tab',
+              id: 'dx-role-tab-expert',
+              'aria-controls': 'dx-role-panel-expert',
+              'aria-selected': tab === 'expert',
+              'data-active': tab === 'expert' ? 'true' : 'false',
+              className: 'dx-role-tab',
+              onClick: () => { setTab('expert') },
+            },
+            t('role.experts'),
+            h('span', { className: 'dx-role-tab-count', 'aria-hidden': true }, experts.length),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'tab',
+              id: 'dx-role-tab-group',
+              'aria-controls': 'dx-role-panel-group',
+              'aria-selected': tab === 'group',
+              'data-active': tab === 'group' ? 'true' : 'false',
+              className: 'dx-role-tab',
+              onClick: () => { setTab('group') },
+            },
+            t('role.teams'),
+            h('span', { className: 'dx-role-tab-count', 'aria-hidden': true }, groups.length),
+          ),
+        ),
+        h(
+          'div',
+          {
+            className: 'dx-role-menu-body',
+            id: tab === 'group' ? 'dx-role-panel-group' : 'dx-role-panel-expert',
+            role: 'tabpanel',
+            'aria-labelledby': tab === 'group' ? 'dx-role-tab-group' : 'dx-role-tab-expert',
+          },
           view?.error ? h(Banner, { kind: 'error', t }, t('role.error', { message: view.error })) : null,
           loading ? h('div', { className: 'dx-role-empty' }, t('role.loading')) : null,
           !loading && total === 0
             ? h('div', { className: 'dx-role-empty' }, h('div', null, t('role.empty')), h('div', { className: 'dx-hint' }, t('role.emptyHint')))
             : null,
-          !loading && total > 0 && experts.length === 0 && groups.length === 0
-            ? h('div', { className: 'dx-role-empty' }, t('role.noResults'))
+          !loading && total > 0 && visibleCount === 0
+            ? h('div', { className: 'dx-role-empty' }, t('role.noResultsTab'))
             : null,
           h(
             'button',
@@ -667,42 +712,29 @@ window.__ModuleLoader__.load({
             ),
             selected === null ? h('span', { className: 'dx-role-check', 'aria-hidden': true }, Glyph('check', 14)) : null,
           ),
-          experts.length > 0
-            ? h(
-                React.Fragment,
-                null,
-                h('div', { className: 'dx-role-section' }, t('role.experts')),
-                experts.map((item) =>
-                  h(RoleMenuItem, {
-                    key: `expert:${item.id}`,
-                    kind: 'expert',
-                    item,
-                    selected: selected?.kind === 'expert' && selected.id === item.id,
-                    disabled: busy,
-                    onSelect,
-                    t,
-                  }),
-                ),
+          tab === 'expert'
+            ? experts.map((item) =>
+                h(RoleMenuItem, {
+                  key: `expert:${item.id}`,
+                  kind: 'expert',
+                  item,
+                  selected: selected?.kind === 'expert' && selected.id === item.id,
+                  disabled: busy,
+                  onSelect,
+                  t,
+                }),
               )
-            : null,
-          groups.length > 0
-            ? h(
-                React.Fragment,
-                null,
-                h('div', { className: 'dx-role-section' }, t('role.groups')),
-                groups.map((item) =>
-                  h(RoleMenuItem, {
-                    key: `group:${item.id}`,
-                    kind: 'group',
-                    item,
-                    selected: selected?.kind === 'group' && selected.id === item.id,
-                    disabled: busy,
-                    onSelect,
-                    t,
-                  }),
-                ),
-              )
-            : null,
+            : groups.map((item) =>
+                h(RoleMenuItem, {
+                  key: `group:${item.id}`,
+                  kind: 'group',
+                  item,
+                  selected: selected?.kind === 'group' && selected.id === item.id,
+                  disabled: busy,
+                  onSelect,
+                  t,
+                }),
+              ),
         ),
       )
     }
@@ -1428,6 +1460,12 @@ window.__ModuleLoader__.load({
 .dx-role-menu-hint { color: var(--dsw-alias-label-tertiary); font-size: 10.5px; line-height: 15px; }
 .dx-role-menu-search { padding: 8px 10px; border-bottom: 1px solid var(--dsw-alias-border-l1); flex: none; }
 .dx-role-menu-search .dx-search { width: 100%; flex: 0 0 auto; }
+.dx-role-tabs { display: flex; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); flex: none; }
+.dx-role-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 6px 8px; border: 1px solid transparent; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.dx-role-tab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dx-role-tab[data-active='true'] { border-color: var(--dsw-alias-state-business-primary); border-bottom-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
+.dx-role-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary); font-size: 9.5px; font-weight: 700; }
+.dx-role-tab[data-active='true'] .dx-role-tab-count { background: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-label-primary-foreground); }
 .dx-role-menu-body { display: flex; flex-direction: column; gap: 1px; padding: 6px; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
 .dx-role-section { padding: 5px 8px 3px; color: var(--dsw-alias-label-tertiary); font-size: 9.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
 .dx-role-item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }

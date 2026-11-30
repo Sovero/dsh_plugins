@@ -15,7 +15,7 @@
  */
 
 /** Maximum characters of one member summary inside a group roster. */
-export const MAX_MEMBER_SUMMARY = 220
+export const MAX_MEMBER_SUMMARY = 80
 
 /**
  * Collapse whitespace for short single-line fields and roster summaries.
@@ -58,7 +58,12 @@ function deftContext() {
 function clip(value, limit) {
   const text = oneLine(value)
   if (text.length <= limit) return text
-  return `${text.slice(0, limit - 1).trimEnd()}…`
+  // Slice by code points, not UTF-16 code units: a member summary may end in
+  // an emoji, and cutting between a surrogate pair produces invalid Unicode
+  // that some JSON encoders/parsers reject as a broken escape sequence.
+  const characters = Array.from(text)
+  if (characters.length <= limit) return text
+  return `${characters.slice(0, limit - 1).join('').trimEnd()}…`
 }
 
 /**

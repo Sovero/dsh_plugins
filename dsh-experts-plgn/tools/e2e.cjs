@@ -372,6 +372,18 @@ async function pickRoleItem(label) {
   await waitFor(`!document.querySelector('.dx-role-menu')`, 'role menu closed')
 }
 
+/** Switch the role popover to Experts or Teams. */
+async function openRoleTab(label) {
+  const clicked = await evaluate(`(() => {
+    const hit = [...document.querySelectorAll('.dx-role-menu .dx-role-tab')]
+      .find((element) => (element.innerText || '').includes(${JSON.stringify(label)}))
+    if (!hit) return false
+    hit.focus(); hit.click(); return true
+  })()`)
+  assert.equal(clicked, true, `role tab not found: ${label}`)
+  await sleep(120)
+}
+
 async function roleLabel() {
   return evaluate(`(() => (document.querySelector('.dx-role-trigger')?.innerText ?? '').trim())()`)
 }
@@ -667,6 +679,8 @@ async function main() {
     })
 
     await step('the composer button shows the selected expert, group and clear state', async () => {
+      assert.equal(await evaluate(`document.querySelectorAll('.dx-role-menu .dx-role-tab').length`), 2, 'two role tabs')
+      assert.equal(await evaluate(`document.querySelector('.dx-role-menu .dx-role-tab[data-active="true"]')?.innerText.includes('Эксперты') ?? false`), true, 'experts tab is active by default')
       await pickRoleItem(ANNA)
       await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === ${JSON.stringify(ANNA)}`, 'expert label')
       assert.equal(await evaluate(`document.querySelector('.dx-role-trigger').getAttribute('data-selected')`), 'true')
@@ -676,6 +690,8 @@ async function main() {
       await shot('composer-role-expert')
 
       await openRoleMenu()
+      await openRoleTab('Команды')
+      assert.equal(await evaluate(`document.querySelectorAll('.dx-role-menu .dx-role-item').length`), 8, 'eight teams in the teams tab')
       await pickRoleItem('Группа аналитиков')
       await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Группа аналитиков'`, 'group label')
       const groupSelection = await pageFetch('role.view', { sessionId: composerSessionId })

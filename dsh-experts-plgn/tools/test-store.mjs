@@ -16,13 +16,28 @@ import {
 } from '../store.js'
 import { buildImprovePrompt, sanitizeModelText } from '../improve.js'
 import { createRoleStore } from '../roles.js'
-import { buildRolePrompt } from '../role-prompt.js'
+import { buildRolePrompt, MAX_MEMBER_SUMMARY } from '../role-prompt.js'
 import { classifyTask, routeDelegation } from '../delegation.js'
 import { faceMatchesGender } from '../icon-catalog.js'
 
 const silent = {}
 let passed = 0
 const failures = []
+
+/** Detect UTF-16 surrogate code units that are not part of a valid pair. */
+function hasLoneSurrogate(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1)
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true
+      index += 1
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true
+    }
+  }
+  return false
+}
 
 /**
  * @param {string} name
@@ -505,6 +520,19 @@ try {
     assert.match(groupPrompt, /Наталья Фомина/u)
     assert.match(groupPrompt, /`experts` tool/u)
     assert.match(groupPrompt, /mcp__deft__search_skills/u)
+    assert.equal(hasLoneSurrogate(groupPrompt), false, 'no unpaired surrogate in the group prompt')
+
+    const emojiGroupPrompt = buildRolePrompt({
+      kind: 'group',
+      group: { name: 'Тестовая группа', description: 'Проверка эмодзи.' },
+      members: [{
+        id: 'seed-emoji',
+        name: 'Эмодзи — Тест',
+        direction: 'Дизайн',
+        description: `${'а'.repeat(MAX_MEMBER_SUMMARY - 1)}🧑‍🚀 хвост`,
+      }],
+    })
+    assert.equal(hasLoneSurrogate(emojiGroupPrompt), false, 'a member summary never cuts a surrogate pair')
 
     assert.equal(buildRolePrompt(null), '')
     assert.equal(buildRolePrompt({ kind: 'expert', expert: { name: '' } }), '')
