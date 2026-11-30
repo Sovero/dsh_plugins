@@ -548,8 +548,21 @@ export function createStore({ file, log }) {
         if (entry === undefined) {
           throw new CatalogError('not-found', which === 'expert' ? 'Эксперт не найден.' : 'Группа не найдена.')
         }
+        const stamp = now()
         entry.enabled = nextEnabled
-        entry.updatedAt = now()
+        entry.updatedAt = stamp
+        // Enabling a team brings its individual experts back into the composer.
+        // Disabling a team does not disable them: the user may still use a member
+        // directly, and only an explicit expert switch should hide that expert.
+        if (which === 'group' && nextEnabled) {
+          for (const expertId of entry.expertIds ?? []) {
+            const member = draft.experts.find((expert) => expert.id === expertId)
+            if (member !== undefined && member.enabled === false) {
+              member.enabled = true
+              member.updatedAt = stamp
+            }
+          }
+        }
       })
     },
 

@@ -403,6 +403,21 @@ async function main() {
       assert.match(tabs[1], /Группы/u)
       assert.match(tabs[0], /44/u)
       assert.match(tabs[1], /8/u)
+      assert.equal(await evaluate(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card .dx-switch').length`), 44, 'every expert card has a switch')
+      const cardSwitch = await evaluate(`(() => {
+        const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes(${JSON.stringify(ANNA)}))
+        const button = card?.querySelector('.dx-switch')
+        if (!button) return false
+        button.click(); return true
+      })()`)
+      assert.equal(cardSwitch, true, 'expert card switch exists')
+      await waitFor(`(() => { const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes(${JSON.stringify(ANNA)})); return card?.querySelector('.dx-switch')?.getAttribute('aria-checked') === 'false' })()`, 'expert switch off')
+      await waitFor(`(() => { const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes(${JSON.stringify(ANNA)})); return (card?.innerText || '').includes('Скрыт в диалоге') })()`, 'expert hidden tag')
+      const afterOff = await pageFetch('state', {})
+      assert.equal(JSON.parse(afterOff.body).value.experts.find((entry) => entry.name === ANNA).enabled, false, 'expert switch is persisted')
+      await evaluate(`(() => { const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes(${JSON.stringify(ANNA)})); card.querySelector('.dx-switch').click(); return true })()`)
+      await waitFor(`(() => { const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes(${JSON.stringify(ANNA)})); return card?.querySelector('.dx-switch')?.getAttribute('aria-checked') === 'true' })()`, 'expert switch on')
+      await shot('expert-card-switch')
       const directions = await evaluate(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-chip')].map((element) => (element.innerText || '').trim())`)
       for (const required of ['Все', 'Backend', '1С', 'Аналитика', 'Дизайн', 'QA / тестирование']) {
         assert.ok(directions.some((label) => label.startsWith(required)), `direction chip ${required}`)
@@ -542,6 +557,18 @@ async function main() {
       for (const expected of ['Компания по разработке ПО', 'Группа разработчиков 1С', 'Группа аналитиков', 'Студия дизайна', 'Отдел контроля качества', 'Платформа и инфраструктура', 'Архитектура и управление ИТ', 'Разработка игр']) {
         assert.ok(names.includes(expected), `group ${expected}`)
       }
+      const disableAnna = await pageFetch('selectable.set', { kind: 'expert', id: 'seed-backend-python', enabled: false })
+      assert.equal(disableAnna.status, 200, 'expert disabled before team switch')
+      const groupCard = `[...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes('Компания по разработке ПО'))`
+      const groupSwitch = await evaluate(`(() => { const card = ${groupCard}; const button = card?.querySelector('.dx-switch'); if (!button) return false; button.click(); return true })()`)
+      assert.equal(groupSwitch, true, 'group card switch exists')
+      await waitFor(`(() => { const card = ${groupCard}; return card?.querySelector('.dx-switch')?.getAttribute('aria-checked') === 'false' })()`, 'group switch off')
+      await evaluate(`(() => { const card = ${groupCard}; card.querySelector('.dx-switch').click(); return true })()`)
+      await waitFor(`(() => { const card = ${groupCard}; return card?.querySelector('.dx-switch')?.getAttribute('aria-checked') === 'true' })()`, 'group switch on')
+      const afterGroupOn = await pageFetch('state', {})
+      const afterGroups = JSON.parse(afterGroupOn.body).value
+      assert.equal(afterGroups.experts.find((entry) => entry.id === 'seed-backend-python').enabled, true, 'enabling a team enables its disabled experts')
+      await shot('group-card-switch')
       const first = await evaluate(`(() => {
         const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')][0]
         return { text: card.innerText.slice(0, 200), icon: card.querySelectorAll('.dx-card-head .dx-role-visual img').length }

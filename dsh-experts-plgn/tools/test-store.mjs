@@ -252,6 +252,15 @@ try {
     assert.equal(enabledAgain.experts[0].enabled, true)
     const group = store.setSelectable('group', before.groups[0].id, false)
     assert.equal(group.groups.find((entry) => entry.id === before.groups[0].id).enabled, false)
+    const firstMember = before.groups[0].expertIds[0]
+    const secondMember = before.groups[0].expertIds[1]
+    assert.equal(group.experts.find((expert) => expert.id === firstMember).enabled, true, 'disabling a team keeps its experts enabled')
+    store.setSelectable('expert', firstMember, false)
+    store.setSelectable('expert', secondMember, false)
+    const reEnabledGroup = store.setSelectable('group', before.groups[0].id, true)
+    assert.equal(reEnabledGroup.groups.find((entry) => entry.id === before.groups[0].id).enabled, true)
+    assert.equal(reEnabledGroup.experts.find((expert) => expert.id === firstMember).enabled, true, 'enabling a team re-enables its experts')
+    assert.equal(reEnabledGroup.experts.find((expert) => expert.id === secondMember).enabled, true)
     assert.throws(() => store.setSelectable('nonsense', 'x', false), (error) => error.code === 'bad-kind')
     assert.throws(() => store.setSelectable('expert', 'missing', false), (error) => error.code === 'not-found')
     assert.equal(JSON.parse(readFileSync(file, 'utf8')).experts[0].enabled, true)

@@ -147,6 +147,8 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   assert.match(client, /dx-expert-gender/u)
   assert.match(client, /dx-role-tabs/u)
   assert.match(client, /role\.teams/u)
+  assert.match(client, /dx-card-switch/u)
+  assert.match(client, /toggleEntry/u)
   assert.match(client, /function ActiveRoleBanner/u)
   assert.match(client, /conversation\.input\.dock/u)
   assert.match(client, /experts-active-role/u)

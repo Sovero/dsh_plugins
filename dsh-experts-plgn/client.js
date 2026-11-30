@@ -101,6 +101,10 @@ window.__ModuleLoader__.load({
         'settings.hiddenGroup': 'выключена',
         'card.hiddenInDialog': 'Скрыт в диалоге',
         'card.hiddenGroupInDialog': 'Скрыта в диалоге',
+        'card.enableExpert': 'Включить эксперта в выборе роли',
+        'card.disableExpert': 'Выключить эксперта в выборе роли',
+        'card.enableGroup': 'Включить команду и её экспертов',
+        'card.disableGroup': 'Выключить команду в выборе роли',
         'tab.experts': 'Эксперты',
         'tab.groups': 'Группы',
         'count.experts': '{n} эксперт|{n} эксперта|{n} экспертов',
@@ -182,6 +186,8 @@ window.__ModuleLoader__.load({
         'confirm.deleteGroupBody': '«{name}» исчезнет из каталога. Эксперты останутся на месте.',
         'confirm.delete': 'Удалить',
         'notice.expertSaved': 'Эксперт сохранён',
+        'notice.groupEnabled': 'Команда включена; её эксперты также включены.',
+        'notice.groupDisabled': 'Команда выключена; отдельные эксперты остались включёнными.',
         'notice.expertDeleted': 'Эксперт удалён',
         'notice.groupSaved': 'Группа сохранена',
         'notice.groupDeleted': 'Группа удалена',
@@ -235,6 +241,10 @@ window.__ModuleLoader__.load({
         'settings.hiddenGroup': 'off',
         'card.hiddenInDialog': 'Hidden in the composer',
         'card.hiddenGroupInDialog': 'Hidden in the composer',
+        'card.enableExpert': 'Enable the expert in the role picker',
+        'card.disableExpert': 'Disable the expert in the role picker',
+        'card.enableGroup': 'Enable the team and its experts',
+        'card.disableGroup': 'Disable the team in the role picker',
         'tab.experts': 'Experts',
         'tab.groups': 'Groups',
         'count.experts': '{n} expert|{n} experts',
@@ -316,6 +326,8 @@ window.__ModuleLoader__.load({
         'confirm.deleteGroupBody': '“{name}” will disappear from the catalog. Its experts stay.',
         'confirm.delete': 'Delete',
         'notice.expertSaved': 'Expert saved',
+        'notice.groupEnabled': 'Team enabled; its experts were enabled too.',
+        'notice.groupDisabled': 'Team disabled; individual experts stay enabled.',
         'notice.expertDeleted': 'Expert deleted',
         'notice.groupSaved': 'Group saved',
         'notice.groupDeleted': 'Group deleted',
@@ -1369,6 +1381,10 @@ window.__ModuleLoader__.load({
 .dx-card-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; flex: 1; }
 .dx-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary); font-size: 10px; line-height: 16px; }
 .dx-card-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.dx-card-switch { display: inline-flex; align-items: center; flex: none; margin-left: 2px; }
+.dx-card-switch .dx-switch { width: 30px; height: 16px; }
+.dx-card-switch .dx-switch-thumb { width: 12px; height: 12px; }
+.dx-card-switch .dx-switch[aria-checked='true'] .dx-switch-thumb { left: 16px; }
 .dx-link { border: none; background: transparent; color: var(--dsw-alias-state-business-primary); font: inherit; font-size: 11.5px; cursor: pointer; padding: 3px 6px; border-radius: 6px; white-space: nowrap; }
 .dx-link:hover { background: var(--dsw-alias-interactive-bg-hover); text-decoration: underline; }
 .dx-link-danger { color: var(--dsw-alias-state-error-primary); }
@@ -2087,7 +2103,7 @@ window.__ModuleLoader__.load({
     }
 
     /** One expert card. */
-    function ExpertCard({ expert, groups, t, onEdit, onDelete }) {
+    function ExpertCard({ expert, groups, t, onEdit, onDelete, onToggle, busy }) {
       const [expanded, setExpanded] = React.useState(false)
       const preview = plainPreview(expert.description)
       const long = preview.length > 260
@@ -2128,6 +2144,16 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
+            { className: 'dx-card-switch' },
+            h(SettingsSwitch, {
+              checked: expert.enabled !== false,
+              disabled: busy === true,
+              label: expert.enabled === false ? t('card.enableExpert') : t('card.disableExpert'),
+              onChange: (next) => { onToggle(expert, next) },
+            }),
+          ),
+          h(
+            'div',
             { className: 'dx-card-actions' },
             h('button', { type: 'button', className: 'dx-link', onClick: () => { onEdit(expert) } }, t('action.edit')),
             h('button', { type: 'button', className: 'dx-link dx-link-danger', onClick: () => { onDelete(expert) } }, t('action.delete')),
@@ -2137,7 +2163,7 @@ window.__ModuleLoader__.load({
     }
 
     /** One group card with an expandable member list. */
-    function GroupCard({ group, members, t, onEdit, onDelete }) {
+    function GroupCard({ group, members, t, onEdit, onDelete, onToggle, busy }) {
       const [expanded, setExpanded] = React.useState(false)
       const [descExpanded, setDescExpanded] = React.useState(false)
       const preview = plainPreview(group.description)
@@ -2222,6 +2248,16 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
+            { className: 'dx-card-switch' },
+            h(SettingsSwitch, {
+              checked: group.enabled !== false,
+              disabled: busy === true,
+              label: group.enabled === false ? t('card.enableGroup') : t('card.disableGroup'),
+              onChange: (next) => { onToggle(group, next) },
+            }),
+          ),
+          h(
+            'div',
             { className: 'dx-card-actions' },
             h('button', { type: 'button', className: 'dx-link', onClick: () => { onEdit(group) } }, t('action.edit')),
             h('button', { type: 'button', className: 'dx-link dx-link-danger', onClick: () => { onDelete(group) } }, t('action.delete')),
@@ -2241,6 +2277,7 @@ window.__ModuleLoader__.load({
       const [direction, setDirection] = React.useState('all')
       const [dialog, setDialog] = React.useState(null)
       const [deleteBusy, setDeleteBusy] = React.useState(false)
+      const [toggleBusy, setToggleBusy] = React.useState(null)
 
       const load = React.useCallback(async () => {
         setStatus('loading')
@@ -2256,6 +2293,28 @@ window.__ModuleLoader__.load({
       }, [api])
 
       React.useEffect(() => { void load() }, [load])
+
+      async function toggleEntry(kind, entry, enabled) {
+        const token = `${kind}:${entry.id}`
+        if (toggleBusy !== null) return
+        setToggleBusy(token)
+        setNotice(null)
+        try {
+          const next = await api.call('selectable.set', { kind, id: entry.id, enabled })
+          setData(next)
+          setStatus('ready')
+          catalogBus.bump()
+          if (enabled && kind === 'group') {
+            setNotice({ kind: 'success', text: t('notice.groupEnabled') })
+          } else if (!enabled && kind === 'group') {
+            setNotice({ kind: 'success', text: t('notice.groupDisabled') })
+          }
+        } catch (failure) {
+          setNotice({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) })
+        } finally {
+          setToggleBusy(null)
+        }
+      }
 
       React.useEffect(() => {
         if (notice === null) return undefined
@@ -2466,6 +2525,8 @@ window.__ModuleLoader__.load({
                 expert,
                 groups: groupsByExpert.get(expert.id) ?? [],
                 t,
+                busy: toggleBusy === `expert:${expert.id}`,
+                onToggle: (entry, enabled) => { void toggleEntry('expert', entry, enabled) },
                 onEdit: (entry) => { setDialog({ kind: 'expert', mode: 'edit', target: entry }) },
                 onDelete: (entry) => { setDialog({ kind: 'confirm-expert', target: entry }) },
               }),
@@ -2505,6 +2566,8 @@ window.__ModuleLoader__.load({
               group,
               members: group.expertIds.map((id) => byId.get(id)).filter(Boolean),
               t,
+              busy: toggleBusy === `group:${group.id}`,
+              onToggle: (entry, enabled) => { void toggleEntry('group', entry, enabled) },
               onEdit: (entry) => { setDialog({ kind: 'group', mode: 'edit', target: entry }) },
               onDelete: (entry) => { setDialog({ kind: 'confirm-group', target: entry }) },
             }),
