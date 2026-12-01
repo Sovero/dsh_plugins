@@ -577,6 +577,17 @@ try {
     assert.match(groupPrompt, /bold line/u, 'the answer opens with the executor in bold')
     assert.equal(hasLoneSurrogate(groupPrompt), false, 'no unpaired surrogate in the group prompt')
 
+    const sequentialPrompt = buildRolePrompt({
+      kind: 'group',
+      group: { name: 'Группа аналитиков', description: 'Требования и данные.' },
+      members: [{ id: 'seed-system-analyst', name: 'Алина Гусева', direction: 'Аналитика', description: 'Собирает требования.' }],
+    }, { subagentsAvailable: false })
+    assert.match(sequentialPrompt, /no subagent tool/u, 'an environment without subagents is told so')
+    assert.match(sequentialPrompt, /one piece at a time/u, 'the team works sequentially there')
+    assert.doesNotMatch(sequentialPrompt, /spawn a subagent/u, 'no parallel subagent order without the tool')
+    assert.match(sequentialPrompt, /cannot run in parallel/u, 'the prompt denies parallelism instead of promising it')
+    assert.doesNotMatch(sequentialPrompt, /Run independent pieces in parallel/u, 'no parallel order without the tool')
+
     const emojiGroupPrompt = buildRolePrompt({
       kind: 'group',
       group: { name: 'Тестовая группа', description: 'Проверка эмодзи.' },

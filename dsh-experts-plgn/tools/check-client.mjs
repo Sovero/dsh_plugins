@@ -155,6 +155,7 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   assert.ok(!/WorkingRoleNotice|conversation\.session\.header\.utilities|dx-working/u.test(client), 'no role indicator sits in the conversation header')
   assert.match(client, /tool\.finished/u)
   assert.match(host, /retiredWorkers/u)
+  assert.match(host, /function canSpawnSubagents/u)
   assert.match(client, /function workerSignature/u)
   assert.match(host, /action === 'work'/u)
   assert.match(host, /function roleWorkersView/u)
@@ -177,6 +178,7 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   assert.match(rolePrompt, /mcp__deft__search_skills/u)
   assert.match(rolePrompt, /bold line/u)
   assert.match(rolePrompt, /action `work`/u)
+  assert.match(rolePrompt, /no subagent tool/u)
 })
 
 check('bundle patch inserts the package row once', () => {

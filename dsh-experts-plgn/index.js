@@ -220,10 +220,32 @@ function requireSessionId(value) {
  * @param {ReturnType<typeof createStore>} store
  * @param {ReturnType<typeof createRoleStore>} roles
  * @param {string} sessionId
+ * @param {{ subagentsAvailable?: boolean }} [options] what this agent can actually
+ *   do, so the team prompt never promises parallel subagents that cannot run.
  * @returns {string}
  */
-function rolePromptForSession(store, roles, sessionId) {
-  return buildRolePrompt(resolveRole(store, roles, sessionId))
+function rolePromptForSession(store, roles, sessionId, options = {}) {
+  return buildRolePrompt(resolveRole(store, roles, sessionId), options)
+}
+
+/**
+ * Whether this agent has a tool that can run a piece in a separate agent.
+ * The profile may ship the experts plugin without any subagent tool, and a team
+ * prompt that orders parallel subagents would then be a lie.
+ * @param {any} agent
+ * @returns {boolean}
+ */
+function canSpawnSubagents(agent) {
+  const tools = agent?.ctx?.tools ?? agent?.ctx?.get?.('tools')
+  if (tools === undefined || tools === null || typeof tools.get !== 'function') return false
+  for (const name of ['spawn_teammate', 'subagent', 'subagent_fork', 'team_task_create']) {
+    try {
+      if (tools.get(name) !== undefined) return true
+    } catch {
+      // A scoped lookup can refuse; the next name is still worth trying.
+    }
+  }
+  return false
 }
 
 /**
@@ -1030,7 +1052,7 @@ export function apply(ctx) {
           systemPrompt.section({
             name: 'dsh-experts-plgn:role',
             order: 9000,
-            text: () => rolePromptForSession(store, roles, agent.id),
+            text: () => rolePromptForSession(store, roles, agent.id, { subagentsAvailable: canSpawnSubagents(agent) }),
           }),
         'dsh_experts_plgn: selected role',
       )
