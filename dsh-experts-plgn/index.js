@@ -165,6 +165,24 @@ function assignerName(store, roles, sessionId) {
   return head === null ? leadName(store, roles, sessionId) : String(head.name ?? '')
 }
 
+/**
+ * The person who hands the piece over, with the portrait and direction the card
+ * needs: a name alone leaves the assigner without a face next to the executor.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @returns {{ name: string, direction: string, icon: string } | null}
+ */
+function assignerView(store, roles, sessionId) {
+  const head = sessionHead(store, roles, sessionId)
+  if (head === null) return null
+  return {
+    name: String(head.name ?? ''),
+    direction: String(head.direction ?? ''),
+    icon: String(head.icon ?? ''),
+  }
+}
+
 /** Display name of the team lead or expert that holds this conversation. */
 function leadName(store, roles, sessionId) {
   const current = resolveRole(store, roles, sessionId)
@@ -805,7 +823,8 @@ function makeExpertsTool(store, roles) {
           const reply = (extra) => {
             const workers = roleWorkersView(store, roles, sessionId)
             const selection = roleSelectionView(resolveRole(store, roles, sessionId), workers)
-            return JSON.stringify({ ok: true, ...extra, workers, selection })
+            const assigner = assignerView(store, roles, sessionId)
+            return JSON.stringify({ ok: true, ...extra, assigner, workers, selection })
           }
           if (args?.done === true) {
             const isDone = (worker) => agentRef === ''
@@ -1038,6 +1057,7 @@ function makeExpertsTool(store, roles) {
             ok: started.length > 0,
             action: 'summon',
             assignedBy: assignerName(store, roles, sessionId),
+            assigner: assignerView(store, roles, sessionId),
             provider: providerName,
             started,
             failed,

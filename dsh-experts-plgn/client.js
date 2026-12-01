@@ -56,6 +56,55 @@ window.__ModuleLoader__.load({
       },
     }
 
+    /**
+     * People the role picker has already loaded, keyed by catalog name. A card
+     * recorded before the Host started sending the assigner row still names the
+     * head of the group; the portrait is looked up here so that name is never
+     * left faceless next to the executor.
+     */
+    const peopleIndex = new Map()
+    const peopleListeners = new Set()
+
+    /** @param {unknown} experts */
+    function rememberPeople(experts) {
+      if (!Array.isArray(experts)) return
+      let changed = false
+      for (const entry of experts) {
+        if (entry === null || typeof entry !== 'object') continue
+        const name = typeof entry.name === 'string' ? entry.name : ''
+        if (name === '') continue
+        const known = peopleIndex.get(name)
+        const icon = String(entry.icon ?? '')
+        const direction = String(entry.direction ?? '')
+        if (known !== undefined && known.icon === icon && known.direction === direction) continue
+        peopleIndex.set(name, { icon, direction })
+        changed = true
+      }
+      if (!changed) return
+      for (const listener of [...peopleListeners]) {
+        try {
+          listener()
+        } catch {
+          // A card that fails to repaint must not break the rest of the page.
+        }
+      }
+    }
+
+    /** @param {string} name @returns {{ icon: string, direction: string } | null} */
+    function personFor(name) {
+      return peopleIndex.get(name) ?? null
+    }
+
+    /** Repaint a card when the people index arrives after it was mounted. */
+    function usePeopleVersion() {
+      const [, setVersion] = React.useState(0)
+      React.useEffect(() => {
+        const listener = () => { setVersion((version) => version + 1) }
+        peopleListeners.add(listener)
+        return () => { peopleListeners.delete(listener) }
+      }, [])
+    }
+
     const COPY = {
       ru: {
         'panel.label': 'Эксперты',
@@ -829,6 +878,7 @@ window.__ModuleLoader__.load({
           const value = await api.call('role.view', { sessionId })
           if (!aliveRef.current) return
           selectionRef.current = value?.selection ?? null
+          rememberPeople(value?.experts)
           setView({
             loading: false,
             selection: value?.selection ?? null,
@@ -1079,18 +1129,26 @@ window.__ModuleLoader__.load({
 
     /**
      * One piece of work in the conversation: who handed it over, who took it,
-     * and what the piece is. All three read at a glance — the task sits in a
-     * quote under the names instead of hiding in a grey footnote.
-     * @param {{ worker: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string, assigner?: string, returned?: boolean }} input
+     * and what the piece is. All three read at a glance — the assigner and the
+     * executor carry their portraits, and the task sits in a quote under them.
+     * @param {{ worker: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string, assigner?: Record<string, any> | null, returned?: boolean }} input
      */
-    function ExecRow({ worker, t, assigner = '', returned = false }) {
+    function ExecRow({ worker, t, assigner = null, returned = false }) {
+      usePeopleVersion()
       const name = String(worker.name ?? '')
       const childId = typeof worker.agentId === 'string' && worker.agentId !== '' ? worker.agentId : ''
       const tone = returned ? statusTone(worker.status) : 'busy'
-      const handover = assigner !== ''
-        ? assigner
+      // The card carries the assigner as a catalog row; older payloads only kept
+      // the name on the worker, so the portrait is resolved from the people the
+      // role picker has already loaded.
+      const named = assigner !== null && typeof assigner === 'object' ? String(assigner.name ?? '') : ''
+      const handover = named !== ''
+        ? named
         : (typeof worker.assignedBy === 'string' ? worker.assignedBy : '')
       const from = handover !== '' && handover !== name ? handover : ''
+      const known = from === '' ? null : personFor(from)
+      const fromIcon = from === '' ? '' : (named !== '' ? String(assigner.icon ?? '') : String(known?.icon ?? ''))
+      const fromDirection = from === '' ? '' : (named !== '' ? String(assigner.direction ?? '') : String(known?.direction ?? ''))
       const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
       const agentLabel = typeof worker.agentName === 'string' && worker.agentName !== ''
         ? worker.agentName
@@ -1108,12 +1166,11 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'dx-exec-row' },
-          from === ''
+          from === '' || fromIcon === ''
             ? null
-            : h('span', { className: 'dx-exec-from', title: t('tool.assignedBy', { from }) }, from),
-          from === ''
-            ? null
-            : h('span', { className: 'dx-exec-arrow', 'aria-hidden': 'true', title: t('tool.assignedBy', { from }) }, '→'),
+            : h(RoleIcon, { kind: 'expert', icon: fromIcon, name: from, direction: fromDirection, size: 20 }),
+          from === '' ? null : h('span', { className: 'dx-exec-from' }, from),
+          from === '' ? null : h('span', { className: 'dx-exec-arrow', 'aria-hidden': 'true' }, '→'),
           h(RoleIcon, {
             kind: 'expert',
             icon: worker.icon,
@@ -1122,7 +1179,7 @@ window.__ModuleLoader__.load({
             size: 20,
           }),
           childId === ''
-            ? h('span', { className: 'dx-exec-name', title: name }, name)
+            ? h('span', { className: 'dx-exec-name' }, name)
             : h('button', { type: 'button', className: 'dx-exec-link', title: t('tool.openChild'), onClick: () => { openChild(childId) } }, name),
           returned
             ? h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status))
@@ -1244,7 +1301,7 @@ window.__ModuleLoader__.load({
                 key: `summon:${worker.childId}`,
                 worker,
                 t,
-                assigner: typeof data.assignedBy === 'string' ? data.assignedBy : '',
+                assigner: data.assigner ?? null,
               }),
             )
             .concat(failed.map((entry) =>
@@ -1291,7 +1348,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'dx-exec' },
           workers.map((worker) =>
-            h(ExecRow, { key: `${worker.agentId ?? 'here'}:${worker.id}`, worker, t }),
+            h(ExecRow, { key: `${worker.agentId ?? 'here'}:${worker.id}`, worker, t, assigner: data.assigner ?? null }),
           ),
         )
       }
