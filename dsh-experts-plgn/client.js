@@ -1078,29 +1078,64 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * One returned piece: who returned it, with what status, and the task it
-     * carried — the same three facts the assignment card shows.
-     * @param {{ worker: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string }} input
+     * One piece of work in the conversation: who handed it over, who took it,
+     * and what the piece is. All three read at a glance — the task sits in a
+     * quote under the names instead of hiding in a grey footnote.
+     * @param {{ worker: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string, assigner?: string, returned?: boolean }} input
      */
-    function ReturnRow({ worker, t }) {
-      const tone = statusTone(worker.status)
-      const childId = typeof worker.agentId === 'string' && worker.agentId !== '' ? worker.agentId : ''
+    function ExecRow({ worker, t, assigner = '', returned = false }) {
       const name = String(worker.name ?? '')
+      const childId = typeof worker.agentId === 'string' && worker.agentId !== '' ? worker.agentId : ''
+      const tone = returned ? statusTone(worker.status) : 'busy'
+      const handover = assigner !== ''
+        ? assigner
+        : (typeof worker.assignedBy === 'string' ? worker.assignedBy : '')
+      const from = handover !== '' && handover !== name ? handover : ''
+      const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
+      const agentLabel = typeof worker.agentName === 'string' && worker.agentName !== ''
+        ? worker.agentName
+        : childId === ''
+          ? ''
+          : childId.slice(0, 8)
+      const meta = returned
+        ? ''
+        : agentLabel === ''
+          ? t('tool.here')
+          : `${t('tool.subagent')} · ${agentLabel}`
       return h(
         'div',
-        { className: 'dx-exec-row', 'data-tone': tone },
-        h(RoleIcon, { kind: 'expert', icon: worker.icon, name, size: 18 }),
-        childId === ''
-          ? h('span', { className: 'dx-exec-name', title: name }, name)
-          : h('button', { type: 'button', className: 'dx-exec-link', title: t('tool.openChild'), onClick: () => { openChild(childId) } }, name),
-        h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status)),
-        worker.note === undefined || worker.note === ''
+        { className: 'dx-exec-item', 'data-tone': tone },
+        h(
+          'div',
+          { className: 'dx-exec-row' },
+          from === ''
+            ? null
+            : h('span', { className: 'dx-exec-from', title: t('tool.assignedBy', { from }) }, from),
+          from === ''
+            ? null
+            : h('span', { className: 'dx-exec-arrow', 'aria-hidden': 'true', title: t('tool.assignedBy', { from }) }, '→'),
+          h(RoleIcon, {
+            kind: 'expert',
+            icon: worker.icon,
+            name,
+            direction: typeof worker.direction === 'string' ? worker.direction : '',
+            size: 20,
+          }),
+          childId === ''
+            ? h('span', { className: 'dx-exec-name', title: name }, name)
+            : h('button', { type: 'button', className: 'dx-exec-link', title: t('tool.openChild'), onClick: () => { openChild(childId) } }, name),
+          returned
+            ? h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status))
+            : null,
+          meta === '' ? null : h('span', { className: 'dx-exec-meta' }, meta),
+        ),
+        note === ''
           ? null
           : h(
-              'span',
-              { className: 'dx-exec-note' },
-              h('span', { className: 'dx-exec-note-label' }, t('tool.task')),
-              taskLine(worker.note),
+              'div',
+              { className: 'dx-exec-task' },
+              h('span', { className: 'dx-exec-task-label' }, t('tool.task')),
+              h('span', { className: 'dx-exec-task-text' }, note),
             ),
       )
     }
@@ -1203,38 +1238,25 @@ window.__ModuleLoader__.load({
         return h(
           'div',
           { className: 'dx-exec' },
-          started.map((worker) =>
-            h(
-              'div',
-              { className: 'dx-exec-row', key: `summon:${worker.childId}` },
-              h(RoleIcon, { kind: 'expert', icon: worker.icon, name: worker.name, size: 18 }),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'dx-exec-link',
-                  title: t('tool.openChild'),
-                  onClick: () => { openChild(worker.childId) },
-                },
-                worker.name,
-              ),
-              h('span', { className: 'dx-exec-meta' }, t('tool.assignedBy', { from: data.assignedBy ?? t('tool.lead') })),
-              worker.note === undefined || worker.note === ''
-                ? null
-                : h(
-                    'span',
-                    { className: 'dx-exec-note' },
-                    h('span', { className: 'dx-exec-note-label' }, t('tool.task')),
-                    taskLine(worker.note),
-                  ),
-            ),
-          )
+          started
+            .map((worker) =>
+              h(ExecRow, {
+                key: `summon:${worker.childId}`,
+                worker,
+                t,
+                assigner: typeof data.assignedBy === 'string' ? data.assignedBy : '',
+              }),
+            )
             .concat(failed.map((entry) =>
               h(
                 'div',
-                { className: 'dx-exec-row', key: `failed:${entry.id}` },
-                h('span', { className: 'dx-exec-name' }, String(entry.id)),
-                h('span', { className: 'dx-exec-meta' }, t('tool.notStarted')),
+                { className: 'dx-exec-item', key: `failed:${entry.id}` },
+                h(
+                  'div',
+                  { className: 'dx-exec-row' },
+                  h('span', { className: 'dx-exec-name' }, String(entry.id)),
+                  h('span', { className: 'dx-exec-meta' }, t('tool.notStarted')),
+                ),
                 h('span', { className: 'dx-exec-note' }, String(entry.message ?? '')),
               ),
             )),
@@ -1248,7 +1270,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dx-exec' },
             finished.map((worker) =>
-              h(ReturnRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t }),
+              h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true }),
             ),
           )
         }
@@ -1259,7 +1281,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dx-exec' },
             returned.map((worker) =>
-              h(ReturnRow, { key: `returned:${worker.agentId ?? ''}:${worker.id}`, worker, t }),
+              h(ExecRow, { key: `returned:${worker.agentId ?? ''}:${worker.id}`, worker, t, returned: true }),
             ),
           )
         }
@@ -1269,33 +1291,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'dx-exec' },
           workers.map((worker) =>
-            h(
-              'div',
-              { className: 'dx-exec-row', key: `${worker.agentId ?? 'here'}:${worker.id}` },
-              h(RoleIcon, {
-                kind: 'expert',
-                icon: worker.icon,
-                name: worker.name,
-                direction: worker.direction ?? '',
-                size: 18,
-              }),
-              h('span', { className: 'dx-exec-name' }, worker.name),
-              h(
-                'span',
-                { className: 'dx-exec-meta' },
-                (typeof worker.agentId === 'string' && worker.agentId !== '') || (typeof worker.agentName === 'string' && worker.agentName !== '')
-                  ? `${t('tool.subagent')} · ${worker.agentName ?? String(worker.agentId).slice(0, 8)}`
-                  : t('tool.here'),
-              ),
-              worker.note === undefined || worker.note === ''
-                ? null
-                : h(
-                    'span',
-                    { className: 'dx-exec-note' },
-                    h('span', { className: 'dx-exec-note-label' }, t('tool.task')),
-                    taskLine(worker.note),
-                  ),
-            ),
+            h(ExecRow, { key: `${worker.agentId ?? 'here'}:${worker.id}`, worker, t }),
           ),
         )
       }
@@ -1772,21 +1768,28 @@ window.__ModuleLoader__.load({
 .dx-role-clear-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dx-role-empty { padding: 22px 14px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
 .dx-role-error { margin: 8px 10px 2px; }
-.dx-exec { display: flex; flex-direction: column; gap: 6px; margin: 2px 0; padding: 7px 10px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }
+.dx-exec { display: flex; flex-direction: column; gap: 0; margin: 4px 0; padding: 8px 11px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }
 .dx-exec-wait { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 16px; }
-.dx-exec-row { display: flex; align-items: baseline; gap: 7px; min-width: 0; font-size: 12.5px; line-height: 17px; flex-wrap: wrap; }
-.dx-exec-name { font-weight: 700; color: var(--dsw-alias-label-primary); white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.dx-exec-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 6px 0; }
+.dx-exec-item:first-child { padding-top: 0; }
+.dx-exec-item:last-child { padding-bottom: 0; }
+.dx-exec-item + .dx-exec-item { border-top: 1px solid var(--dsw-alias-border-l1); }
+.dx-exec-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12.5px; line-height: 19px; flex-wrap: wrap; }
+.dx-exec-from { flex: none; min-width: 0; font-weight: 700; color: var(--dsw-alias-label-primary); white-space: normal; overflow-wrap: anywhere; }
+.dx-exec-arrow { flex: none; font-weight: 700; color: var(--dsw-alias-state-business-primary); }
+.dx-exec-name { font-weight: 700; font-size: 13px; color: var(--dsw-alias-label-primary); white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .dx-exec-meta { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }
 .dx-exec-note { flex: 1 1 100%; min-width: 0; margin-top: 2px; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; white-space: normal; overflow-wrap: anywhere; }
-.dx-exec-link { flex: none; min-width: 0; margin: 0; padding: 0; border: none; border-bottom: 1px dotted var(--dsw-alias-border-l2); border-radius: 0; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-weight: 700; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.dx-exec-link { flex: none; min-width: 0; margin: 0; padding: 0; border: none; border-bottom: 1px dotted var(--dsw-alias-border-l2); border-radius: 0; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; font-weight: 700; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .dx-exec-link:hover { border-bottom-style: solid; border-bottom-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }
 .dx-exec-link:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
-.dx-exec-status { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.dx-exec-task { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 5px 9px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); }
+.dx-exec-task-label { flex: none; color: var(--dsw-alias-state-business-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.dx-exec-task-text { min-width: 0; color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+.dx-exec-status { flex: none; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); }
 .dx-exec-status[data-tone='warn'] { color: var(--dsw-alias-label-secondary); }
 .dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
-.dx-exec-row[data-tone='error'] { border-left: none; }
-.dx-exec-note-label { flex: none; margin-right: 5px; color: var(--dsw-alias-label-tertiary); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .dx-settings { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; padding: 2px 0 24px; color: var(--dsw-alias-label-primary); font-size: 13px; }
 .dx-settings-head { display: flex; align-items: flex-start; gap: 12px; }
 .dx-settings-head-main { min-width: 0; flex: 1; }

@@ -106,14 +106,21 @@ function roleWorkersView(store, roles, sessionId) {
   const byId = new Map(data.experts.map((entry) => [entry.id, entry]))
   const view = []
   for (const worker of rows) {
-    // The lead reports itself: it has no catalog row, so the role selection
-    // supplies the name and portrait.
+    // The lead reports itself and has no catalog row of its own, but a team is
+    // not a person: the card names the head of the group, the one who takes the
+    // first piece and hands the rest out. Only that person assigns work.
     const expert = worker.lead === true ? undefined : byId.get(worker.expertId)
     if (worker.lead !== true && (expert === undefined || expert.enabled === false)) continue
     /** @type {Record<string, unknown>} */
-    const row = worker.lead === true
-      ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId), since: worker.since }
-      : { id: expert.id, name: expert.name, direction: expert.direction, icon: expert.icon, since: worker.since }
+    let row
+    if (worker.lead === true) {
+      const head = sessionHead(store, roles, sessionId)
+      row = head === null
+        ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId), since: worker.since }
+        : { id: 'lead', lead: true, name: head.name, direction: head.direction, icon: head.icon, since: worker.since }
+    } else {
+      row = { id: expert.id, name: expert.name, direction: expert.direction, icon: expert.icon, since: worker.since }
+    }
     if (worker.agentId !== undefined) row.agentId = worker.agentId
     if (worker.agentName !== undefined) row.agentName = worker.agentName
     if (worker.note !== undefined) row.note = worker.note
@@ -812,12 +819,21 @@ function makeExpertsTool(store, roles) {
             // Name the finished experts in the conversation: the tool card shows
             // who completed a piece, both for the lead and for the user.
             const retiredWorkers = finished.map((worker) => {
-              const expert = catalog.experts.find((entry) => entry.id === worker.expertId)
               /** @type {Record<string, unknown>} */
-              const row = {
-                id: worker.expertId,
-                name: expert === undefined ? worker.expertId : expert.name,
-                icon: expert === undefined ? '' : expert.icon,
+              let row
+              if (worker.lead === true) {
+                const head = sessionHead(store, roles, sessionId)
+                row = head === null
+                  ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId) }
+                  : { id: 'lead', lead: true, name: head.name, direction: head.direction, icon: head.icon }
+              } else {
+                const expert = catalog.experts.find((entry) => entry.id === worker.expertId)
+                row = {
+                  id: worker.expertId,
+                  name: expert === undefined ? worker.expertId : expert.name,
+                  direction: expert === undefined ? '' : expert.direction,
+                  icon: expert === undefined ? '' : expert.icon,
+                }
               }
               if (worker.agentName !== undefined) row.agentName = worker.agentName
               if (worker.note !== undefined) row.note = worker.note
@@ -982,6 +998,7 @@ function makeExpertsTool(store, roles) {
                 started.push({
                   id: expert.id,
                   name: expert.name,
+                  direction: expert.direction,
                   icon: expert.icon,
                   agentName,
                   childId,
