@@ -74,14 +74,17 @@ function clip(value, limit) {
  * - `{ kind: 'group', group, members }`
  *
  * @param {{ kind?: string, expert?: Record<string, unknown>, group?: Record<string, unknown>, members?: Array<Record<string, unknown>> } | null | undefined} selection
- * @param {{ subagentsAvailable?: boolean }} [options] whether the agent holds a
- *   tool that can run a piece in a separate agent; without it the prompt must not
- *   order parallel subagents.
+ * @param {{ subagentsAvailable?: boolean, summonAvailable?: boolean }} [options]
+ *   whether the agent holds a tool that can run a piece in a separate agent, and
+ *   whether the plugin itself can start one through the subagent service; without
+ *   either the prompt must not order parallel subagents.
  * @returns {string} empty when there is nothing usable to attach.
  */
 export function buildRolePrompt(selection, options = {}) {
   if (selection === null || selection === undefined || typeof selection !== 'object') return ''
   const subagentsAvailable = options === null || options === undefined || options.subagentsAvailable !== false
+  const summonAvailable = options !== null && options !== undefined && options.summonAvailable === true
+  const parallelAvailable = subagentsAvailable || summonAvailable
 
   if (selection.kind === 'expert' && selection.expert !== null && selection.expert !== undefined) {
     const expert = selection.expert
@@ -96,6 +99,8 @@ export function buildRolePrompt(selection, options = {}) {
       '## Selected expert role',
       '',
       `The user assigned this conversation the role «${name}»${direction === '' ? '' : ` (${direction})`} from the Experts catalog. The role brief below is authoritative for this conversation.`,
+      '',
+      'Turn protocol, mandatory and first: before `run_code`, before `pwsh`, before `read` and before any other tool of the turn, call the `experts` tool with `action: "work"` and your expert id (no `agent`). That report is what puts your name into the conversation; a turn whose first tool call is anything else is a protocol violation. When the piece ends, call `work` again with `done: true`.',
       ...(team === '' ? [] : ['', `This expert works as a member of the team «${team}»; the user sees that team and this member as the one doing the work.`]),
       '',
       description,
@@ -103,10 +108,12 @@ export function buildRolePrompt(selection, options = {}) {
       'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs, and switches the conversation role to that specialist. If the result has `needsConfirmation`, no suitable specialist exists: ask the user with `ask_user_question` whether to create the proposed expert. If the user agrees, write a complete Russian role brief from `proposal.briefHint`, call `experts create_expert` with the proposal fields, then `experts assign` with the new id. If the user declines, use the returned coordinator or ask for an existing role; never create silently. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
       '',
       'Every reply starts with one bold line that names who is doing the work, exactly as the catalog names the role: `**Имя — Направление**`. Never add a prefix, a label or a colon before it, and never repeat the role name anywhere else in the reply. Then a blank line and the answer itself.',
-      ...(subagentsAvailable ? ['', 'When a subagent does the piece, append ` · субагент <имя смены>` to that bold line.'] : []),
+      ...(parallelAvailable ? ['', 'When a subagent does the piece, append ` · субагент <имя смены>` to that bold line.'] : []),
       '',
-      subagentsAvailable
-        ? 'When you hand part of the work to a subagent, call the `experts` tool action `work` with your expert id and `agent` set to the subagent name the spawn tool reported, so the conversation shows which expert runs in that subagent; retire the report with `done: true` when that piece ends.'
+      parallelAvailable
+        ? (summonAvailable
+            ? 'When a piece deserves help from another expert, call the `experts` tool with action `summon`, the `ids` of those experts and one `task` text: the plugin starts them as subagents in parallel, each with its own role brief, and their names appear in the conversation; read their completion notices yourself and retire the reports with `done: true`.'
+            : 'When you hand part of the work to a subagent, call the `experts` tool action `work` with your expert id and `agent` set to the subagent name the spawn tool reported, so the conversation shows which expert runs in that subagent; retire the report with `done: true` when that piece ends.')
         : 'This environment gives you no subagent tool: work sequentially, and report the piece you are actually doing right now with the `experts` tool action `work` and your expert id (no `agent`) before you start it; retire it with `done: true` when it is finished. Never claim parallel work or a subagent you did not start.',
       '',
       deftContext(),
@@ -125,6 +132,8 @@ export function buildRolePrompt(selection, options = {}) {
       '## Selected expert team',
       '',
       `The user assigned this conversation the team «${name}» (${members.length} experts) from the Experts catalog. The team brief below is authoritative for this conversation.`,
+      '',
+      'Turn protocol, mandatory and first: before `run_code`, before `pwsh`, before `read` and before any other tool of the turn, call the `experts` tool with `action: "work"` and the id of the member who owns this piece (no `agent`). That report is what puts the expert name into the conversation; a turn whose first tool call is anything else is a protocol violation. When the piece ends, call `work` again with `done: true`.',
       '',
       brief(group.description),
       '',
@@ -148,11 +157,15 @@ export function buildRolePrompt(selection, options = {}) {
       '',
       members.length === 0
         ? ''
-        : (subagentsAvailable
+        : (summonAvailable
+            ? 'Work in steps. 1) Split the task into pieces and pick the member who owns each piece from the roster above. 2) Start those experts in parallel with the `experts` tool action `summon`: `ids` lists one expert id per piece, and `task` is one text block with the pieces and what each must return. The plugin books every expert as its own subagent under a unique name, with that member\'s full role brief in its prompt — you never spawn agents yourself and never call spawn tools. 3) Their conclusions arrive as completion notices. Read them, retire each finished report with `work` and `done: true` plus the `agent` name the summon returned, then write the synthesis yourself, keeping interfaces and assumptions consistent. If you take a piece personally, report it with `work` and your member id and no `agent`. If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. If it returns `needsConfirmation`, ask the user with `ask_user_question` before creating the proposed expert; on confirmation create it and call `experts assign`. Attribute only the work each role actually did.'
+            : subagentsAvailable
             ? 'Work in steps. 1) Split the task into pieces and pick the member who owns each piece from the roster above. 2) For every piece, spawn a subagent with the team or subagent tool this environment offers (`spawn_teammate`, `subagent`, `subagent_fork`, or a team task), name it after the member\'s specialty, and give it the piece, its boundaries and what to return. 3) Immediately call the `experts` tool with `action: "work"`, `id` set to the member id and `agent` set to that subagent name: this writes the member\'s full role brief into the subagent\'s session and puts a line into the conversation that names the subagent and its expert. 4) Run independent pieces in parallel, collect their results, retire each finished piece with `done: true` and the same `agent`, and write the synthesis yourself. If you take a piece personally, report it with `work` and your member id and no `agent`. Before handing a substantial piece, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. If it returns `needsConfirmation`, ask the user with `ask_user_question` before creating the proposed expert; on confirmation create it and call `experts assign`. Attribute only the work each role actually did.'
             : 'This environment gives you no subagent tool, so pieces cannot run in parallel and nobody can work in a separate agent. Do the work yourself, one piece at a time: pick the member who owns the next piece, call the `experts` tool with `action: "work"` and that member id (no `agent`) right before you start it, finish that piece, retire it with `done: true`, and only then take the next piece. Never describe pieces as parallel and never report an expert or a subagent that is not actually working at that moment; one expert at a time, in the order the pieces were done. Before starting a substantial piece, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. If it returns `needsConfirmation`, ask the user with `ask_user_question` before creating the proposed expert; on confirmation create it and call `experts assign`. Attribute only the work each role actually did.'),
       '',
-      subagentsAvailable
+      summonAvailable
+        ? '`summon` already puts every started expert and its subagent name into the conversation, so do not duplicate those reports; retire each finished piece with `done: true` and the `agent` name the summon returned, so the user sees start and finish. Every reply starts with one bold line that names who did the work, exactly as the catalog names the role: `**Команда · Имя — Направление**`, and when several members contributed, list them in that one line separated by commas. Never add a prefix or a label before it and never repeat the role name later in the reply. Then a blank line and the answer itself.'
+        : subagentsAvailable
         ? 'Every subagent that takes a piece must be reported with `work` before it starts: that report is the line in the conversation that names the subagent and its expert, so the user sees who is doing what while the pieces run. When a piece ends, retire it with `done: true` and the same `agent` — the conversation then shows that expert finished. A turn that spawns subagents without these reports is unfinished work. Every reply starts with one bold line that names who did the work, exactly as the catalog names the role: `**Команда · Имя — Направление**`, and when several members contributed, list them in that one line separated by commas. Never add a prefix or a label before it and never repeat the role name later in the reply. Then a blank line and the answer itself.'
         : 'Each `work` report is the line in the conversation that names the expert for the piece, and each `done` shows that the piece is finished: that is how the user follows the work, so report before you start and retire after you finish. Every reply starts with one bold line that names who did the work, exactly as the catalog names the role: `**Команда · Имя — Направление**`, and when several members contributed, list them in the order the pieces were done, separated by commas. Never add a prefix or a label before it and never repeat the role name later in the reply. Then a blank line and the answer itself.',
       '',

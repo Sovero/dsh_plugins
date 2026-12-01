@@ -83,6 +83,7 @@ window.__ModuleLoader__.load({
         'tool.subagent': 'субагент',
         'tool.team': 'команда',
         'tool.finished': 'закончил работу',
+        'tool.notStarted': 'не запущен',
         'role.error': 'Не удалось загрузить роли: {message}',
         'role.members': 'Участников: {n}',
         'settings.label': 'Эксперты',
@@ -223,6 +224,7 @@ window.__ModuleLoader__.load({
         'tool.subagent': 'subagent',
         'tool.team': 'team',
         'tool.finished': 'finished the piece',
+        'tool.notStarted': 'not started',
         'role.error': 'Could not load roles: {message}',
         'role.members': 'Members: {n}',
         'settings.label': 'Experts',
@@ -1075,9 +1077,38 @@ window.__ModuleLoader__.load({
       // The result phase carries only the settled payload, so the action also
       // travels inside it.
       const action = startAction !== '' ? startAction : (typeof data?.action === 'string' ? data.action : '')
-      if (action !== 'work' && action !== 'assign' && action !== 'delegate') return null
+      if (action !== 'work' && action !== 'assign' && action !== 'delegate' && action !== 'summon') return null
       if (running) return h('div', { className: 'dx-exec dx-exec-wait' }, t('tool.working'))
       if (data === null || data.ok !== true) return null
+
+      if (action === 'summon') {
+        const started = Array.isArray(data.started) ? data.started : []
+        const failed = Array.isArray(data.failed) ? data.failed : []
+        if (started.length === 0 && failed.length === 0) return null
+        return h(
+          'div',
+          { className: 'dx-exec' },
+          started.map((worker) =>
+            h(
+              'div',
+              { className: 'dx-exec-row', key: `summon:${worker.childId}` },
+              h(RoleIcon, { kind: 'expert', icon: worker.icon, name: worker.name, size: 18 }),
+              h('span', { className: 'dx-exec-name' }, worker.name),
+              h('span', { className: 'dx-exec-meta' }, `${t('tool.subagent')} · ${worker.agentName}`),
+              worker.note === undefined ? null : h('span', { className: 'dx-exec-note' }, worker.note),
+            ),
+          )
+            .concat(failed.map((entry) =>
+              h(
+                'div',
+                { className: 'dx-exec-row', key: `failed:${entry.id}` },
+                h('span', { className: 'dx-exec-name' }, String(entry.id)),
+                h('span', { className: 'dx-exec-meta' }, t('tool.notStarted')),
+                h('span', { className: 'dx-exec-note' }, String(entry.message ?? '')),
+              ),
+            )),
+        )
+      }
 
       if (action === 'work') {
         const finished = Array.isArray(data.retiredWorkers) ? data.retiredWorkers : []

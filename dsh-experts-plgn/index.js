@@ -18,6 +18,7 @@
  */
 
 import { homedir } from 'node:os'
+import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import {
   CatalogError,
@@ -246,6 +247,37 @@ function canSpawnSubagents(agent) {
     }
   }
   return false
+}
+
+/**
+ * Whether the plugin itself can start a child agent through the subagent
+ * service. This is the same seam the reference agency plugin uses: the Host
+ * mounts `dsh-subagent` with a provider, and the plugin books the child under a
+ * reserved session id before activating it.
+ * @param {any} agent
+ * @returns {any} the subagent service when it can start an activation.
+ */
+function summonRuntime(agent) {
+  const service = agent?.ctx?.get?.('subagents') ?? agent?.ctx?.subagents
+  if (service === undefined || service === null) return null
+  return typeof service.startActivation === 'function' ? service : null
+}
+
+/**
+ * Model-facing name of one summoned expert: lowercase slug plus a stable hash,
+ * short enough for the subagent name budget.
+ * @param {Record<string, any>} expert
+ * @returns {string}
+ */
+function summonedName(expert) {
+  const slug = String(expert.id ?? expert.name ?? 'expert')
+    .toLowerCase()
+    .replace(/^seed-/, '')
+    .replace(/[^a-z0-9-]+/gu, '-')
+    .replace(/^-+|-+$/gu, '')
+    .slice(0, 14) || 'expert'
+  const hash = createHash('sha256').update(String(expert.id ?? expert.name)).digest('hex').slice(0, 8)
+  return `${slug}-${hash}`
 }
 
 /**
@@ -480,7 +512,7 @@ function makeExpertsTool(store, roles) {
   return {
     name: 'experts',
     description:
-      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for.',
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: make `work` the first tool call of every turn — the member or expert id, no `agent` — before `run_code`, `pwsh`, `read` or any other tool; the conversation then shows that expert. Close the piece with `done: true`.',
     parameters: {
       type: 'object',
       properties: {
@@ -492,6 +524,7 @@ function makeExpertsTool(store, roles) {
             'delegate',
             'assign',
             'work',
+            'summon',
             'create_expert',
             'update_expert',
             'delete_expert',
@@ -502,7 +535,12 @@ function makeExpertsTool(store, roles) {
           description: 'Operation to run. Use `work` to say who is doing the work right now: the expert id plus, for a subagent, its name; `done: true` retires that report.',
         },
         id: { type: 'string', description: 'Expert or group id for get/update/delete; for work: the expert doing the work.' },
-        task: { type: 'string', description: 'For delegate: a short description of the out-of-scope task. The router selects a coordinator (architect/product manager) and a narrow specialist.' },
+        ids: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'For summon: expert ids or names to start as subagents, one per piece; they run in parallel.',
+        },
+        task: { type: 'string', description: 'For delegate: a short description of the out-of-scope task. For summon: the pieces and what each expert must return.' },
         from: { type: 'string', description: 'For delegate: optional current expert id or name, so the router does not hand the task back to the same role.' },
         coordinator: { type: 'string', description: 'For delegate: optional explicit coordinator id or name (architect, product manager, team lead).' },
         specialist: { type: 'string', description: 'For delegate: optional explicit specialist id or name.' },
@@ -767,6 +805,94 @@ function makeExpertsTool(store, roles) {
           next.push(entry)
           roles.setWorkers(sessionId, next)
           return reply({ action: 'work', warning })
+        }
+        if (action === 'summon') {
+          const sessionId = toolSessionId(context)
+          if (sessionId === '') {
+            return JSON.stringify({ ok: false, error: { code: 'no-session', message: 'Не удалось определить текущий диалог.' } })
+          }
+          const task = text(args?.task)
+          if (task === '') {
+            return JSON.stringify({ ok: false, error: { code: 'task-required', message: 'Опишите куски работы для запускаемых экспертов.' } })
+          }
+          const ids = Array.isArray(args?.ids) ? args.ids.map((value) => text(value)).filter((value) => value !== '') : []
+          if (ids.length === 0) {
+            return JSON.stringify({ ok: false, error: { code: 'ids-required', message: 'Укажите хотя бы одного эксперта в ids.' } })
+          }
+          const runtime = summonRuntime(context?.agent)
+          if (runtime === null) {
+            return JSON.stringify({ ok: false, error: { code: 'no-subagents', message: 'Сервис субагентов не умеет запускать активации в этом профиле.' } })
+          }
+          const providerName = text(args?.provider) || 'spawn'
+          if (typeof runtime.getProvider === 'function' && runtime.getProvider(providerName) === undefined) {
+            return JSON.stringify({ ok: false, error: { code: 'provider-missing', message: `Провайдер субагентов «${providerName}» не зарегистрирован.` } })
+          }
+          const data = state()
+          const teamId = sessionTeamId(roles, sessionId)
+          const existing = roles.workers(sessionId)
+          const signal = context?.signal ?? new AbortController().signal
+          const started = []
+          const failed = []
+          const launches = []
+          for (const reference of ids) {
+            const needle = reference.toLocaleLowerCase('ru')
+            const expert = data.experts.find((entry) => entry.id === reference)
+              ?? data.experts.find((entry) => entry.name.toLocaleLowerCase('ru') === needle)
+              ?? data.experts.find((entry) => entry.name.toLocaleLowerCase('ru').includes(needle))
+            if (expert === undefined || expert.enabled === false) {
+              failed.push({ id: reference, message: 'эксперт не найден или отключён' })
+              continue
+            }
+            // Book the child identity before the activation: the role section of
+            // this plugin resolves the member brief by child session id.
+            const childId = randomUUID()
+            const agentName = summonedName(expert)
+            roles.set(childId, 'expert', expert.id, teamId)
+            const promptText = [
+              `Ты — ${expert.name}. Твоя роль, границы и права заданы в системном промпте; работай строго в них.`,
+              task,
+              'Верни краткий отчёт: что сделано, что проверено, что осталось открытым. Не вызывай инструмент experts и не создавай собственных субагентов.',
+            ].join('\n\n')
+            launches.push((async () => {
+              try {
+                await runtime.startActivation({
+                  provider: providerName,
+                  label: String(expert.name).slice(0, 180),
+                  name: agentName,
+                  childId,
+                  parent: context?.agent,
+                  prompt: [{ type: 'text', text: promptText }],
+                  signal,
+                  delivery: 'parent',
+                  maxDepth: 1,
+                })
+                started.push({ id: expert.id, name: expert.name, icon: expert.icon, agentName, childId, note: task.slice(0, 160) })
+              } catch (error) {
+                roles.clear(childId)
+                failed.push({ id: expert.id, message: error instanceof Error ? error.message : String(error) })
+              }
+            })())
+          }
+          await Promise.all(launches)
+          if (started.length > 0) {
+            const slotOf = (worker) => (typeof worker.agentId === 'string' && worker.agentId !== '')
+              ? worker.agentId
+              : (worker.agentName === undefined ? '' : `name:${worker.agentName}`)
+            const next = existing.filter((worker) => !started.some((entry) => slotOf(worker) === entry.childId))
+            for (const entry of started) {
+              /** @type {import('./roles.js').RoleWorker} */
+              const worker = { expertId: entry.id, since: new Date().toISOString(), agentId: entry.childId, agentName: entry.agentName }
+              if (entry.note !== '') worker.note = entry.note
+              next.push(worker)
+            }
+            roles.setWorkers(sessionId, next)
+          }
+          const workers = roleWorkersView(store, roles, sessionId)
+          const selection = roleSelectionView(resolveRole(store, roles, sessionId), workers)
+          /** @type {Record<string, unknown>} */
+          const payload = { ok: started.length > 0, action: 'summon', provider: providerName, started, failed, workers, selection }
+          if (started.length === 0) payload.error = { code: 'summon-failed', message: 'Ни один эксперт не запущен.' }
+          return JSON.stringify(payload)
         }
         if (action === 'create_expert' || action === 'update_expert') {
           let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, gender: args?.gender, description: args?.description }
@@ -1052,7 +1178,10 @@ export function apply(ctx) {
           systemPrompt.section({
             name: 'dsh-experts-plgn:role',
             order: 9000,
-            text: () => rolePromptForSession(store, roles, agent.id, { subagentsAvailable: canSpawnSubagents(agent) }),
+            text: () => rolePromptForSession(store, roles, agent.id, {
+              subagentsAvailable: canSpawnSubagents(agent),
+              summonAvailable: summonRuntime(agent) !== null,
+            }),
           }),
         'dsh_experts_plgn: selected role',
       )
@@ -1073,12 +1202,27 @@ export function apply(ctx) {
       const id = payload?.agent?.id
       if (typeof id === 'string') roleAttachments.delete(id)
     })
+    // A summoned expert ends on its own: retire its report so the conversation
+    // header and the tool cards stop claiming that the piece is still running.
+    const onSubagentEnd = ctx.on('subagent/end', (info) => {
+      try {
+        const parent = typeof info?.parentSessionId === 'string' ? info.parentSessionId : ''
+        const child = typeof info?.id === 'string' ? info.id : ''
+        if (parent === '' || child === '') return
+        const workers = roles.workers(parent)
+        const kept = workers.filter((worker) => worker.agentId !== child)
+        if (kept.length !== workers.length) roles.setWorkers(parent, kept)
+      } catch {
+        // A settling record must never break the event dispatch.
+      }
+    })
     if (typeof agents?.list === 'function') {
       for (const agent of agents.list()) attachRoleSection(agent)
     }
     return () => {
       onCreated()
       onDisposed()
+      onSubagentEnd()
       for (const [id, dispose] of roleAttachments) {
         try {
           dispose()

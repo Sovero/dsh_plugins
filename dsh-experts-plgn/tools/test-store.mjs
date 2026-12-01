@@ -551,6 +551,7 @@ try {
     assert.match(expertPrompt, /Backend/u)
     assert.match(expertPrompt, /Ты — \*\*Backend-разработчик\*\*/u)
     assert.match(expertPrompt, /action `delegate`/u)
+    assert.match(expertPrompt, /Turn protocol, mandatory/u, 'the expert must report before any other tool')
     assert.match(expertPrompt, /mcp__deft__search_skills/u)
     assert.match(expertPrompt, /mcp__deft__get_skill/u)
     assert.ok(expertPrompt.length > longBrief.length, 'the full role brief is preserved')
@@ -571,6 +572,7 @@ try {
     assert.match(groupPrompt, /Наталья Фомина/u)
     assert.match(groupPrompt, /`experts` tool/u)
     assert.match(groupPrompt, /mcp__deft__search_skills/u)
+    assert.match(groupPrompt, /Turn protocol, mandatory/u, 'the team lead must report before any other tool')
     assert.match(groupPrompt, /spawn a subagent/u, 'the lead spawns a subagent per piece')
     assert.match(groupPrompt, /Run independent pieces in parallel/u, 'pieces run in parallel')
     assert.match(groupPrompt, /action: "work"/u, 'each subagent is reported through work')
@@ -587,6 +589,16 @@ try {
     assert.doesNotMatch(sequentialPrompt, /spawn a subagent/u, 'no parallel subagent order without the tool')
     assert.match(sequentialPrompt, /cannot run in parallel/u, 'the prompt denies parallelism instead of promising it')
     assert.doesNotMatch(sequentialPrompt, /Run independent pieces in parallel/u, 'no parallel order without the tool')
+
+    const summonPrompt = buildRolePrompt({
+      kind: 'group',
+      group: { name: 'Группа аналитиков', description: 'Требования и данные.' },
+      members: [{ id: 'seed-system-analyst', name: 'Алина Гусева', direction: 'Аналитика', description: 'Собирает требования.' }],
+    }, { subagentsAvailable: false, summonAvailable: true })
+    assert.match(summonPrompt, /action `summon`/u, 'the lead starts experts through summon')
+    assert.match(summonPrompt, /in parallel/u, 'summon starts pieces in parallel')
+    assert.doesNotMatch(summonPrompt, /spawn a subagent/u, 'the model does not spawn agents itself when the plugin can')
+    assert.match(summonPrompt, /Turn protocol, mandatory/u, 'the turn protocol stays in place')
 
     const emojiGroupPrompt = buildRolePrompt({
       kind: 'group',
