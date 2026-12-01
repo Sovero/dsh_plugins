@@ -28,12 +28,19 @@ export const MAX_SESSION_WORKERS = 20
 /** How long an executor keeps its place without being refreshed. */
 export const WORKER_TTL_MS = 6 * 60 * 60 * 1000
 
+/** How long a returned piece stays visible in the conversation. */
+export const RETURN_TTL_MS = 30 * 60 * 1000
+
 /**
  * @typedef {object} RoleWorker
- * @property {string} expertId catalog expert doing the work.
+ * @property {string} [expertId] catalog expert doing the work; absent for the team lead itself.
  * @property {string} [agentId] subagent session the expert works in.
  * @property {string} [agentName] subagent name the caller used.
  * @property {string} [note] short line about the piece of work.
+ * @property {boolean} [lead] the team lead orchestrating the turn, not a catalog expert.
+ * @property {string} [assignedBy] who handed this piece over: the lead, or an expert name.
+ * @property {string} [status] terminal status once the piece is returned.
+ * @property {string} [returnedAt] ISO timestamp of the return.
  * @property {string} since ISO timestamp of the report.
  */
 
@@ -72,15 +79,21 @@ function cleanWorkers(value) {
     const workers = []
     for (const item of list) {
       if (item === null || typeof item !== 'object') continue
+      const lead = item.lead === true
       const expertId = typeof item.expertId === 'string' ? item.expertId.trim() : ''
-      if (expertId === '') continue
+      if (!lead && expertId === '') continue
       const since = typeof item.since === 'string' ? item.since : ''
       if (since !== '' && Date.parse(since) < cutoff) continue
       /** @type {RoleWorker} */
-      const worker = { expertId, since: since === '' ? now() : since }
+      const worker = { since: since === '' ? now() : since }
+      if (lead) worker.lead = true
+      else worker.expertId = expertId
       if (typeof item.agentId === 'string' && item.agentId.trim() !== '') worker.agentId = item.agentId.trim()
       if (typeof item.agentName === 'string' && item.agentName.trim() !== '') worker.agentName = item.agentName.trim()
-      if (typeof item.note === 'string' && item.note.trim() !== '') worker.note = item.note.trim().slice(0, 160)
+      if (typeof item.note === 'string' && item.note.trim() !== '') worker.note = item.note.trim().slice(0, 240)
+      if (typeof item.assignedBy === 'string' && item.assignedBy.trim() !== '') worker.assignedBy = item.assignedBy.trim().slice(0, 120)
+      if (typeof item.status === 'string' && item.status.trim() !== '') worker.status = item.status.trim().slice(0, 40)
+      if (typeof item.returnedAt === 'string' && item.returnedAt.trim() !== '') worker.returnedAt = item.returnedAt.trim()
       workers.push(worker)
     }
     if (workers.length > 0) clean[sessionId] = workers.slice(0, MAX_SESSION_WORKERS)
@@ -245,7 +258,11 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
       }
       load()
       const list = data.workers[key]
-      return list === undefined ? [] : list.map((worker) => ({ ...worker }))
+      if (list === undefined) return []
+      const cutoff = Date.now() - RETURN_TTL_MS
+      return list
+        .filter((worker) => worker.returnedAt === undefined || Date.parse(worker.returnedAt) >= cutoff)
+        .map((worker) => ({ ...worker }))
     },
 
     /**

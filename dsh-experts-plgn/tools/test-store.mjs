@@ -600,6 +600,15 @@ try {
     assert.doesNotMatch(summonPrompt, /spawn a subagent/u, 'the model does not spawn agents itself when the plugin can')
     assert.match(summonPrompt, /Turn protocol, mandatory/u, 'the turn protocol stays in place')
 
+    const childPrompt = buildRolePrompt({
+      kind: 'expert',
+      expert: { name: 'София — Продуктовый дизайнер', direction: 'Дизайн', description: 'Дизайн.' },
+    }, { summoned: true })
+    assert.match(childPrompt, /summoned subagent of the lead/u, 'a summoned child knows it is a subagent')
+    assert.doesNotMatch(childPrompt, /Turn protocol, mandatory/u, 'a child is not asked for a report it cannot make')
+    assert.doesNotMatch(childPrompt, /action `summon`/u, 'a child never starts its own agents')
+    assert.match(childPrompt, /\*\*Имя — Направление\*\*/u, 'the child opens its answer with its own bold name')
+
     const emojiGroupPrompt = buildRolePrompt({
       kind: 'group',
       group: { name: 'Тестовая группа', description: 'Проверка эмодзи.' },

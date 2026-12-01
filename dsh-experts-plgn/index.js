@@ -106,22 +106,70 @@ function roleWorkersView(store, roles, sessionId) {
   const byId = new Map(data.experts.map((entry) => [entry.id, entry]))
   const view = []
   for (const worker of rows) {
-    const expert = byId.get(worker.expertId)
-    if (expert === undefined || expert.enabled === false) continue
+    // The lead reports itself: it has no catalog row, so the role selection
+    // supplies the name and portrait.
+    const expert = worker.lead === true ? undefined : byId.get(worker.expertId)
+    if (worker.lead !== true && (expert === undefined || expert.enabled === false)) continue
     /** @type {Record<string, unknown>} */
-    const row = {
-      id: expert.id,
-      name: expert.name,
-      direction: expert.direction,
-      icon: expert.icon,
-      since: worker.since,
-    }
+    const row = worker.lead === true
+      ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId), since: worker.since }
+      : { id: expert.id, name: expert.name, direction: expert.direction, icon: expert.icon, since: worker.since }
     if (worker.agentId !== undefined) row.agentId = worker.agentId
     if (worker.agentName !== undefined) row.agentName = worker.agentName
     if (worker.note !== undefined) row.note = worker.note
+    if (worker.assignedBy !== undefined) row.assignedBy = worker.assignedBy
+    if (worker.status !== undefined) row.status = worker.status
+    if (worker.returnedAt !== undefined) row.returnedAt = worker.returnedAt
     view.push(row)
   }
   return view
+}
+
+/**
+ * The head of a selected group: an explicit leader/expertIds[0], or the single
+ * expert for an expert role. This is the one who takes the first task and hands
+ * pieces to the other members — the group name itself never assigns work.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @returns {Record<string, any> | null}
+ */
+function sessionHead(store, roles, sessionId) {
+  const current = resolveRole(store, roles, sessionId)
+  if (current === null) return null
+  if (current.kind === 'expert') return current.expert
+  const group = current.group
+  const leaderId = typeof group.leaderId === 'string' && group.leaderId !== ''
+    ? group.leaderId
+    : (typeof group.lead === 'string' ? group.lead : current.members[0]?.id)
+  return current.members.find((member) => member.id === leaderId) ?? current.members[0] ?? null
+}
+
+/**
+ * Name shown as the assigner of a piece: the lead when no subagent is involved,
+ * otherwise the expert that holds this conversation.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @returns {string}
+ */
+function assignerName(store, roles, sessionId) {
+  const head = sessionHead(store, roles, sessionId)
+  return head === null ? leadName(store, roles, sessionId) : String(head.name ?? '')
+}
+
+/** Display name of the team lead or expert that holds this conversation. */
+function leadName(store, roles, sessionId) {
+  const current = resolveRole(store, roles, sessionId)
+  if (current === null) return 'Оркестратор'
+  return current.kind === 'group' ? current.group.name : current.expert.name
+}
+
+/** Portrait of that lead, when the catalog has one. */
+function leadIcon(store, roles, sessionId) {
+  const current = resolveRole(store, roles, sessionId)
+  if (current === null) return ''
+  return current.kind === 'group' ? current.group.icon : current.expert.icon
 }
 
 /**
@@ -225,8 +273,32 @@ function requireSessionId(value) {
  *   do, so the team prompt never promises parallel subagents that cannot run.
  * @returns {string}
  */
+/**
+ * Strip prompt scaffolding from a task line so the conversation shows plain words:
+ * leading `ЗАДАЧА:`/`TASK:` labels, the project path in parentheses and markdown.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function cleanTask(value) {
+  const flat = String(value ?? '')
+    .replace(/\r\n/gu, '\n')
+    .split('\n')[0]
+    .replace(/^\s*(ЗАДАЧА|TASK)\s*:\s*/iu, '')
+    .replace(/\s*\((?:[A-Za-z]:\\|\/)[^)]*\)\s*/gu, ' ')
+    .replace(/[*_`]/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+  // The conversation shows the task, not the brief: keep its first sentence.
+  const stop = flat.search(/\.\s+(?=[А-ЯЁA-Z])/u)
+  const first = stop > 20 ? flat.slice(0, stop) : flat
+  return (first.length > 160 ? `${first.slice(0, 157).trimEnd()}…` : first).trim()
+}
+
+/** Session ids started by this plugin's `summon`: they get the subagent prompt. */
+const summonedSessions = new Set()
+
 function rolePromptForSession(store, roles, sessionId, options = {}) {
-  return buildRolePrompt(resolveRole(store, roles, sessionId), options)
+  return buildRolePrompt(resolveRole(store, roles, sessionId), { ...options, summoned: summonedSessions.has(sessionId) })
 }
 
 /**
@@ -567,6 +639,7 @@ function makeExpertsTool(store, roles) {
         },
         note: { type: 'string', description: 'For work: one short line about the piece of work (max 160 characters).' },
         done: { type: 'boolean', description: 'For work: retire the report (of one subagent when `agent` is given, otherwise of the conversation itself).' },
+        lead: { type: 'boolean', description: 'For work: report the team lead itself (the orchestrator), with no catalog expert id.' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -753,8 +826,25 @@ function makeExpertsTool(store, roles) {
             return reply({ retired, retiredWorkers, action: 'work' })
           }
           const reference = text(args?.id)
-          if (reference === '') {
+          const leadMode = args?.lead === true || reference === 'lead' || reference === 'оркестратор'
+          if (reference === '' && !leadMode) {
             return JSON.stringify({ ok: false, error: { code: 'id-required', message: 'Укажите эксперта, который делает работу.' } })
+          }
+          if (leadMode) {
+            // The orchestrator reports itself: the conversation names the lead,
+            // not a catalog member, and the record lives under the same slot.
+            const current = resolveRole(store, roles, sessionId)
+            if (current === null) {
+              return JSON.stringify({ ok: false, error: { code: 'no-role', message: 'Сначала выберите команду или эксперта для этого диалога.' } })
+            }
+            const note = cleanTask(text(args?.note)).slice(0, 240)
+            /** @type {import('./roles.js').RoleWorker} */
+            const entry = { lead: true, since: new Date().toISOString() }
+            if (note !== '') entry.note = note
+            const kept = existing.filter((worker) => worker.lead !== true)
+            kept.unshift(entry)
+            roles.setWorkers(sessionId, kept)
+            return reply({ action: 'work' })
           }
           const data = state()
           const needle = reference.toLocaleLowerCase('ru')
@@ -792,7 +882,10 @@ function makeExpertsTool(store, roles) {
           const note = text(args?.note).slice(0, 160)
           /** @type {import('./roles.js').RoleWorker} */
           const entry = { expertId: expert.id, since: new Date().toISOString() }
-          if (agentRef !== '') entry.agentName = agentRef
+          if (agentRef !== '') {
+            entry.agentName = agentRef
+            entry.assignedBy = assignerName(store, roles, sessionId)
+          }
           if (typeof agentId === 'string' && agentId !== '') entry.agentId = agentId
           if (note !== '') entry.note = note
           const slot = typeof agentId === 'string' && agentId !== '' ? agentId : (agentRef === '' ? '' : `name:${agentRef}`)
@@ -834,6 +927,20 @@ function makeExpertsTool(store, roles) {
           const started = []
           const failed = []
           const launches = []
+          const takenNames = new Set()
+          try {
+            const root = typeof runtime.rootOf === 'function' ? runtime.rootOf(context?.agent) : undefined
+            const rootId = typeof root?.id === 'string' ? root.id : ''
+            if (rootId !== '' && typeof runtime.listDescendants === 'function') {
+              const descendants = await runtime.listDescendants(rootId, signal)
+              for (const entry of descendants) {
+                const leaf = String(entry?.path ?? '').split('/').at(-1)
+                if (typeof leaf === 'string' && leaf !== '') takenNames.add(leaf)
+              }
+            }
+          } catch {
+            // Without the catalog we still try: a collision reports as a failed piece.
+          }
           for (const reference of ids) {
             const needle = reference.toLocaleLowerCase('ru')
             const expert = data.experts.find((entry) => entry.id === reference)
@@ -846,12 +953,18 @@ function makeExpertsTool(store, roles) {
             // Book the child identity before the activation: the role section of
             // this plugin resolves the member brief by child session id.
             const childId = randomUUID()
-            const agentName = summonedName(expert)
+            // Names are unique per tree: a second summon of the same expert gets a
+            // numbered name instead of colliding with the live child.
+            const base = summonedName(expert)
+            let agentName = base
+            for (let index = 2; takenNames.has(agentName) && index < 50; index += 1) agentName = `${base}-${index}`
+            takenNames.add(agentName)
             roles.set(childId, 'expert', expert.id, teamId)
+            summonedSessions.add(childId)
             const promptText = [
               `Ты — ${expert.name}. Твоя роль, границы и права заданы в системном промпте; работай строго в них.`,
               task,
-              'Верни краткий отчёт: что сделано, что проверено, что осталось открытым. Не вызывай инструмент experts и не создавай собственных субагентов.',
+              'Твой ответ начинается с жирной строки со своим именем — так, как оно записано в каталоге. Дальше — краткий отчёт: что сделано, что проверено, что осталось открытым. Инструмент experts тебе недоступен, субагентов не создавай.',
             ].join('\n\n')
             launches.push((async () => {
               try {
@@ -866,7 +979,15 @@ function makeExpertsTool(store, roles) {
                   delivery: 'parent',
                   maxDepth: 1,
                 })
-                started.push({ id: expert.id, name: expert.name, icon: expert.icon, agentName, childId, note: task.slice(0, 160) })
+                started.push({
+                  id: expert.id,
+                  name: expert.name,
+                  icon: expert.icon,
+                  agentName,
+                  childId,
+                  note: cleanTask(task).slice(0, 240),
+                  assignedBy: assignerName(store, roles, sessionId),
+                })
               } catch (error) {
                 roles.clear(childId)
                 failed.push({ id: expert.id, message: error instanceof Error ? error.message : String(error) })
@@ -881,7 +1002,13 @@ function makeExpertsTool(store, roles) {
             const next = existing.filter((worker) => !started.some((entry) => slotOf(worker) === entry.childId))
             for (const entry of started) {
               /** @type {import('./roles.js').RoleWorker} */
-              const worker = { expertId: entry.id, since: new Date().toISOString(), agentId: entry.childId, agentName: entry.agentName }
+              const worker = {
+                expertId: entry.id,
+                since: new Date().toISOString(),
+                agentId: entry.childId,
+                agentName: entry.agentName,
+                assignedBy: entry.assignedBy,
+              }
               if (entry.note !== '') worker.note = entry.note
               next.push(worker)
             }
@@ -890,7 +1017,19 @@ function makeExpertsTool(store, roles) {
           const workers = roleWorkersView(store, roles, sessionId)
           const selection = roleSelectionView(resolveRole(store, roles, sessionId), workers)
           /** @type {Record<string, unknown>} */
-          const payload = { ok: started.length > 0, action: 'summon', provider: providerName, started, failed, workers, selection }
+          const payload = {
+            ok: started.length > 0,
+            action: 'summon',
+            assignedBy: assignerName(store, roles, sessionId),
+            provider: providerName,
+            started,
+            failed,
+            workers,
+            selection,
+            instruction: started.length === 0
+              ? 'Ни один эксперт не запущен: сообщите причину, не выдавайте вымышленных выводов.'
+              : 'Это только подтверждение запуска, а не результат. Дождитесь закрывающих сообщений субагентов, снимите их отметки через work с done и agent, затем напишите синтез; без фактических отчётов не заканчивайте ответ.',
+          }
           if (started.length === 0) payload.error = { code: 'summon-failed', message: 'Ни один эксперт не запущен.' }
           return JSON.stringify(payload)
         }
@@ -1210,8 +1349,19 @@ export function apply(ctx) {
         const child = typeof info?.id === 'string' ? info.id : ''
         if (parent === '' || child === '') return
         const workers = roles.workers(parent)
-        const kept = workers.filter((worker) => worker.agentId !== child)
-        if (kept.length !== workers.length) roles.setWorkers(parent, kept)
+        const status = typeof info?.stopReason === 'string' ? info.stopReason : 'completed'
+        const returnedAt = new Date().toISOString()
+        // Keep the piece as a return record, so the conversation can name it
+        // with its status instead of silently dropping the line.
+        let changed = false
+        const updated = workers.map((worker) => {
+          if (worker.agentId !== child) return worker
+          changed = true
+          return { ...worker, status, returnedAt, note: worker.note }
+        })
+        if (!changed) return
+        roles.setWorkers(parent, updated)
+        summonedSessions.delete(child)
       } catch {
         // A settling record must never break the event dispatch.
       }

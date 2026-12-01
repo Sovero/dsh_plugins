@@ -84,6 +84,15 @@ window.__ModuleLoader__.load({
         'tool.team': 'команда',
         'tool.finished': 'закончил работу',
         'tool.notStarted': 'не запущен',
+        'tool.task': 'задача',
+        'tool.assignedBy': 'поставил: {from}',
+        'tool.returned': 'вернул задачу со статусом — {status}',
+        'tool.lead': 'руководитель',
+        'tool.statusDone': 'выполнено',
+        'tool.statusAborted': 'прервано',
+        'tool.statusError': 'ошибка',
+        'tool.statusTokens': 'исчерпан лимит',
+        'tool.statusRefusal': 'отказ',
         'role.error': 'Не удалось загрузить роли: {message}',
         'role.members': 'Участников: {n}',
         'settings.label': 'Эксперты',
@@ -225,6 +234,15 @@ window.__ModuleLoader__.load({
         'tool.team': 'team',
         'tool.finished': 'finished the piece',
         'tool.notStarted': 'not started',
+        'tool.task': 'task',
+        'tool.assignedBy': 'assigned by {from}',
+        'tool.returned': 'returned the task with status — {status}',
+        'tool.lead': 'the lead',
+        'tool.statusDone': 'done',
+        'tool.statusAborted': 'aborted',
+        'tool.statusError': 'error',
+        'tool.statusTokens': 'token limit',
+        'tool.statusRefusal': 'refusal',
         'role.error': 'Could not load roles: {message}',
         'role.members': 'Members: {n}',
         'settings.label': 'Experts',
@@ -1010,6 +1028,103 @@ window.__ModuleLoader__.load({
     }
 
 
+    /**
+     * Turn a stored task note into one readable line: drop a leading ЗАДАЧА/TASK
+     * label, collapse whitespace, cut at a sentence end so no word is sliced.
+     * @param {unknown} value
+     * @returns {string}
+     */
+    /**
+     * Human status for a returned piece.
+     * @param {(key: string, vars?: Record<string, string | number>) => string} t
+     * @param {unknown} status
+     * @returns {string}
+     */
+    function statusLabel(t, status) {
+      const raw = typeof status === 'string' && status !== '' ? status : 'completed'
+      const known = {
+        completed: 'tool.finished',
+        aborted: 'tool.statusAborted',
+        error: 'tool.statusError',
+        'max-tokens': 'tool.statusTokens',
+        refusal: 'tool.statusRefusal',
+      }
+      return t(known[raw] ?? 'tool.statusUnknown', { status: raw })
+    }
+
+    /**
+     * Tone of a returned piece, so a failure never reads like success.
+     * @param {unknown} status
+     * @returns {'done' | 'warn' | 'error'}
+     */
+    function statusTone(status) {
+      if (status === 'completed' || status === undefined) return 'done'
+      if (status === 'aborted' || status === 'max-tokens') return 'warn'
+      return 'error'
+    }
+
+    function taskLine(value) {
+      const flat = String(value ?? '')
+        .replace(/\r\n/gu, '\n')
+        .split('\n')[0]
+        .replace(/^\s*(ЗАДАЧА|TASK)\s*:\s*/iu, '')
+        .replace(/\s*\((?:[A-Za-z]:\\|\/)[^)]*\)\s*/gu, ' ')
+        .replace(/\s+/gu, ' ')
+        .trim()
+      if (flat.length <= 220) return flat
+      const cut = flat.slice(0, 220)
+      const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('; '), cut.lastIndexOf(', '))
+      return stop > 80 ? cut.slice(0, stop).trimEnd() + '…' : cut.trimEnd() + '…'
+    }
+
+    /**
+     * One returned piece: who returned it, with what status, and the task it
+     * carried — the same three facts the assignment card shows.
+     * @param {{ worker: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string }} input
+     */
+    function ReturnRow({ worker, t }) {
+      const tone = statusTone(worker.status)
+      const childId = typeof worker.agentId === 'string' && worker.agentId !== '' ? worker.agentId : ''
+      const name = String(worker.name ?? '')
+      return h(
+        'div',
+        { className: 'dx-exec-row', 'data-tone': tone },
+        h(RoleIcon, { kind: 'expert', icon: worker.icon, name, size: 18 }),
+        childId === ''
+          ? h('span', { className: 'dx-exec-name', title: name }, name)
+          : h('button', { type: 'button', className: 'dx-exec-link', title: t('tool.openChild'), onClick: () => { openChild(childId) } }, name),
+        h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status)),
+        worker.note === undefined || worker.note === ''
+          ? null
+          : h(
+              'span',
+              { className: 'dx-exec-note' },
+              h('span', { className: 'dx-exec-note-label' }, t('tool.task')),
+              taskLine(worker.note),
+            ),
+      )
+    }
+
+    /**
+     * Open the conversation of a summoned child. The workspace service owns
+     * navigation, so the card never guesses a route.
+     * @param {unknown} sessionId
+     */
+    function openChild(sessionId) {
+      if (typeof sessionId !== 'string' || sessionId === '') return
+      try {
+        const workspace = clientCtx?.get?.('uiWorkspace')
+        if (workspace !== undefined && workspace !== null && typeof workspace.openSession === 'function') {
+          workspace.openSession(sessionId)
+        }
+      } catch {
+        // Navigation is a convenience: a refused jump must not break the card.
+      }
+    }
+
+    /** Client root context, captured in apply, for navigation from a card. */
+    let clientCtx = null
+
     // ---- executor cards inside the chat ------------------------------------
 
     /**
@@ -1093,9 +1208,25 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'dx-exec-row', key: `summon:${worker.childId}` },
               h(RoleIcon, { kind: 'expert', icon: worker.icon, name: worker.name, size: 18 }),
-              h('span', { className: 'dx-exec-name' }, worker.name),
-              h('span', { className: 'dx-exec-meta' }, `${t('tool.subagent')} · ${worker.agentName}`),
-              worker.note === undefined ? null : h('span', { className: 'dx-exec-note' }, worker.note),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dx-exec-link',
+                  title: t('tool.openChild'),
+                  onClick: () => { openChild(worker.childId) },
+                },
+                worker.name,
+              ),
+              h('span', { className: 'dx-exec-meta' }, t('tool.assignedBy', { from: data.assignedBy ?? t('tool.lead') })),
+              worker.note === undefined || worker.note === ''
+                ? null
+                : h(
+                    'span',
+                    { className: 'dx-exec-note' },
+                    h('span', { className: 'dx-exec-note-label' }, t('tool.task')),
+                    taskLine(worker.note),
+                  ),
             ),
           )
             .concat(failed.map((entry) =>
@@ -1117,20 +1248,22 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dx-exec' },
             finished.map((worker) =>
-              h(
-                'div',
-                { className: 'dx-exec-row', key: `done:${worker.agentName ?? ''}:${worker.id}` },
-                h(RoleIcon, { kind: 'expert', icon: worker.icon, name: worker.name, size: 18 }),
-                h('span', { className: 'dx-exec-name' }, worker.name),
-                h('span', { className: 'dx-exec-meta' }, t('tool.finished')),
-                typeof worker.agentName === 'string'
-                  ? h('span', { className: 'dx-exec-note' }, `${t('tool.subagent')} · ${worker.agentName}`)
-                  : null,
-              ),
+              h(ReturnRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t }),
             ),
           )
         }
-        const workers = Array.isArray(data.workers) ? data.workers : []
+        const all = Array.isArray(data.workers) ? data.workers : []
+        const returned = all.filter((worker) => typeof worker.status === 'string')
+        if (returned.length > 0) {
+          return h(
+            'div',
+            { className: 'dx-exec' },
+            returned.map((worker) =>
+              h(ReturnRow, { key: `returned:${worker.agentId ?? ''}:${worker.id}`, worker, t }),
+            ),
+          )
+        }
+        const workers = all.filter((worker) => typeof worker.status !== 'string')
         if (workers.length === 0) return null
         return h(
           'div',
@@ -1154,7 +1287,14 @@ window.__ModuleLoader__.load({
                   ? `${t('tool.subagent')} · ${worker.agentName ?? String(worker.agentId).slice(0, 8)}`
                   : t('tool.here'),
               ),
-              worker.note === undefined ? null : h('span', { className: 'dx-exec-note' }, worker.note),
+              worker.note === undefined || worker.note === ''
+                ? null
+                : h(
+                    'span',
+                    { className: 'dx-exec-note' },
+                    h('span', { className: 'dx-exec-note-label' }, t('tool.task')),
+                    taskLine(worker.note),
+                  ),
             ),
           ),
         )
@@ -1634,10 +1774,19 @@ window.__ModuleLoader__.load({
 .dx-role-error { margin: 8px 10px 2px; }
 .dx-exec { display: flex; flex-direction: column; gap: 6px; margin: 2px 0; padding: 7px 10px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }
 .dx-exec-wait { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 16px; }
-.dx-exec-row { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; line-height: 17px; }
-.dx-exec-name { font-weight: 700; color: var(--dsw-alias-label-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dx-exec-meta { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; }
-.dx-exec-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+.dx-exec-row { display: flex; align-items: baseline; gap: 7px; min-width: 0; font-size: 12.5px; line-height: 17px; flex-wrap: wrap; }
+.dx-exec-name { font-weight: 700; color: var(--dsw-alias-label-primary); white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.dx-exec-meta { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }
+.dx-exec-note { flex: 1 1 100%; min-width: 0; margin-top: 2px; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; white-space: normal; overflow-wrap: anywhere; }
+.dx-exec-link { flex: none; min-width: 0; margin: 0; padding: 0; border: none; border-bottom: 1px dotted var(--dsw-alias-border-l2); border-radius: 0; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-weight: 700; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.dx-exec-link:hover { border-bottom-style: solid; border-bottom-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }
+.dx-exec-link:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
+.dx-exec-status { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); }
+.dx-exec-status[data-tone='warn'] { color: var(--dsw-alias-label-secondary); }
+.dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
+.dx-exec-row[data-tone='error'] { border-left: none; }
+.dx-exec-note-label { flex: none; margin-right: 5px; color: var(--dsw-alias-label-tertiary); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .dx-settings { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; padding: 2px 0 24px; color: var(--dsw-alias-label-primary); font-size: 13px; }
 .dx-settings-head { display: flex; align-items: flex-start; gap: 12px; }
 .dx-settings-head-main { min-width: 0; flex: 1; }
@@ -2848,6 +2997,7 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         const t = bindCopy(ctx)
         const api = createApi()
+        clientCtx = ctx
 
         ctx.effect(() => {
           const tag = document.createElement('style')
