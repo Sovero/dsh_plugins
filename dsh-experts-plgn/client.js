@@ -1601,9 +1601,9 @@ window.__ModuleLoader__.load({
 .dx-role-clear-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dx-role-empty { padding: 22px 14px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
 .dx-role-error { margin: 8px 10px 2px; }
-.dx-exec { display: flex; flex-direction: column; gap: 6px; }
+.dx-exec { display: flex; flex-direction: column; gap: 6px; margin: 2px 0; padding: 7px 10px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }
 .dx-exec-wait { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 16px; }
-.dx-exec-row { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; line-height: 16px; }
+.dx-exec-row { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; line-height: 17px; }
 .dx-exec-name { font-weight: 700; color: var(--dsw-alias-label-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dx-exec-meta { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; }
 .dx-exec-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11px; }
