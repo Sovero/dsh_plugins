@@ -394,6 +394,48 @@ try {
     assert.throws(() => reloaded.set('session-d', 'nonsense', 'x'), /invalid role kind/u)
   })
 
+  await test('an assigned team member remembers its team and survives the team being removed', () => {
+    const file = join(root, 'roles-team', 'roles.json')
+    const roles = createRoleStore({ file, log: silent })
+    roles.set('session-a', 'expert', 'seed-frontend', 'seed-group-software-company')
+    assert.equal(roles.get('session-a').teamId, 'seed-group-software-company')
+
+    const reloaded = createRoleStore({ file, log: silent })
+    assert.equal(reloaded.get('session-a').teamId, 'seed-group-software-company')
+    // A member cannot carry itself as its own team context.
+    reloaded.set('session-b', 'expert', 'seed-frontend', 'seed-frontend')
+    assert.equal(reloaded.get('session-b').teamId, undefined)
+    // Picking a role by hand drops the remembered team.
+    reloaded.set('session-a', 'expert', 'seed-frontend')
+    assert.equal(reloaded.get('session-a').teamId, undefined)
+
+    reloaded.set('session-c', 'expert', 'seed-designer', 'seed-group-design')
+    assert.equal(reloaded.clearByTarget('group', 'seed-group-design'), 0)
+    assert.equal(reloaded.get('session-c').id, 'seed-designer')
+    assert.equal(reloaded.get('session-c').teamId, undefined)
+    assert.equal(reloaded.size(), 3)
+  })
+
+  await test('reported executors are stored per session and cleared with the role', () => {
+    const file = join(root, 'roles-workers', 'roles.json')
+    const roles = createRoleStore({ file, log: silent })
+    roles.set('session-a', 'group', 'seed-group-software-company')
+    roles.setWorkers('session-a', [
+      { expertId: 'seed-frontend', since: new Date().toISOString(), note: 'вёрстка' },
+      { expertId: 'seed-designer', since: new Date().toISOString(), agentId: 'session-child', agentName: 'designer' },
+    ])
+    assert.equal(roles.workers('session-a').length, 2)
+    assert.equal(roles.workers('session-b').length, 0)
+
+    const reloaded = createRoleStore({ file, log: silent })
+    assert.equal(reloaded.workers('session-a')[1].agentName, 'designer')
+    reloaded.setWorkers('session-a', reloaded.workers('session-a').filter((worker) => worker.agentId === undefined))
+    assert.equal(reloaded.workers('session-a').length, 1)
+    assert.equal(reloaded.clear('session-a'), true)
+    assert.equal(reloaded.workers('session-a').length, 0)
+    assert.equal(reloaded.size(), 0)
+  })
+
   await test('role selections keep only the newest sessions', async () => {
     const file = join(root, 'roles-pruned', 'roles.json')
     const roles = createRoleStore({ file, limit: 2, log: silent })
@@ -529,6 +571,10 @@ try {
     assert.match(groupPrompt, /Наталья Фомина/u)
     assert.match(groupPrompt, /`experts` tool/u)
     assert.match(groupPrompt, /mcp__deft__search_skills/u)
+    assert.match(groupPrompt, /spawn a subagent/u, 'the lead spawns a subagent per piece')
+    assert.match(groupPrompt, /Run independent pieces in parallel/u, 'pieces run in parallel')
+    assert.match(groupPrompt, /action: "work"/u, 'each subagent is reported through work')
+    assert.match(groupPrompt, /bold line/u, 'the answer opens with the executor in bold')
     assert.equal(hasLoneSurrogate(groupPrompt), false, 'no unpaired surrogate in the group prompt')
 
     const emojiGroupPrompt = buildRolePrompt({

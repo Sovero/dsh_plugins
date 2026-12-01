@@ -85,14 +85,22 @@ export function buildRolePrompt(selection) {
     if (name === '') return ''
     const direction = oneLine(expert.direction)
     const description = brief(expert.description)
+    const team = selection.team !== null && selection.team !== undefined && selection.team.group !== null && selection.team.group !== undefined
+      ? oneLine(selection.team.group.name)
+      : ''
     return [
       '## Selected expert role',
       '',
       `The user assigned this conversation the role «${name}»${direction === '' ? '' : ` (${direction})`} from the Experts catalog. The role brief below is authoritative for this conversation.`,
+      ...(team === '' ? [] : ['', `This expert works as a member of the team «${team}»; the user sees that team and this member as the one doing the work.`]),
       '',
       description,
       '',
       'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs, and switches the conversation role to that specialist. If the result has `needsConfirmation`, no suitable specialist exists: ask the user with `ask_user_question` whether to create the proposed expert. If the user agrees, write a complete Russian role brief from `proposal.briefHint`, call `experts create_expert` with the proposal fields, then `experts assign` with the new id. If the user declines, use the returned coordinator or ask for an existing role; never create silently. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
+      '',
+      'Every reply starts with one bold line that names who is doing the work, exactly as the catalog names the role: `**Имя — Направление**`. Never add a prefix, a label or a colon before it, and never repeat the role name anywhere else in the reply. When a subagent does the piece, append ` · субагент <имя смены>` to that line. Then a blank line and the answer itself.',
+      '',
+      'When you hand part of the work to a subagent, call the `experts` tool action `work` with your expert id and `agent` set to the subagent name the spawn tool reported, so the conversation shows which expert runs in that subagent; retire the report with `done: true` when that piece ends.',
       '',
       deftContext(),
     ]
@@ -129,7 +137,13 @@ export function buildRolePrompt(selection) {
       '',
       members.length === 0
         ? 'Act as the lead of this team and say that no member roles are configured yet.'
-        : 'Act as the lead of this team: split the work across these roles, name the role a contribution belongs to when that helps the user, and keep each contribution inside that role\'s scope. Before delegating a substantial piece of work, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. If it returns `needsConfirmation`, ask the user with `ask_user_question` before creating the proposed expert; on confirmation create it and call `experts assign`. Attribute only the work each role actually did.',
+        : 'You are the lead of this team: you distribute the work, the members execute it. Do not rehearse a member\'s specialty yourself when a subagent can take that piece — your own work is splitting, briefing, keeping interfaces and assumptions consistent, and writing the synthesis.',
+      '',
+      members.length === 0
+        ? ''
+        : 'Work in steps. 1) Split the task into pieces and pick the member who owns each piece from the roster above. 2) For every piece, spawn a subagent with the team or subagent tool this environment offers (`spawn_teammate`, `subagent`, `subagent_fork`, or a team task), name it after the member\'s specialty, and give it the piece, its boundaries and what to return. 3) Immediately call the `experts` tool with `action: "work"`, `id` set to the member id and `agent` set to that subagent name: this writes the member\'s full role brief into the subagent\'s session and puts a line into the conversation that names the subagent and its expert. 4) Run independent pieces in parallel, collect their results, retire each finished piece with `done: true` and the same `agent`, and write the synthesis yourself. If you take a piece personally, report it with `work` and your member id and no `agent`. Before handing a substantial piece, load the member\'s full role brief with the `experts` tool (action `get`, the member id above). If no member fits an out-of-scope request, call `experts` with action `delegate` and the task; bring in the returned coordinator and specialist instead of inventing a role. If it returns `needsConfirmation`, ask the user with `ask_user_question` before creating the proposed expert; on confirmation create it and call `experts assign`. Attribute only the work each role actually did.',
+      '',
+      'Every subagent that takes a piece must be reported with `work` before it starts: that report is the line in the conversation that names the subagent and its expert, so the user sees who is doing what while the pieces run. When a piece ends, retire it with `done: true` and the same `agent` — the conversation then shows that expert finished. A turn that spawns subagents without these reports is unfinished work. Every reply starts with one bold line that names who did the work, exactly as the catalog names the role: `**Команда · Имя — Направление**`, and when several members contributed, list them in that one line separated by commas. Never add a prefix or a label before it and never repeat the role name later in the reply. Then a blank line and the answer itself.',
       '',
       deftContext(),
     )

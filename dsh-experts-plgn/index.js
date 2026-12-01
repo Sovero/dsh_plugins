@@ -66,7 +66,7 @@ function dshHome() {
  * @param {ReturnType<typeof createStore>} store
  * @param {ReturnType<typeof createRoleStore>} roles
  * @param {string} sessionId
- * @returns {{ kind: 'expert', expert: any } | { kind: 'group', group: any, members: any[] } | null}
+ * @returns {{ kind: 'expert', expert: any, team?: { group: any, memberCount: number } } | { kind: 'group', group: any, members: any[] } | null}
  */
 function resolveRole(store, roles, sessionId) {
   const selection = roles.get(sessionId)
@@ -74,7 +74,14 @@ function resolveRole(store, roles, sessionId) {
   const data = store.state()
   if (selection.kind === 'expert') {
     const expert = data.experts.find((entry) => entry.id === selection.id && entry.enabled !== false)
-    return expert === undefined ? null : { kind: 'expert', expert }
+    if (expert === undefined) return null
+    const group = typeof selection.teamId === 'string'
+      ? data.groups.find((entry) => entry.id === selection.teamId && entry.enabled !== false)
+      : undefined
+    if (group === undefined) return { kind: 'expert', expert }
+    const teamById = new Map(data.experts.map((entry) => [entry.id, entry]))
+    const teamMembers = group.expertIds.map((id) => teamById.get(id)).filter((entry) => entry !== undefined)
+    return { kind: 'expert', expert, team: { group, memberCount: teamMembers.length } }
   }
   const group = data.groups.find((entry) => entry.id === selection.id && entry.enabled !== false)
   if (group === undefined) return null
@@ -84,20 +91,65 @@ function resolveRole(store, roles, sessionId) {
 }
 
 /**
+ * Live executors reported for one session, resolved against the catalog.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @returns {Array<Record<string, unknown>>}
+ */
+function roleWorkersView(store, roles, sessionId) {
+  if (sessionId === '') return []
+  const rows = roles.workers(sessionId)
+  if (rows.length === 0) return []
+  const data = store.state()
+  const byId = new Map(data.experts.map((entry) => [entry.id, entry]))
+  const view = []
+  for (const worker of rows) {
+    const expert = byId.get(worker.expertId)
+    if (expert === undefined || expert.enabled === false) continue
+    /** @type {Record<string, unknown>} */
+    const row = {
+      id: expert.id,
+      name: expert.name,
+      direction: expert.direction,
+      icon: expert.icon,
+      since: worker.since,
+    }
+    if (worker.agentId !== undefined) row.agentId = worker.agentId
+    if (worker.agentName !== undefined) row.agentName = worker.agentName
+    if (worker.note !== undefined) row.note = worker.note
+    view.push(row)
+  }
+  return view
+}
+
+/**
  * Project a resolved role for the composer.
  * @param {ReturnType<typeof resolveRole>} selection
+ * @param {Array<Record<string, unknown>>} [workers] live executors of the session
  * @returns {Record<string, unknown> | null}
  */
-function roleSelectionView(selection) {
+function roleSelectionView(selection, workers = []) {
   if (selection === null) return null
   if (selection.kind === 'expert') {
-    return {
+    /** @type {Record<string, unknown>} */
+    const view = {
       kind: 'expert',
       id: selection.expert.id,
       name: selection.expert.name,
       direction: selection.expert.direction,
       icon: selection.expert.icon,
+      workers,
     }
+    if (selection.team !== undefined) {
+      view.team = {
+        id: selection.team.group.id,
+        name: selection.team.group.name,
+        icon: selection.team.group.icon,
+        memberCount: selection.team.memberCount,
+      }
+    }
+    return view
   }
   return {
     kind: 'group',
@@ -105,6 +157,7 @@ function roleSelectionView(selection) {
     name: selection.group.name,
     icon: selection.group.icon,
     memberCount: selection.members.length,
+    workers,
   }
 }
 
@@ -125,12 +178,29 @@ function toolSessionId(context) {
  * @param {string} sessionId
  * @param {'expert' | 'group'} kind
  * @param {string} id
+ * @param {string | null} [teamId] group the assigned expert came from.
  * @returns {Record<string, any> | null}
  */
-function selectSessionRole(store, roles, sessionId, kind, id) {
+function selectSessionRole(store, roles, sessionId, kind, id, teamId = null) {
   if (sessionId === '') return null
-  roles.set(sessionId, kind, id)
-  return roleSelectionView(resolveRole(store, roles, sessionId))
+  roles.set(sessionId, kind, id, teamId)
+  return roleSelectionView(resolveRole(store, roles, sessionId), roleWorkersView(store, roles, sessionId))
+}
+
+/**
+ * The team a session already works in: the selected group itself, or the team
+ * remembered with an assigned member. Kept across handoffs so the composer can
+ * always show the team next to the member who is doing the work.
+ * @param {ReturnType<typeof createRoleStore>} roles
+ * @param {string} sessionId
+ * @returns {string | null}
+ */
+function sessionTeamId(roles, sessionId) {
+  if (sessionId === '') return null
+  const current = roles.get(sessionId)
+  if (current === null) return null
+  if (current.kind === 'group') return current.id
+  return typeof current.teamId === 'string' ? current.teamId : null
 }
 
 /**
@@ -399,6 +469,7 @@ function makeExpertsTool(store, roles) {
             'get',
             'delegate',
             'assign',
+            'work',
             'create_expert',
             'update_expert',
             'delete_expert',
@@ -406,9 +477,9 @@ function makeExpertsTool(store, roles) {
             'update_group',
             'delete_group',
           ],
-          description: 'Operation to run.',
+          description: 'Operation to run. Use `work` to say who is doing the work right now: the expert id plus, for a subagent, its name; `done: true` retires that report.',
         },
-        id: { type: 'string', description: 'Expert or group id for get/update/delete.' },
+        id: { type: 'string', description: 'Expert or group id for get/update/delete; for work: the expert doing the work.' },
         task: { type: 'string', description: 'For delegate: a short description of the out-of-scope task. The router selects a coordinator (architect/product manager) and a narrow specialist.' },
         from: { type: 'string', description: 'For delegate: optional current expert id or name, so the router does not hand the task back to the same role.' },
         coordinator: { type: 'string', description: 'For delegate: optional explicit coordinator id or name (architect, product manager, team lead).' },
@@ -430,6 +501,12 @@ function makeExpertsTool(store, roles) {
           description: 'Whether the composer role picker offers this expert or group.',
         },
         query: { type: 'string', description: 'Case-insensitive filter over names, directions and descriptions, for list.' },
+        agent: {
+          type: 'string',
+          description: 'For work: name or id of the subagent that does the piece. Omit when the expert works in this conversation itself.',
+        },
+        note: { type: 'string', description: 'For work: one short line about the piece of work (max 160 characters).' },
+        done: { type: 'boolean', description: 'For work: retire the report (of one subagent when `agent` is given, otherwise of the conversation itself).' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -513,11 +590,12 @@ function makeExpertsTool(store, roles) {
               team: text(args?.team),
             })
             const sessionId = toolSessionId(context)
+            const teamId = sessionTeamId(roles, sessionId)
             let selection = null
             if (handoff.kind === 'expert' && handoff.specialist !== undefined) {
-              selection = selectSessionRole(store, roles, sessionId, 'expert', handoff.specialist.id)
+              selection = selectSessionRole(store, roles, sessionId, 'expert', handoff.specialist.id, teamId)
             } else if (handoff.kind === 'group' && handoff.team !== undefined) {
-              selection = selectSessionRole(store, roles, sessionId, 'group', handoff.team.id)
+              selection = selectSessionRole(store, roles, sessionId, 'group', handoff.team.id, null)
             }
             return JSON.stringify({ ok: true, ...handoff, selection, autoSelected: selection !== null })
           } catch (error) {
@@ -566,8 +644,107 @@ function makeExpertsTool(store, roles) {
           if (sessionId === '') {
             return JSON.stringify({ ok: false, error: { code: 'no-session', message: 'Не удалось определить текущий диалог.' } })
           }
-          const selection = selectSessionRole(store, roles, sessionId, expert === undefined ? 'group' : 'expert', target.id)
-          return JSON.stringify({ ok: true, selection })
+          const assignmentKind = expert === undefined ? 'group' : 'expert'
+          const selection = selectSessionRole(
+            store,
+            roles,
+            sessionId,
+            assignmentKind,
+            target.id,
+            assignmentKind === 'expert' ? sessionTeamId(roles, sessionId) : null,
+          )
+          return JSON.stringify({ ok: true, action: 'assign', selection })
+        }
+        if (action === 'work') {
+          const sessionId = toolSessionId(context)
+          if (sessionId === '') {
+            return JSON.stringify({ ok: false, error: { code: 'no-session', message: 'Не удалось определить текущий диалог.' } })
+          }
+          const agentRef = text(args?.agent)
+          const existing = roles.workers(sessionId)
+          const reply = (extra) => {
+            const workers = roleWorkersView(store, roles, sessionId)
+            const selection = roleSelectionView(resolveRole(store, roles, sessionId), workers)
+            return JSON.stringify({ ok: true, ...extra, workers, selection })
+          }
+          if (args?.done === true) {
+            const isDone = (worker) => agentRef === ''
+              ? worker.agentId === undefined && worker.agentName === undefined
+              : (worker.agentName === agentRef || worker.agentId === agentRef)
+            const finished = existing.filter(isDone)
+            const kept = existing.filter((worker) => !isDone(worker))
+            const retired = finished.length
+            roles.setWorkers(sessionId, kept)
+            const catalog = state()
+            // Name the finished experts in the conversation: the tool card shows
+            // who completed a piece, both for the lead and for the user.
+            const retiredWorkers = finished.map((worker) => {
+              const expert = catalog.experts.find((entry) => entry.id === worker.expertId)
+              /** @type {Record<string, unknown>} */
+              const row = {
+                id: worker.expertId,
+                name: expert === undefined ? worker.expertId : expert.name,
+                icon: expert === undefined ? '' : expert.icon,
+              }
+              if (worker.agentName !== undefined) row.agentName = worker.agentName
+              if (worker.note !== undefined) row.note = worker.note
+              return row
+            })
+            return reply({ retired, retiredWorkers, action: 'work' })
+          }
+          const reference = text(args?.id)
+          if (reference === '') {
+            return JSON.stringify({ ok: false, error: { code: 'id-required', message: 'Укажите эксперта, который делает работу.' } })
+          }
+          const data = state()
+          const needle = reference.toLocaleLowerCase('ru')
+          const expert = data.experts.find((entry) => entry.id === reference)
+            ?? data.experts.find((entry) => entry.name.toLocaleLowerCase('ru') === needle)
+            ?? data.experts.find((entry) => entry.name.toLocaleLowerCase('ru').includes(needle))
+          if (expert === undefined) {
+            return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Эксперт не найден.' } })
+          }
+          if (expert.enabled === false) {
+            return JSON.stringify({ ok: false, error: { code: 'not-selectable', message: 'Этот эксперт отключён.' } })
+          }
+          let agentId
+          let warning
+          if (agentRef !== '') {
+            const subagents = ctx.get('subagents')
+            if (subagents === undefined || subagents === null || typeof subagents.resolveName !== 'function') {
+              return JSON.stringify({ ok: false, error: { code: 'no-subagents', message: 'Субагенты в этом профиле недоступны; вызывайте work без agent.' } })
+            }
+            try {
+              const signal = context?.signal ?? new AbortController().signal
+              agentId = await subagents.resolveName(context?.agent, agentRef, signal)
+            } catch {
+              agentId = undefined
+            }
+            if (typeof agentId === 'string' && agentId !== '') {
+              // The subagent receives the expert's brief through its own session role.
+              roles.set(agentId, 'expert', expert.id, sessionTeamId(roles, sessionId))
+            } else {
+              // Not resolvable by name yet: keep the report so the user still sees
+              // who takes the piece, and tell the caller to re-check the name.
+              warning = 'agent-not-resolved'
+            }
+          }
+          const note = text(args?.note).slice(0, 160)
+          /** @type {import('./roles.js').RoleWorker} */
+          const entry = { expertId: expert.id, since: new Date().toISOString() }
+          if (agentRef !== '') entry.agentName = agentRef
+          if (typeof agentId === 'string' && agentId !== '') entry.agentId = agentId
+          if (note !== '') entry.note = note
+          const slot = typeof agentId === 'string' && agentId !== '' ? agentId : (agentRef === '' ? '' : `name:${agentRef}`)
+          const next = existing.filter((worker) => {
+            const workerSlot = typeof worker.agentId === 'string' && worker.agentId !== ''
+              ? worker.agentId
+              : (worker.agentName === undefined ? '' : `name:${worker.agentName}`)
+            return workerSlot !== slot
+          })
+          next.push(entry)
+          roles.setWorkers(sessionId, next)
+          return reply({ action: 'work', warning })
         }
         if (action === 'create_expert' || action === 'update_expert') {
           let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, gender: args?.gender, description: args?.description }
@@ -706,8 +883,10 @@ async function dispatch(ctx, store, roles, op, payload) {
     case 'role.view': {
       const sessionId = requireSessionId(body.sessionId)
       const data = store.state()
+      const workers = roleWorkersView(store, roles, sessionId)
       return {
-        selection: roleSelectionView(resolveRole(store, roles, sessionId)),
+        selection: roleSelectionView(resolveRole(store, roles, sessionId), workers),
+        workers,
         experts: data.experts
           .filter((expert) => expert.enabled !== false)
           .map((expert) => ({ id: expert.id, name: expert.name, direction: expert.direction, icon: expert.icon })),
@@ -718,7 +897,8 @@ async function dispatch(ctx, store, roles, op, payload) {
     }
     case 'role.current': {
       const sessionId = requireSessionId(body.sessionId)
-      return { selection: roleSelectionView(resolveRole(store, roles, sessionId)) }
+      const workers = roleWorkersView(store, roles, sessionId)
+      return { selection: roleSelectionView(resolveRole(store, roles, sessionId), workers), workers }
     }
     case 'role.set': {
       const sessionId = requireSessionId(body.sessionId)
@@ -731,8 +911,9 @@ async function dispatch(ctx, store, roles, op, payload) {
         ? data.experts.find((entry) => entry.id === id && entry.enabled !== false)
         : data.groups.find((entry) => entry.id === id && entry.enabled !== false)
       if (target === undefined) throw new CatalogError('not-selectable', 'Эта роль отключена или удалена.')
-      roles.set(sessionId, kind, id)
-      return { selection: roleSelectionView(resolveRole(store, roles, sessionId)) }
+      roles.set(sessionId, kind, id, null)
+      const workers = roleWorkersView(store, roles, sessionId)
+      return { selection: roleSelectionView(resolveRole(store, roles, sessionId), workers), workers }
     }
     case 'role.clear': {
       const sessionId = requireSessionId(body.sessionId)

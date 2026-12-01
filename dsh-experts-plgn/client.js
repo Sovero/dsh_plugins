@@ -77,12 +77,12 @@ window.__ModuleLoader__.load({
         'role.selectedAria': 'Выбрана роль «{name}». Нажмите, чтобы сменить.',
         'role.openAria': 'Выбрать эксперта или группу для этого диалога',
         'role.loading': 'Загружаем роли…',
-        'dock.activeRole': 'Активная роль',
-        'dock.activeGroup': 'Активная команда',
-        'dock.styleOn': 'стиль роли активен',
-        'dock.groupStyleOn': 'стиль команды активен',
-        'dock.groupMeta': 'участников: {count}',
-        'dock.aria': '{label}: {name}. {style}.',
+        'tool.working': 'Отмечаю исполнителя…',
+        'tool.works': 'работает',
+        'tool.here': 'в этом диалоге',
+        'tool.subagent': 'субагент',
+        'tool.team': 'команда',
+        'tool.finished': 'закончил работу',
         'role.error': 'Не удалось загрузить роли: {message}',
         'role.members': 'Участников: {n}',
         'settings.label': 'Эксперты',
@@ -217,12 +217,12 @@ window.__ModuleLoader__.load({
         'role.selectedAria': 'Selected role: {name}. Press to change.',
         'role.openAria': 'Choose an expert or group for this conversation',
         'role.loading': 'Loading roles…',
-        'dock.activeRole': 'Active role',
-        'dock.activeGroup': 'Active team',
-        'dock.styleOn': 'role style is active',
-        'dock.groupStyleOn': 'team style is active',
-        'dock.groupMeta': 'members: {count}',
-        'dock.aria': '{label}: {name}. {style}.',
+        'tool.working': 'Reporting the executor…',
+        'tool.works': 'working',
+        'tool.here': 'in this conversation',
+        'tool.subagent': 'subagent',
+        'tool.team': 'team',
+        'tool.finished': 'finished the piece',
         'role.error': 'Could not load roles: {message}',
         'role.members': 'Members: {n}',
         'settings.label': 'Experts',
@@ -765,6 +765,21 @@ window.__ModuleLoader__.load({
         && left.icon === right.icon
         && left.direction === right.direction
         && left.memberCount === right.memberCount
+        && left.team?.id === right.team?.id
+        && workerSignature(left.workers) === workerSignature(right.workers)
+    }
+
+    /**
+     * Stable signature of a live executor list, so the poll notices a new
+     * subagent report or a retired one.
+     * @param {unknown} workers
+     * @returns {string}
+     */
+    function workerSignature(workers) {
+      if (!Array.isArray(workers)) return ''
+      return workers
+        .map((worker) => `${worker?.id ?? ''}@${worker?.agentId ?? ''}:${worker?.note ?? ''}`)
+        .join('|')
     }
 
     /**
@@ -992,71 +1007,157 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /**
-     * Persistent reminder above the composer: the selected expert or team is
-     * active for this conversation, with the same portrait as the picker.
-     * It is intentionally a banner rather than a second picker: the role button
-     * remains the only control, while the banner makes an active role obvious
-     * while the answer is being generated.
-     * @param {{ sessionId?: string, api: ReturnType<typeof createApi>, t: (key: string, vars?: Record<string, string | number>) => string }} props
-     */
-    function ActiveRoleBanner({ sessionId, api, t }) {
-      const usable = typeof sessionId === 'string' && sessionId !== ''
-      const [selection, setSelection] = React.useState(undefined)
 
-      const refresh = React.useCallback(async () => {
-        if (!usable) {
-          setSelection(null)
+    // ---- executor cards inside the chat ------------------------------------
+
+    /**
+     * Read the experts call out of the render props the shell passes. The call
+     * arguments and the settled JSON payload are nested somewhere under the
+     * chat node's block/result fields, so the walk looks for any object with an
+     * `action` and any JSON result with `ok` instead of guessing one shape.
+     * @param {Record<string, any>} props
+     * @returns {{ action: string, args: Record<string, any> | null, data: Record<string, any> | null, running: boolean }}
+     */
+    function readExpertsCall(props) {
+      const seen = new Set()
+      let args = null
+      let data = null
+      const visit = (node, depth) => {
+        if (node === null || node === undefined || depth > 7) return
+        if (typeof node === 'string') {
+          const text = node.trim()
+          if (text.length > 2 && (text.startsWith('{') || text.startsWith('['))) {
+            try { visit(JSON.parse(text), depth + 1) } catch { /* ordinary text */ }
+          }
           return
         }
-        try {
-          const value = await api.call('role.view', { sessionId })
-          setSelection(value?.selection ?? null)
-        } catch {
-          setSelection(null)
+        if (typeof node !== 'object') return
+        if (seen.has(node)) return
+        seen.add(node)
+        if (Array.isArray(node)) {
+          for (const item of node) visit(item, depth + 1)
+          return
         }
-      }, [api, sessionId, usable])
+        if (args === null && typeof node.action === 'string' && (node.done !== undefined || node.agent !== undefined || node.task !== undefined || node.id !== undefined)) {
+          args = node
+        }
+        if (data === null && typeof node.ok === 'boolean') data = node
+        // Walk every own field: the shell nests the call arguments and the
+        // result text under names that differ between tool stages, and the
+        // payload itself is a JSON string inside a text block.
+        for (const key of Object.keys(node)) {
+          const value = node[key]
+          if (value === undefined || value === node) continue
+          if (typeof value === 'string') {
+            const text = value.trim()
+            if (text.length > 2 && (text.startsWith('{') || text.startsWith('['))) {
+              try { visit(JSON.parse(text), depth + 1) } catch { /* ordinary text */ }
+            }
+            continue
+          }
+          if (typeof value === 'object') visit(value, depth + 1)
+        }
+      }
+      visit(props, 0)
+      const phase = typeof props?.phase === 'string' ? props.phase : ''
+      const block = props?.block
+      const running = phase === 'preparing' || phase === 'start'
+      return { action: typeof args?.action === 'string' ? args.action : '', args, data, running, block }
+    }
 
-      React.useEffect(() => { void refresh() }, [refresh])
-      React.useEffect(() => catalogBus.subscribe(() => { void refresh() }), [refresh])
+    /**
+     * Compact attribution card rendered inside an `experts` tool call in the
+     * conversation: who took the work, and in which subagent it runs.
+     * @param {{ props: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string }} input
+     */
+    function ExpertsToolCard({ props, t }) {
+      const { action: startAction, data, running } = readExpertsCall(props)
+      // The result phase carries only the settled payload, so the action also
+      // travels inside it.
+      const action = startAction !== '' ? startAction : (typeof data?.action === 'string' ? data.action : '')
+      if (action !== 'work' && action !== 'assign' && action !== 'delegate') return null
+      if (running) return h('div', { className: 'dx-exec dx-exec-wait' }, t('tool.working'))
+      if (data === null || data.ok !== true) return null
 
-      if (!usable || selection === undefined || selection === null) return null
+      if (action === 'work') {
+        const finished = Array.isArray(data.retiredWorkers) ? data.retiredWorkers : []
+        if (finished.length > 0) {
+          return h(
+            'div',
+            { className: 'dx-exec' },
+            finished.map((worker) =>
+              h(
+                'div',
+                { className: 'dx-exec-row', key: `done:${worker.agentName ?? ''}:${worker.id}` },
+                h(RoleIcon, { kind: 'expert', icon: worker.icon, name: worker.name, size: 18 }),
+                h('span', { className: 'dx-exec-name' }, worker.name),
+                h('span', { className: 'dx-exec-meta' }, t('tool.finished')),
+                typeof worker.agentName === 'string'
+                  ? h('span', { className: 'dx-exec-note' }, `${t('tool.subagent')} · ${worker.agentName}`)
+                  : null,
+              ),
+            ),
+          )
+        }
+        const workers = Array.isArray(data.workers) ? data.workers : []
+        if (workers.length === 0) return null
+        return h(
+          'div',
+          { className: 'dx-exec' },
+          workers.map((worker) =>
+            h(
+              'div',
+              { className: 'dx-exec-row', key: `${worker.agentId ?? 'here'}:${worker.id}` },
+              h(RoleIcon, {
+                kind: 'expert',
+                icon: worker.icon,
+                name: worker.name,
+                direction: worker.direction ?? '',
+                size: 18,
+              }),
+              h('span', { className: 'dx-exec-name' }, worker.name),
+              h(
+                'span',
+                { className: 'dx-exec-meta' },
+                (typeof worker.agentId === 'string' && worker.agentId !== '') || (typeof worker.agentName === 'string' && worker.agentName !== '')
+                  ? `${t('tool.subagent')} · ${worker.agentName ?? String(worker.agentId).slice(0, 8)}`
+                  : t('tool.here'),
+              ),
+              worker.note === undefined ? null : h('span', { className: 'dx-exec-note' }, worker.note),
+            ),
+          ),
+        )
+      }
 
-      const isGroup = selection.kind === 'group'
-      const label = isGroup ? t('dock.activeGroup') : t('dock.activeRole')
-      const styleOn = isGroup ? t('dock.groupStyleOn') : t('dock.styleOn')
-      const meta = isGroup
-        ? t('dock.groupMeta', { count: selection.memberCount ?? 0 })
-        : (selection.direction ?? '')
-
+      const selection = data.selection
+      if (selection === null || selection === undefined || typeof selection !== 'object') return null
+      const team = selection.kind === 'expert' ? selection.team ?? null : null
       return h(
         'div',
-        {
-          className: 'dx-active-role',
-          'data-kind': selection.kind,
-          role: 'status',
-          'aria-live': 'polite',
-          'aria-label': t('dock.aria', { label, name: selection.name, style: styleOn }),
-        },
-        h(RoleIcon, {
-          kind: selection.kind,
-          icon: selection.icon,
-          name: selection.name,
-          direction: selection.direction ?? '',
-          size: 22,
-        }),
+        { className: 'dx-exec' },
         h(
-          'span',
-          { className: 'dx-active-role-copy' },
+          'div',
+          { className: 'dx-exec-row' },
+          selection.kind === 'group'
+            ? h(RoleIcon, { kind: 'group', icon: selection.icon, name: selection.name, size: 18 })
+            : h(RoleIcon, {
+                kind: 'expert',
+                icon: selection.icon,
+                name: selection.name,
+                direction: selection.direction ?? '',
+                size: 18,
+              }),
+          h('span', { className: 'dx-exec-name' }, selection.name),
           h(
             'span',
-            { className: 'dx-active-role-title' },
-            h('span', { className: 'dx-active-role-kicker' }, label),
-            h('strong', { className: 'dx-active-role-name' }, selection.name),
+            { className: 'dx-exec-meta' },
+            selection.kind === 'group'
+              ? t('tool.team')
+              : team === null
+                ? t('tool.works')
+                : `${t('tool.team')} · ${team.name}`,
           ),
-          meta === '' ? null : h('span', { className: 'dx-active-role-meta' }, meta),
         ),
-        h('span', { className: 'dx-active-role-state' }, styleOn),
       )
     }
 
@@ -1500,14 +1601,12 @@ window.__ModuleLoader__.load({
 .dx-role-clear-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dx-role-empty { padding: 22px 14px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
 .dx-role-error { margin: 8px 10px 2px; }
-.dx-active-role { display: flex; align-items: center; gap: 8px; align-self: stretch; min-width: 0; margin: 0; padding: 5px 10px 5px 8px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 15px; }
-.dx-active-role-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
-.dx-active-role-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.dx-active-role-kicker { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.dx-active-role-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 650; }
-.dx-active-role-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 10.5px; }
-.dx-active-role-state { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--dsw-alias-state-business-primary); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
-.dx-active-role-state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dx-exec { display: flex; flex-direction: column; gap: 6px; }
+.dx-exec-wait { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 16px; }
+.dx-exec-row { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; line-height: 16px; }
+.dx-exec-name { font-weight: 700; color: var(--dsw-alias-label-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-exec-meta { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+.dx-exec-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11px; }
 .dx-settings { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; padding: 2px 0 24px; color: var(--dsw-alias-label-primary); font-size: 13px; }
 .dx-settings-head { display: flex; align-items: flex-start; gap: 12px; }
 .dx-settings-head-main { min-width: 0; flex: 1; }
@@ -2765,18 +2864,20 @@ window.__ModuleLoader__.load({
               ),
             ),
           'dsh_experts_plgn: composer role button',
+
         )
 
-        // The selected role stays visible above the composer while a task runs.
+        // Attribution inside the conversation: every experts call that moves
+        // the work renders a card naming the expert and its subagent.
         ctx.effect(
           () =>
-            ctx.slots.inject('conversation.input.dock', () =>
+            ctx.slots.inject('tool.call.toolview', () =>
               ctx.slots.register(
-                { name: 'conversation.input.dock', id: 'experts-active-role', order: 30 },
-                (props) => h(ActiveRoleBanner, { sessionId: props?.sessionId, api, t }),
+                { name: 'tool.call.toolview', key: 'experts' },
+                (props) => h(ExpertsToolCard, { props, t }),
               ),
             ),
-          'dsh_experts_plgn: active role banner',
+          'dsh_experts_plgn: expert tool card',
         )
 
         // Settings → Experts: which catalog entries the composer offers.

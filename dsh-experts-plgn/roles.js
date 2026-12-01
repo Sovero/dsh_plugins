@@ -22,6 +22,21 @@ export const ROLES_VERSION = 1
 /** How many recent sessions keep a selection. */
 export const MAX_ROLE_SESSIONS = 500
 
+/** How many live executors one session may report at once. */
+export const MAX_SESSION_WORKERS = 20
+
+/** How long an executor keeps its place without being refreshed. */
+export const WORKER_TTL_MS = 6 * 60 * 60 * 1000
+
+/**
+ * @typedef {object} RoleWorker
+ * @property {string} expertId catalog expert doing the work.
+ * @property {string} [agentId] subagent session the expert works in.
+ * @property {string} [agentName] subagent name the caller used.
+ * @property {string} [note] short line about the piece of work.
+ * @property {string} since ISO timestamp of the report.
+ */
+
 /** Upper bound for a session id used as a JSON key. */
 const MAX_SESSION_ID = 200
 
@@ -42,9 +57,43 @@ function sessionKey(value) {
 }
 
 /**
+ * Validate one persisted executor map, dropping stale and unusable reports.
+ * @param {unknown} value
+ * @returns {Record<string, RoleWorker[]>}
+ */
+function cleanWorkers(value) {
+  if (value === null || typeof value !== 'object') return {}
+  const cutoff = Date.now() - WORKER_TTL_MS
+  /** @type {Record<string, RoleWorker[]>} */
+  const clean = {}
+  for (const [sessionId, list] of Object.entries(value)) {
+    if (sessionId.length === 0 || sessionId.length > MAX_SESSION_ID || !Array.isArray(list)) continue
+    /** @type {RoleWorker[]} */
+    const workers = []
+    for (const item of list) {
+      if (item === null || typeof item !== 'object') continue
+      const expertId = typeof item.expertId === 'string' ? item.expertId.trim() : ''
+      if (expertId === '') continue
+      const since = typeof item.since === 'string' ? item.since : ''
+      if (since !== '' && Date.parse(since) < cutoff) continue
+      /** @type {RoleWorker} */
+      const worker = { expertId, since: since === '' ? now() : since }
+      if (typeof item.agentId === 'string' && item.agentId.trim() !== '') worker.agentId = item.agentId.trim()
+      if (typeof item.agentName === 'string' && item.agentName.trim() !== '') worker.agentName = item.agentName.trim()
+      if (typeof item.note === 'string' && item.note.trim() !== '') worker.note = item.note.trim().slice(0, 160)
+      workers.push(worker)
+    }
+    if (workers.length > 0) clean[sessionId] = workers.slice(0, MAX_SESSION_WORKERS)
+  }
+  return clean
+}
+
+/**
  * @typedef {object} RoleSelection
  * @property {'expert' | 'group'} kind
  * @property {string} id
+ * @property {string} [teamId] group the assigned expert came from, so the
+ *   composer can show both the team and the member that is doing the work.
  * @property {string} updatedAt
  */
 
@@ -57,8 +106,8 @@ function sessionKey(value) {
  */
 export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
   const sink = log ?? {}
-  /** @type {{ version: number, sessions: Record<string, RoleSelection> }} */
-  let data = { version: ROLES_VERSION, sessions: {} }
+  /** @type {{ version: number, sessions: Record<string, RoleSelection>, workers: Record<string, RoleWorker[]> }} */
+  let data = { version: ROLES_VERSION, sessions: {}, workers: {} }
   let loaded = false
 
   /** Read the document once, resetting it when it cannot be used. */
@@ -78,14 +127,17 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
         const kind = value.kind === 'expert' || value.kind === 'group' ? value.kind : ''
         const id = typeof value.id === 'string' ? value.id.trim() : ''
         if (kind === '' || id === '') continue
-        clean[sessionId] = { kind, id, updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : now() }
+        const entry = { kind, id, updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : now() }
+        const teamId = typeof value.teamId === 'string' ? value.teamId.trim() : ''
+        if (teamId !== '' && teamId.length <= MAX_SESSION_ID && teamId !== id) entry.teamId = teamId
+        clean[sessionId] = entry
       }
-      data = { version: ROLES_VERSION, sessions: clean }
+      data = { version: ROLES_VERSION, sessions: clean, workers: cleanWorkers(parsed.workers) }
       prune(data)
       return
     } catch (error) {
       if (error !== null && typeof error === 'object' && /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') {
-        data = { version: ROLES_VERSION, sessions: {} }
+        data = { version: ROLES_VERSION, sessions: {}, workers: {} }
         return
       }
       try {
@@ -95,13 +147,21 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
       } catch {
         // A missing file or a read-only directory is fine; writes surface issues.
       }
-      data = { version: ROLES_VERSION, sessions: {} }
+      data = { version: ROLES_VERSION, sessions: {}, workers: {} }
     }
   }
 
   /** Write the document atomically. */
   function persist() {
     mkdirSync(dirname(file), { recursive: true })
+    // Keep the previous document: a selection that disappears can always be
+    // restored from the sibling `.bak` file.
+    try {
+      const previous = readFileSync(file, 'utf8')
+      if (previous.trim() !== '') writeFileSync(`${file}.bak`, previous, 'utf8')
+    } catch {
+      // The first write has nothing to back up.
+    }
     const temp = `${file}.${process.pid}.tmp`
     writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
     renameSync(temp, file)
@@ -113,9 +173,12 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
    */
   function prune(draft) {
     const entries = Object.entries(draft.sessions)
-    if (entries.length <= limit) return
-    entries.sort((left, right) => String(right[1].updatedAt).localeCompare(String(left[1].updatedAt)))
-    draft.sessions = Object.fromEntries(entries.slice(0, limit))
+    if (entries.length > limit) {
+      entries.sort((left, right) => String(right[1].updatedAt).localeCompare(String(left[1].updatedAt)))
+      draft.sessions = Object.fromEntries(entries.slice(0, limit))
+    }
+    // Executors expire on their own TTL: keep the reports of a session that has
+    // no role selection, because `work` is useful on its own.
   }
 
   return {
@@ -142,24 +205,63 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
      * @param {unknown} sessionId
      * @param {'expert' | 'group'} kind
      * @param {string} id
+     * @param {string | null} [teamId] group the role belongs to; omitted or empty
+     *   clears the remembered team.
      * @returns {RoleSelection}
      */
-    set(sessionId, kind, id) {
+    set(sessionId, kind, id, teamId = null) {
       const key = sessionKey(sessionId)
       if (kind !== 'expert' && kind !== 'group') throw new Error('invalid role kind')
       const target = typeof id === 'string' ? id.trim() : ''
       if (target === '') throw new Error('invalid role id')
+      const team = typeof teamId === 'string' ? teamId.trim() : ''
+      const context = team === '' || team === target || team.length > MAX_SESSION_ID ? null : team
       load()
       const existing = data.sessions[key]
-      if (existing !== undefined && existing.kind === kind && existing.id === target) {
+      if (existing !== undefined && existing.kind === kind && existing.id === target && (existing.teamId ?? null) === context) {
         existing.updatedAt = now()
         return { ...existing }
       }
+      /** @type {RoleSelection} */
       const entry = { kind, id: target, updatedAt: now() }
+      if (context !== null) entry.teamId = context
       data.sessions[key] = entry
       prune(data)
       persist()
       return { ...entry }
+    },
+
+    /**
+     * Live executors reported for one session.
+     * @param {unknown} sessionId
+     * @returns {RoleWorker[]}
+     */
+    workers(sessionId) {
+      let key
+      try {
+        key = sessionKey(sessionId)
+      } catch {
+        return []
+      }
+      load()
+      const list = data.workers[key]
+      return list === undefined ? [] : list.map((worker) => ({ ...worker }))
+    },
+
+    /**
+     * Replace the executor list of one session. An empty list removes it.
+     * @param {unknown} sessionId
+     * @param {RoleWorker[]} list
+     * @returns {RoleWorker[]}
+     */
+    setWorkers(sessionId, list) {
+      const key = sessionKey(sessionId)
+      load()
+      const clean = cleanWorkers({ [key]: Array.isArray(list) ? list : [] })[key] ?? []
+      if (clean.length === 0) delete data.workers[key]
+      else data.workers[key] = clean
+      persist()
+      return clean.map((worker) => ({ ...worker }))
     },
 
     /**
@@ -174,7 +276,12 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
         return false
       }
       load()
-      if (!(key in data.sessions)) return false
+      const hadWorkers = key in data.workers
+      if (hadWorkers) delete data.workers[key]
+      if (!(key in data.sessions)) {
+        if (hadWorkers) persist()
+        return false
+      }
       delete data.sessions[key]
       persist()
       return true
@@ -182,7 +289,9 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
 
     /**
      * Drop every selection that points at one expert or group, so a disabled or
-     * deleted role cannot stay attached to conversations.
+     * deleted role cannot stay attached to conversations. When a removed group is
+     * only the remembered context of a still-valid member, that context is
+     * cleared and the member selection survives.
      * @param {'expert' | 'group'} kind
      * @param {string} id
      * @returns {number} number of cleared sessions.
@@ -192,13 +301,30 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
       if (target === '' || (kind !== 'expert' && kind !== 'group')) return 0
       load()
       let cleared = 0
+      let touched = false
       for (const [sessionId, entry] of Object.entries(data.sessions)) {
         if (entry.kind === kind && entry.id === target) {
           delete data.sessions[sessionId]
+          delete data.workers[sessionId]
           cleared += 1
+          touched = true
+          continue
+        }
+        if (kind === 'group' && entry.teamId === target) {
+          delete entry.teamId
+          touched = true
         }
       }
-      if (cleared > 0) persist()
+      if (kind === 'expert') {
+        for (const [sessionId, list] of Object.entries(data.workers)) {
+          const kept = list.filter((worker) => worker.expertId !== target)
+          if (kept.length === list.length) continue
+          if (kept.length === 0) delete data.workers[sessionId]
+          else data.workers[sessionId] = kept
+          touched = true
+        }
+      }
+      if (touched) persist()
       return cleared
     },
 

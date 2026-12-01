@@ -29,6 +29,7 @@ let gui
 let currentStep = 'startup'
 /** Session created by the composer checks, archived manually after the run. */
 let composerSessionId = null
+let previousSessionId = null
 
 function note(message) {
   console.log(`  · ${message}`)
@@ -274,7 +275,7 @@ async function cleanup() {
   for (const group of body.value.groups.filter((entry) => entry.enabled === false)) {
     await pageFetch('selectable.set', { kind: 'group', id: group.id, enabled: true })
   }
-  if (composerSessionId !== null) {
+  if (composerSessionId !== null && (previousSessionId === null || composerSessionId !== previousSessionId)) {
     await pageFetch('role.clear', { sessionId: composerSessionId })
   }
   for (const group of body.value.groups.filter((entry) => String(entry.name).startsWith(PREFIX))) {
@@ -333,6 +334,11 @@ async function setSettingsRole(name, enabled) {
 
 /** Start a fresh session and return its id. */
 async function openNewSession() {
+  // Remember what was open before the click: the suite must not act on it.
+  previousSessionId = await evaluate(`(() => {
+    const row = document.querySelector('.wnFoaW_sessionRow[data-row-key^="session:"][aria-selected="true"]')
+    return row === null ? null : row.getAttribute('data-row-key').replace(/^session:/u, '')
+  })()`)
   const clicked = await evaluate(`(() => {
     const candidates = [...document.querySelectorAll('button')].filter((element) => element.getBoundingClientRect().width > 0)
     const hit = candidates.find((element) => element.classList.contains('wtg9ga_newSession'))
@@ -348,6 +354,14 @@ async function openNewSession() {
     return row === null ? null : row.getAttribute('data-row-key').replace(/^session:/u, '')
   })()`)
   assert.notEqual(id, null, 'new session id not found')
+  const rowTitle = await evaluate(`(() => { const row = document.querySelector('.wnFoaW_sessionRow[data-row-key^="session:"][aria-selected="true"]'); return row === null ? null : (row.innerText || '').replace(/\\s+/g, ' ').trim() })()`)
+  assert.match(String(rowTitle), /Новая сессия|New session/u, 'the test runs only in a fresh blank conversation')
+  // The suite must never touch a conversation the user already had open: if the
+  // new-session click did not switch the selection, stop before any cleanup can
+  // clear someone else's role.
+  if (previousSessionId !== null) {
+    assert.notEqual(id, previousSessionId, 'the new-session button did not switch the conversation')
+  }
   return id
 }
 
@@ -713,23 +727,20 @@ async function main() {
       assert.equal(await evaluate(`document.querySelector('.dx-role-trigger').getAttribute('data-selected')`), 'true')
       const expertSelection = await pageFetch('role.view', { sessionId: composerSessionId })
       assert.equal(JSON.parse(expertSelection.body).value.selection.name, ANNA)
-      await waitFor(`(document.querySelector('.dx-active-role')?.innerText ?? '').includes(${JSON.stringify(ANNA)})`, 'active role banner for expert')
       await shot('composer-role-expert')
 
       await openRoleMenu()
       await openRoleTab('Команды')
-      assert.equal(await evaluate(`document.querySelectorAll('.dx-role-menu .dx-role-item').length`), 8, 'eight teams in the teams tab')
+      await waitFor(`document.querySelectorAll('.dx-role-menu .dx-role-item').length === 8`, 'eight teams in the teams tab')
       await pickRoleItem('Группа аналитиков')
       await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Группа аналитиков'`, 'group label')
       const groupSelection = await pageFetch('role.view', { sessionId: composerSessionId })
       assert.equal(JSON.parse(groupSelection.body).value.selection.kind, 'group')
-      await waitFor(`(document.querySelector('.dx-active-role')?.innerText ?? '').includes('Группа аналитиков')`, 'active role banner for group')
       await shot('composer-role-group')
 
       const autoSwitch = await pageFetch('role.set', { sessionId: composerSessionId, kind: 'expert', id: 'seed-backend-node' })
       assert.equal(autoSwitch.status, 200, 'external role switch accepted')
       await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Максим — Backend (Node.js)'`, 'composer follows an external role switch')
-      assert.ok((await evaluate(`document.querySelector('.dx-active-role')?.innerText ?? ''`)).includes('Максим — Backend (Node.js)'), 'banner follows an external role switch')
       await shot('composer-role-auto-switched')
 
       await openRoleMenu()
@@ -738,7 +749,6 @@ async function main() {
       assert.equal(await evaluate(`document.querySelector('.dx-role-trigger').getAttribute('data-selected')`), 'false')
       const cleared = await pageFetch('role.view', { sessionId: composerSessionId })
       assert.equal(JSON.parse(cleared.body).value.selection, null)
-      await waitFor(`!document.querySelector('.dx-active-role')`, 'active role banner cleared')
       await shot('composer-role-cleared')
     })
 
