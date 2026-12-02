@@ -121,7 +121,7 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   assert.match(store, /export const DATA_VERSION = 9/u)
   assert.match(store, /description: 12000/u)
   assert.match(store, /export function upgradeSeedContent/u)
-  assert.match(seeds, /export const SEED_REVISION = 8/u)
+  assert.match(seeds, /export const SEED_REVISION = 9/u)
   assert.match(seeds, /Ты — \*\*Ведущий разработчик\*\*/u)
   assert.match(seeds, /Ты — \*\*GameDesigner\*\*/u)
   assert.match(extra, /seed-team-lead/u)
