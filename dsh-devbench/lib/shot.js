@@ -44,6 +44,7 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
  *   width?: number,
  *   height?: number,
  *   waitMs?: number,
+ *   probe?: string,
  * }} input
  * @returns {Promise<Record<string, unknown>>}
  */
@@ -98,6 +99,10 @@ export async function capture(ctx, input) {
     await waitForPaint(cdp, waitMs)
     const selectorFound = selector === '' ? null : await waitForSelector(cdp, selector, waitMs)
     await sleep(600)
+    const meta = await cdp.evaluate('({ title: document.title, href: location.href })').catch(() => null)
+    const probe = typeof input.probe === 'string' && input.probe.trim() !== ''
+      ? await cdp.evaluate(input.probe.trim()).catch((error) => ({ error: messageOf(error) }))
+      : undefined
 
     const clip = selectorFound === true ? await rectOf(cdp, selector) : null
     const screenshot = await cdp.send('Page.captureScreenshot', clip === null
@@ -113,11 +118,14 @@ export async function capture(ctx, input) {
       ok: true,
       path: file,
       url,
+      href: typeof meta?.href === 'string' ? meta.href : null,
+      title: typeof meta?.title === 'string' ? meta.title : null,
       width: size.width,
       height: size.height,
       bytes: buffer.length,
       selector: selector === '' ? null : selector,
       selectorFound,
+      probe,
       theme,
     }
   } catch (error) {

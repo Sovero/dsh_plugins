@@ -159,6 +159,7 @@ function shotTool(ctx) {
         width: { type: 'number', description: 'Viewport width in CSS pixels (default 1440).' },
         height: { type: 'number', description: 'Viewport height in CSS pixels (default 900).' },
         waitMs: { type: 'number', description: 'How long to wait for paint and the selector (default 6000).' },
+        probe: { type: 'string', description: 'Optional JavaScript expression evaluated in the page; its value is returned as `probe`. Use it to discover routes or read one label instead of guessing.' },
       },
       additionalProperties: false,
     },
@@ -172,6 +173,7 @@ function shotTool(ctx) {
         width: typeof args?.width === 'number' ? args.width : undefined,
         height: typeof args?.height === 'number' ? args.height : undefined,
         waitMs: typeof args?.waitMs === 'number' ? args.waitMs : undefined,
+        probe: typeof args?.probe === 'string' ? args.probe : undefined,
       }))
     },
   }
