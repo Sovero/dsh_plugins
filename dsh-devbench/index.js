@@ -119,7 +119,7 @@ function publishTool(ctx) {
         message: { type: 'string', description: 'Commit message. Required unless dryRun is true.' },
         repo: { type: 'string', description: 'Repository URL. Omit to use .devbench/publish.json.' },
         branch: { type: 'string', description: 'Branch to push (default main).' },
-        mirror: { type: 'string', description: 'Second branch kept in sync with force-with-lease, for example master. Pass an empty result by omitting it.' },
+        mirror: { type: 'string', description: 'Second branch kept in sync with force-with-lease, for example master. Omit to use the value from .devbench/publish.json.' },
         bump: { type: 'string', enum: ['patch', 'minor', 'major'], description: 'Bump the package version before syncing.' },
         dryRun: { type: 'boolean', description: 'List what would be committed without creating a commit.' },
       },
@@ -133,7 +133,7 @@ function publishTool(ctx) {
         message: typeof args?.message === 'string' ? args.message : undefined,
         repo: typeof args?.repo === 'string' ? args.repo : undefined,
         branch: typeof args?.branch === 'string' ? args.branch : undefined,
-        mirror: typeof args?.mirror === 'string' ? args.mirror : null,
+        mirror: typeof args?.mirror === 'string' ? args.mirror : undefined,
         bump: args?.bump === 'patch' || args?.bump === 'minor' || args?.bump === 'major' ? args.bump : null,
         dryRun: args?.dryRun === true,
       }))

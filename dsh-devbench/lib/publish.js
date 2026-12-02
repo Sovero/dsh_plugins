@@ -50,9 +50,9 @@ export async function publishPlugin(input) {
   const repo = String(input.repo ?? config.repo ?? '').trim()
   if (repo === '') throw new Error('Не указан репозиторий публикации: передайте repo или создайте .devbench/publish.json.')
   const branch = String(input.branch ?? config.branch ?? 'main').trim()
-  const mirrorBranch = input.mirror === null
-    ? null
-    : String(input.mirror ?? config.mirror ?? '').trim() || null
+  const mirrorBranch = input.mirror === undefined
+    ? (String(config.mirror ?? '').trim() || null)
+    : (String(input.mirror ?? '').trim() || null)
 
   /** @type {{ from: string, to: string } | null} */
   let bump = null
@@ -75,8 +75,19 @@ export async function publishPlugin(input) {
   if (status.code !== 0) return fail('status', status)
   const changes = status.stdout.split(/\r?\n/u).map((line) => line.trim()).filter((line) => line !== '')
   if (changes.length === 0) {
+    // Nothing new to commit, but the mirror branch may still lag behind: a
+    // publish must leave both heads on the same commit.
+    const mirrorSync = await pushMirror(mirrorDir, branch, mirrorBranch)
+    if (mirrorSync.ok !== true) return { ...mirrorSync, nothingToCommit: true }
+    const headResult = await git(mirrorDir, ['rev-parse', 'HEAD'])
+    const sha = headResult.code === 0 ? headResult.stdout.trim() : null
+    const verified = await verifyRemote(mirrorDir, branch, mirrorBranch)
+    /** @type {Record<string, string | null>} */
+    const branches = { [branch]: verified[branch] ?? null }
+    if (mirrorBranch !== null && mirrorBranch !== branch) branches[mirrorBranch] = verified[mirrorBranch] ?? null
+    const drift = Object.entries(branches).filter(([, value]) => value !== null && value !== sha)
     return {
-      ok: true,
+      ok: drift.length === 0,
       nothingToCommit: true,
       package: name,
       repo,
@@ -84,8 +95,13 @@ export async function publishPlugin(input) {
       version: readJson(packageFile).version,
       bump,
       folder,
-      mirror: mirrorDir,
-      message: 'Изменений нет: коммит не создан.',
+      commit: sha,
+      branches,
+      mirror: mirrorSync.branch ?? null,
+      message: 'Изменений нет: коммит не создан, ветки сверены.',
+      error: drift.length === 0
+        ? null
+        : { code: 'remote-mismatch', message: `Ветки разошлись с локальным коммитом: ${drift.map(([key, value]) => `${key}=${String(value)}`).join(', ')}` },
     }
   }
 
@@ -123,25 +139,13 @@ export async function publishPlugin(input) {
   const pushed = await git(mirrorDir, ['push', 'origin', branch])
   if (pushed.code !== 0) return { ...fail('push', pushed), commit: sha }
 
-  /** @type {Record<string, string | null>} */
-  const branches = { [branch]: null }
-  let mirrorPushed = null
-  if (mirrorBranch !== null && mirrorBranch !== branch) {
-    const previous = await git(mirrorDir, ['ls-remote', 'origin', `refs/heads/${mirrorBranch}`])
-    if (previous.code !== 0) return { ...fail('ls-remote', previous), commit: sha }
-    const previousSha = previous.stdout.trim().split(/\s+/u)[0] ?? ''
-    const args = previousSha === ''
-      ? ['push', 'origin', `${branch}:${mirrorBranch}`]
-      : ['push', `--force-with-lease=refs/heads/${mirrorBranch}:${previousSha}`, 'origin', `${branch}:${mirrorBranch}`]
-    const mirrorResult = await git(mirrorDir, args)
-    if (mirrorResult.code !== 0) return { ...fail(`push:${mirrorBranch}`, mirrorResult), commit: sha }
-    mirrorPushed = mirrorBranch
-    branches[mirrorBranch] = null
-  }
+  const mirrorSync = await pushMirror(mirrorDir, branch, mirrorBranch)
+  if (mirrorSync.ok !== true) return { ...mirrorSync, commit: sha }
 
   const verified = await verifyRemote(mirrorDir, branch, mirrorBranch)
-  branches[branch] = verified[branch] ?? null
-  if (mirrorPushed !== null) branches[mirrorPushed] = verified[mirrorPushed] ?? null
+  /** @type {Record<string, string | null>} */
+  const branches = { [branch]: verified[branch] ?? null }
+  if (mirrorBranch !== null && mirrorBranch !== branch) branches[mirrorBranch] = verified[mirrorBranch] ?? null
   const mismatch = Object.entries(branches).filter(([, value]) => value !== null && value !== sha)
 
   return {
@@ -155,11 +159,36 @@ export async function publishPlugin(input) {
     commit: sha,
     branches,
     files: changes.length,
-    mirror: mirrorPushed,
+    mirror: mirrorSync.branch ?? null,
     error: mismatch.length === 0
       ? null
       : { code: 'remote-mismatch', message: `Ветки разошлись с локальным коммитом: ${mismatch.map(([key, value]) => `${key}=${String(value)}`).join(', ')}` },
   }
+}
+
+/**
+ * Point the mirror branch at the current commit, reading the previous sha right
+ * before the push so `--force-with-lease` protects whatever happened meanwhile.
+ * @param {string} dir
+ * @param {string} branch
+ * @param {string | null} mirrorBranch
+ * @returns {Promise<{ ok: boolean, branch?: string, sha?: string, unchanged?: boolean, error?: unknown, step?: string }>}
+ */
+async function pushMirror(dir, branch, mirrorBranch) {
+  if (mirrorBranch === null || mirrorBranch === branch) return { ok: true }
+  const headResult = await git(dir, ['rev-parse', 'HEAD'])
+  if (headResult.code !== 0) return fail('rev-parse', headResult)
+  const head = headResult.stdout.trim()
+  const previous = await git(dir, ['ls-remote', 'origin', `refs/heads/${mirrorBranch}`])
+  if (previous.code !== 0) return fail('ls-remote', previous)
+  const previousSha = previous.stdout.trim().split(/\s+/u)[0] ?? ''
+  if (previousSha === head) return { ok: true, branch: mirrorBranch, sha: head, unchanged: true }
+  const args = previousSha === ''
+    ? ['push', 'origin', `${branch}:${mirrorBranch}`]
+    : ['push', `--force-with-lease=refs/heads/${mirrorBranch}:${previousSha}`, 'origin', `${branch}:${mirrorBranch}`]
+  const pushed = await git(dir, args)
+  if (pushed.code !== 0) return fail(`push:${mirrorBranch}`, pushed)
+  return { ok: true, branch: mirrorBranch, sha: head }
 }
 
 /**
