@@ -1,0 +1,7 @@
+# dsh_devbench — bundle patch.
+#
+# One Host row registers the four developer tools of this workshop. There is no
+# Client half: the stand is driven from the conversation, not from a page.
+- insert:
+    - id: devbench
+      name: dsh_devbench

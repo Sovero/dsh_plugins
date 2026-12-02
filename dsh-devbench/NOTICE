@@ -1,0 +1,10 @@
+dsh_devbench
+Copyright (c) 2026 Sovero
+
+This product includes software adapted from the following project:
+
+  dsh_experts_plgn — tools/gui.cjs (headless Chrome driver: cookie minting from
+  the DSH browser-session grant, CDP session, per-run profile, process cleanup).
+  Copyright (c) 2026 Sovero. MIT License.
+  Rewritten for this plugin as lib/shot.js: same recipe, one screenshot call,
+  no assertions and no page scripting beyond the requested selector.

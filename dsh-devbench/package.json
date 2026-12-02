@@ -1,0 +1,36 @@
+{
+  "name": "dsh_devbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Стенд разработчика DSH: проверка, перезагрузка, публикация и скриншот живого GUI для плагинов этой мастерской.",
+  "license": "MIT",
+  "author": "Sovero",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "devbench",
+    "publish",
+    "reload",
+    "screenshot"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "tools/selfcheck.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
