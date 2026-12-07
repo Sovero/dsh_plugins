@@ -15,6 +15,8 @@
 | [`dsh-sovero-themes`](dsh-sovero-themes) | Панель «Темы от Sovero» в левом меню: все темы Sovero в одном месте — строка «Сейчас: <тема>» отвечает, что включено, переключатель на карточке применяет выбранную тему и гасит остальные, недостающие темы ставятся из репозитория, отдельная карточка со своим переключателем возвращает штатное оформление. | 1.0.5 |
 | [`dsh-experts-plgn`](dsh-experts-plgn) | «Эксперты»: 44 русских role prompt’а и 8 команд — разработка, 1С, аналитика, дизайн, QA, платформа, архитектура/управление ИТ и разработка игр для ПК и мобильных. Кнопка «ЭКСПЕРТЫ» слева от выбора модели назначает роль диалогу, в настройках роли включаются и отключаются. В меню роли две вкладки — «Эксперты» и «Команды». Если задача вне направления роли, эксперт вызывает `delegate`: архитектор или продакт-менеджер назначает узкого специалиста, а поле роли переключается автоматически. Если подходящего эксперта нет, плагин предлагает создать его с подтверждением. Переключатели на карточках включают экспертов и команды; включение команды включает её участников. Портреты фильтруются по полу, 8 команд, 48 групповых иконок, генерация описания нейросетью. | 1.9.0 |
 | [`dsh-deft-mcp`](dsh-deft-mcp) | MCP-каталог UI-навыков Deft для DSH: `search_skills`, `get_skill`, `list_topics`, `browse_topic`; бесплатный read-only эндпоинт `usedeft.dev/mcp`. Эксперты обращаются к нему по контексту UI/UX/дизайна и читают SKILL.md перед решением. | 1.0.0 |
+| [`dsh-russian-locale`](dsh-russian-locale) | Русский языковой пакет: пункт «Русский» в списке языков и русские словари маркета, памяти, контекста и других плагинов. | 1.0.0 |
+| [`dsh-token-economizer`](dsh-token-economizer) | Контроль токенных затрат: механизмы учатся на прошлых сессиях и подсказывают, где сократить контекст. | 0.1.0 |
 
 ## Моды Claude Code
 
@@ -37,6 +39,8 @@ dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-veil-of-ulgard
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-theme-claude-code
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-sovero-themes
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-experts-plgn
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-russian-locale
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-token-economizer
 ```
 
 После установки перезапустите DSH Desktop: хост собирает конфигурацию профиля
