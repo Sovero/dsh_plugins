@@ -1,4 +1,4 @@
-﻿// Shared headless-Chrome driver for the theme plugin's live checks.
+// Shared headless-Chrome driver for the theme plugin's live checks.
 // Mints the browser-session cookie from the stored DSH credential, so the GUI
 // opens authenticated without touching the user's own browser profile.
 // usage: const gui = await require('./gui.cjs').open()
@@ -39,13 +39,17 @@ function cookieFor(secret, authority) {
 }
 
 class Cdp {
-  constructor(ws) {
+  constructor(ws, onEvent) {
     this.ws = ws
     this.nextId = 1
     this.pending = new Map()
     ws.addEventListener('message', (event) => {
       const message = JSON.parse(event.data)
-      const entry = message.id === undefined ? undefined : this.pending.get(message.id)
+      if (message.id === undefined) {
+        if (onEvent !== undefined) onEvent(message)
+        return
+      }
+      const entry = this.pending.get(message.id)
       if (entry === undefined) return
       this.pending.delete(message.id)
       if (message.error) entry.reject(new Error(JSON.stringify(message.error)))
@@ -84,7 +88,7 @@ const CLICK_BY_TEXT = `(labels) => {
  * @param {{ url?: string, scheme?: 'dark'|'light' }} [options]
  */
 async function open(options = {}) {
-  const url = options.url || process.env.DSH_GUI_URL || 'http://127.0.0.1:61047'
+  const url = options.url || process.env.DSH_GUI_URL || 'http://127.0.0.1:62117'
   fs.mkdirSync(OUT_DIR, { recursive: true })
   fs.rmSync(PROFILE, { recursive: true, force: true })
   const cookie = cookieFor(readSecret(), new URL(url).host)
@@ -113,7 +117,20 @@ async function open(options = {}) {
     socket.addEventListener('open', () => resolve(socket), { once: true })
     socket.addEventListener('error', reject, { once: true })
   })
-  const cdp = new Cdp(ws)
+  /** Ошибки и предупреждения страницы: панель не должна шуметь в консоли. */
+  const consoleLines = []
+  const cdp = new Cdp(ws, (message) => {
+    if (message.method === 'Runtime.consoleAPICalled') {
+      const { type, args } = message.params
+      if (type !== 'error' && type !== 'warning') return
+      consoleLines.push('[' + type + '] ' + args.map((arg) => arg.value ?? arg.description ?? '').join(' '))
+      return
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      const details = message.params.exceptionDetails
+      consoleLines.push('[exception] ' + (details.exception?.description ?? details.text ?? 'unknown'))
+    }
+  })
   await cdp.send('Network.enable')
   await cdp.send('Page.enable')
   await cdp.send('Runtime.enable')
@@ -125,6 +142,7 @@ async function open(options = {}) {
     cdp,
     chrome,
     url,
+    consoleLines,
     /** Reload the app and wait until the shell has painted. */
     async load(scheme) {
       if (scheme !== undefined) {
@@ -155,7 +173,7 @@ async function open(options = {}) {
     /** Dismiss the one-time preview notice and any modal that blocks the flow. */
     async dismissNotices() {
       for (let attempt = 0; attempt < 6; attempt += 1) {
-        const clicked = await api.clickByText(['РџСЂРѕРґРѕР»Р¶РёС‚СЊ', 'Continue', 'РџРѕРЅСЏС‚РЅРѕ', 'Got it', 'Р—Р°РєСЂС‹С‚СЊ', 'Close'])
+        const clicked = await api.clickByText(['Продолжить', 'Continue', 'Понятно', 'Got it', 'Закрыть', 'Close'])
         await sleep(600)
         const blocked = await cdp.evaluate('!!document.querySelector(\'[role="dialog"]\')')
         if (!blocked) return clicked

@@ -1,8 +1,13 @@
-﻿// Package gate: the manifest must be plain UTF-8 JSON with no byte-order mark.
+// Package gate: the manifest must be plain UTF-8 JSON with no byte-order mark.
 // A BOM makes `JSON.parse` throw and DSH reports the bundle as unavailable
 // ("Unexpected token '﻿'"), so this runs before packing and after any edit
 // that touched package.json.
+//
+// С версии 2.0 проверяется и сборка: client.js обязан содержать ровно те
+// встроенные темы, что записаны в themes.lock.json, — иначе панель обещает
+// тему, которой в пакете нет.
 // usage: node tools/check-package.cjs [packageDir]
+const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -53,6 +58,60 @@ if (manifest !== undefined) {
       return false
     }
   }))
+}
+
+// ── встроенные темы ──
+const clientFile = path.join(TARGET, 'client.js')
+const lockFile = path.join(TARGET, 'themes.lock.json')
+const clientText = fs.existsSync(clientFile) ? fs.readFileSync(clientFile, 'utf8') : ''
+check('client.js exists', clientText !== '')
+
+let lock
+try {
+  lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'))
+  check('themes.lock.json parses as JSON', true)
+} catch (error) {
+  check('themes.lock.json parses as JSON', false, error.message)
+}
+
+if (lock !== undefined && clientText !== '') {
+  const entries = Array.isArray(lock.entries) ? lock.entries : []
+  check('lock lists at least one theme', entries.length > 0, String(entries.length))
+  check('lock lists every theme once', new Set(entries.map((entry) => entry.id)).size === entries.length, String(entries.length))
+  check('client.js keeps no build marker', !clientText.includes('@@EMBED-THEMES@@'))
+  check('client.js registers the theme hook', clientText.includes('function __soveroTheme(registration)'))
+  for (const entry of entries) {
+    const begin = '// @@theme-begin ' + entry.id + '@@'
+    const end = '// @@theme-end ' + entry.id + '@@'
+    const beginAt = clientText.indexOf(begin)
+    const endAt = clientText.indexOf(end)
+    if (beginAt === -1 || endAt === -1 || endAt < beginAt) {
+      check('embedded theme ' + entry.id, false, 'нет блока в client.js')
+      continue
+    }
+    const from = clientText.lastIndexOf('\n', beginAt) + 1
+    const block = clientText.slice(from, endAt + end.length)
+    const digest = createHash('sha256').update(block, 'utf8').digest('hex')
+    check('embedded theme ' + entry.id, digest === entry.blockSha256, 'client.js разошёлся с themes.lock.json — пересоберите client.js')
+  }
+
+  // Каталог карточек: его пишет сборка из `dsh.theme` манифестов тем. Отдельная
+  // сверка нужна потому, что блок тем и каталог собираются по отдельности, и
+  // устаревший каталог обещал бы карточку, которой нет во встроенных блоках.
+  const catalogBegin = '    // @@catalog-begin@@'
+  const catalogEnd = '    // @@catalog-end@@'
+  const catalogFrom = clientText.indexOf(catalogBegin)
+  const catalogTo = clientText.indexOf(catalogEnd)
+  if (catalogFrom === -1 || catalogTo === -1 || catalogTo < catalogFrom) {
+    check('theme catalog block', false, 'нет блока каталога в client.js')
+  } else {
+    const block = clientText.slice(catalogFrom, catalogTo + catalogEnd.length)
+    const digest = createHash('sha256').update(block, 'utf8').digest('hex')
+    check('theme catalog matches lock', digest === lock.catalogSha256, 'каталог карточек разошёлся с themes.lock.json — пересоберите client.js')
+    for (const entry of entries) {
+      check('catalog lists ' + entry.id, block.includes('id: ' + JSON.stringify(entry.id)), 'карточки нет в каталоге')
+    }
+  }
 }
 
 console.log('\n' + (failures === 0 ? 'package gate passed' : failures + ' check(s) failed'))

@@ -1,8 +1,8 @@
 {
   "name": "dsh-sovero-themes",
-  "version": "1.0.5",
+  "version": "2.0.0",
   "type": "module",
-  "description": "One place for every Sovero theme in DeepSeek Harness: a left-menu panel lists the installed themes, switches them on and off, and installs missing ones from GitHub.",
+  "description": "Looks (Образы): every Sovero theme built into one DeepSeek Harness plugin. The left-menu panel switches Claude Code, Ocean, Veil of Ulgard and Deep space instantly — no separate theme packages and no page reload; a new theme joins the panel automatically when its manifest declares dsh.theme.",
   "license": "MIT",
   "author": "Sovero",
   "keywords": [
@@ -27,6 +27,7 @@
     "index.js",
     "client.js",
     "cordis.patch.yml",
+    "themes.lock.json",
     "locale/*.json",
     "icon.svg",
     "README.md",
