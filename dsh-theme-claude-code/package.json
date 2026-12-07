@@ -1,6 +1,6 @@
 {
   "name": "dsh-theme-claude-code",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "description": "Claude Code style theme for DeepSeek Harness: warm graphite surfaces, coral accent, ivory light palette.",
   "license": "MIT",
@@ -48,6 +48,23 @@
         "@deepseek-ai/dsh-client-ui-theme",
         "@deepseek-ai/dsh-client-ui-slots"
       ]
+    },
+    "theme": {
+      "order": 10,
+      "chips": [
+        "#1b1a18",
+        "#262624",
+        "#d97757",
+        "#ece8de"
+      ],
+      "label": {
+        "ru": "Claude Code",
+        "en": "Claude Code"
+      },
+      "summary": {
+        "ru": "Тёплый графит, коралловый акцент, светлая палитра цвета слоновой кости. Переключатель в «Настройках → Общие» управляет только этой темой.",
+        "en": "Warm graphite, a coral accent and an ivory light palette. The switch in Settings → General controls this theme only."
+      }
     }
   }
 }
