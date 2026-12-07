@@ -1,6 +1,6 @@
 {
   "name": "dsh-poslanik-deep-space",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "type": "module",
   "description": "Тема «Глубокий космос» для DSH / Deep space theme for DSH: stars, dwarfs, suns, black holes, ships with trails and course changes, meteors, comets and planets under the interface text; pointer movement applies an electromagnetic perturbation.",
   "keywords": [
@@ -35,6 +35,23 @@
     },
     "client": {
       "platform": "web"
+    },
+    "theme": {
+      "order": 40,
+      "chips": [
+        "#05060f",
+        "#10122a",
+        "#7b6cff",
+        "#dfe3ff"
+      ],
+      "label": {
+        "ru": "Глубокий космос",
+        "en": "Deep space"
+      },
+      "summary": {
+        "ru": "Звёзды, туманности, чёрные дыры, планеты и корабли со шлейфами; движение мыши возмущает пространство.",
+        "en": "Stars, nebulae, black holes, planets and ships with trails; pointer movement perturbs the space."
+      }
     }
   },
   "files": [

@@ -4018,6 +4018,64 @@ html[${THEME_ATTR}] .pds-popover-body .pds-settings {
       )
     }
 
+    // Окно привязывается к кнопке подвала само: хук `useAnchoredPosition` из
+    // общих примитивов оболочки в текущей сборке DSH убран (там остался только
+    // `useAnchoredMaxHeight`). Держим свою версию рядом с единственным
+    // потребителем: положение над якорем с прижимом к краям окна и
+    // переворотом вниз, когда сверху не помещается.
+    /**
+     * @param {object} options — open, anchorRef, panelRef, side, align, gap, margin.
+     * @returns {object | null} стиль окна в координатах окна браузера.
+     */
+    function useAnchoredPosition(options) {
+      const React = require('react')
+      const open = options.open
+      const anchorRef = options.anchorRef
+      const panelRef = options.panelRef
+      const side = options.side === undefined ? 'bottom' : options.side
+      const align = options.align === undefined ? 'start' : options.align
+      const gap = options.gap === undefined ? 6 : options.gap
+      const margin = options.margin === undefined ? 12 : options.margin
+      const [style, setStyle] = React.useState(null)
+      React.useLayoutEffect(() => {
+        if (!open) {
+          setStyle(null)
+          return undefined
+        }
+        const view = globalThis.document.defaultView
+        const place = () => {
+          const anchor = anchorRef.current
+          const panel = panelRef.current
+          if (anchor === null || panel === null) return
+          const rect = anchor.getBoundingClientRect()
+          const width = panel.offsetWidth
+          const height = panel.offsetHeight
+          const viewWidth = view === null || view === undefined ? 1280 : view.innerWidth
+          const viewHeight = view === null || view === undefined ? 800 : view.innerHeight
+          const wanted = align === 'end' ? rect.right - width : rect.left
+          const left = Math.min(Math.max(wanted, margin), Math.max(margin, viewWidth - width - margin))
+          let top = side === 'top' ? rect.top - gap - height : rect.bottom + gap
+          if (top < margin) top = rect.bottom + gap
+          if (top + height > viewHeight - margin) top = Math.max(margin, viewHeight - height - margin)
+          setStyle({ left: left + 'px', top: top + 'px' })
+        }
+        place()
+        view?.addEventListener('resize', place)
+        view?.addEventListener('scroll', place, true)
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
+        if (observer !== null) {
+          observer.observe(panelRef.current)
+          observer.observe(anchorRef.current)
+        }
+        return () => {
+          view?.removeEventListener('resize', place)
+          view?.removeEventListener('scroll', place, true)
+          observer?.disconnect()
+        }
+      }, [open, anchorRef, panelRef, side, align, gap, margin])
+      return style
+    }
+
     // Кнопка в подвале левой панели + окно настроек. Окно уходит в портал:
     // якорь лежит в панели, а само окно обязано перекрывать всё поле, иначе
     // список сессий накрыл бы его снизу.
@@ -4033,7 +4091,7 @@ html[${THEME_ATTR}] .pds-popover-body .pds-settings {
       const panelRef = React.useRef(null)
 
       primitives.useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
-      const position = primitives.useAnchoredPosition({
+      const position = useAnchoredPosition({
         open,
         anchorRef: rootRef,
         panelRef,

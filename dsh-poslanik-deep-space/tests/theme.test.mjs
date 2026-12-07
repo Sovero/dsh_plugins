@@ -239,7 +239,12 @@ test('настройки переехали из окна настроек в л
   // Окно уходит в портал: якорь лежит в панели, а само окно перекрывает поле.
   assert.match(client, /require\('react-dom'\)/u)
   assert.match(client, /createPortal\(/u)
-  assert.match(client, /primitives\.useAnchoredPosition\(\{/u)
+  assert.match(client, /const position = useAnchoredPosition\(\{/u)
+  assert.equal(
+    /primitives\.useAnchoredPosition/u.test(client),
+    false,
+    'хука больше нет в общих примитивах оболочки — положение считает сама тема',
+  )
   assert.match(client, /primitives\.useDismissOnOutsidePointer\(rootRef, open, setOpen, panelRef\)/u)
   // Окно раскрывается вверх от кнопки подвала: снизу мешает край экрана.
   assert.match(client, /side: 'top'/u)
