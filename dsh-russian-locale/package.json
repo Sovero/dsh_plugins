@@ -1,0 +1,28 @@
+{
+  "name": "dsh-russian-locale",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Русский языковой пакет для DSH: добавляет язык «Русский» и русские словари для установленных плагинов. / Russian language pack for DSH.",
+  "keywords": ["dsh", "dsh-plugin", "locale", "i18n", "russian"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sovero/dsh_plugins.git",
+    "directory": "dsh-russian-locale"
+  },
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "files": ["lib", "dsh.plugin.json", "cordis.patch.yml", "README.md", "LICENSE"]
+}

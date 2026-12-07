@@ -1,0 +1,20 @@
+{
+  "id": "dsh-russian-locale",
+  "version": "1.0.0",
+  "main": "./lib/index.js",
+  "description": "Русский языковой пакет для DSH / Russian language pack for DSH",
+  "client": {
+    "main": "./lib/client.js",
+    "inject": [
+      "@deepseek-ai/dsh-client-locale",
+      "@deepseek-ai/dsh-client-ui-slots"
+    ]
+  },
+  "engines": {
+    "dsh": ">=0.1.7-rc.2"
+  },
+  "contributes": {
+    "tools": [],
+    "skills": []
+  }
+}
