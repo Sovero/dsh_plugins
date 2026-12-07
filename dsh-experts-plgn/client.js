@@ -114,6 +114,7 @@ window.__ModuleLoader__.load({
         'role.menuTitle': 'Роль для этого диалога',
         'role.menuHint': 'Выбор применяется к следующему сообщению. Уже начатый ответ не меняется.',
         'role.search': 'Поиск эксперта или группы',
+        'role.noDirection': 'Без направления',
         'role.experts': 'Эксперты',
         'role.groups': 'Группы',
         'role.teams': 'Команды',
@@ -171,6 +172,15 @@ window.__ModuleLoader__.load({
         'count.members': '{n} участник|{n} участника|{n} участников',
         'count.selected': 'Выбрано: {n}',
         'count.inGroups': 'В группах: {n}',
+        'select.toggle': 'Выбрать «{name}»',
+        'select.count': 'Выбрано: {n}',
+        'select.enable': 'Включить выбранных',
+        'select.disable': 'Отключить выбранных',
+        'select.group': 'Создать группу',
+        'select.clear': 'Сбросить выбор',
+        'select.all': 'Выбрать в списке',
+        'notice.bulkEnabled': 'Включено: {n}',
+        'notice.bulkDisabled': 'Отключено: {n}',
         'action.addExpert': 'Добавить эксперта',
         'action.addGroup': 'Добавить группу',
         'action.refresh': 'Обновить',
@@ -264,6 +274,7 @@ window.__ModuleLoader__.load({
         'role.menuTitle': 'Role for this conversation',
         'role.menuHint': 'The choice applies to the next message. An answer already in progress is unchanged.',
         'role.search': 'Search an expert or group',
+        'role.noDirection': 'No direction',
         'role.experts': 'Experts',
         'role.groups': 'Teams',
         'role.teams': 'Teams',
@@ -321,6 +332,15 @@ window.__ModuleLoader__.load({
         'count.members': '{n} member|{n} members',
         'count.selected': 'Selected: {n}',
         'count.inGroups': 'In groups: {n}',
+        'select.toggle': 'Select “{name}”',
+        'select.count': 'Selected: {n}',
+        'select.enable': 'Enable selected',
+        'select.disable': 'Disable selected',
+        'select.group': 'Create group',
+        'select.clear': 'Clear selection',
+        'select.all': 'Select in list',
+        'notice.bulkEnabled': 'Enabled: {n}',
+        'notice.bulkDisabled': 'Disabled: {n}',
         'action.addExpert': 'Add expert',
         'action.addGroup': 'Add group',
         'action.refresh': 'Refresh',
@@ -480,6 +500,12 @@ window.__ModuleLoader__.load({
       return name.trim().split(/\s+/u).slice(0, 2).join(' ')
     }
 
+    /** @param {string} name @returns {string} роль участника без личного имени. */
+    function roleOf(name) {
+      const [, specialty] = String(name).split(' — ')
+      return (specialty ?? name).trim()
+    }
+
     /** Stable tone bucket per direction, so a card keeps its colour. */
     function toneOf(direction) {
       const value = String(direction ?? '')
@@ -512,6 +538,22 @@ window.__ModuleLoader__.load({
         .replace(/^\s*[-*]\s+/gmu, '• ')
         .replace(/\n{3,}/gu, '\n\n')
         .trim()
+    }
+
+    /**
+     * Первое предложение описания группы — её краткое описание мелким шрифтом.
+     * Длинный role prompt остаётся раскрываемым текстом ниже.
+     * @param {unknown} value
+     * @returns {string}
+     */
+    function shortDescription(value) {
+      const flat = plainPreview(value)
+      if (flat === '') return ''
+      const match = flat.match(/^[\s\S]{0,200}?[.!?](?:\s|$)/u)
+      const sentence = (match === null ? flat : match[0]).trim()
+      const clean = sentence.replace(/^Ты\s*—\s*/u, '').replace(/^./u, (letter) => letter.toLocaleUpperCase('ru'))
+      if (clean.length <= 160) return clean
+      return `${clean.slice(0, 159).trimEnd()}…`
     }
 
     // ---- role icon set ------------------------------------------------------
@@ -693,6 +735,28 @@ window.__ModuleLoader__.load({
       const selected = view?.selection ?? null
       const [tab, setTab] = React.useState(selected?.kind === 'group' ? 'group' : 'expert')
       const visibleCount = tab === 'group' ? groups.length : experts.length
+      /**
+       * Разложить роли по направлениям: внутри меню это единственный способ
+       * не потеряться среди сотен экспертов. Направления идут по алфавиту,
+       * внутри раздела порядок — по имени.
+       * @param {Array<Record<string, any>>} items — уже отфильтрованные роли.
+       * @returns {Array<{ title: string, items: Array<Record<string, any>> }>}
+       */
+      function sectionsOf(items) {
+        const ordered = [...items].sort((left, right) => {
+          const byDirection = String(left.direction ?? '').localeCompare(String(right.direction ?? ''), 'ru')
+          return byDirection !== 0 ? byDirection : String(left.name ?? '').localeCompare(String(right.name ?? ''), 'ru')
+        })
+        const sections = []
+        for (const item of ordered) {
+          const title = String(item.direction ?? '').trim() || t('role.noDirection')
+          const last = sections[sections.length - 1]
+          if (last === undefined || last.title !== title) sections.push({ title, items: [item] })
+          else last.items.push(item)
+        }
+        return sections
+      }
+      const expertSections = sectionsOf(experts)
       return h(
         'div',
         {
@@ -794,17 +858,25 @@ window.__ModuleLoader__.load({
             selected === null ? h('span', { className: 'dx-role-check', 'aria-hidden': true }, Glyph('check', 14)) : null,
           ),
           tab === 'expert'
-            ? experts.map((item) =>
-                h(RoleMenuItem, {
-                  key: `expert:${item.id}`,
-                  kind: 'expert',
-                  item,
-                  selected: selected?.kind === 'expert' && selected.id === item.id,
-                  disabled: busy,
-                  onSelect,
-                  t,
-                }),
-              )
+            ? expertSections.flatMap((section) => [
+                h(
+                  'div',
+                  { key: `section:${section.title}`, className: 'dx-role-section', role: 'presentation' },
+                  h('span', { className: 'dx-role-section-name' }, section.title),
+                  h('span', { className: 'dx-role-section-count', 'aria-hidden': true }, section.items.length),
+                ),
+                ...section.items.map((item) =>
+                  h(RoleMenuItem, {
+                    key: `expert:${item.id}`,
+                    kind: 'expert',
+                    item,
+                    selected: selected?.kind === 'expert' && selected.id === item.id,
+                    disabled: busy,
+                    onSelect,
+                    t,
+                  }),
+                ),
+              ])
             : groups.map((item) =>
                 h(RoleMenuItem, {
                   key: `group:${item.id}`,
@@ -1673,7 +1745,7 @@ window.__ModuleLoader__.load({
 .dx-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 10.5px; font-weight: 600; }
 .dx-tab[data-active='true'] .dx-tab-count { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
 .dx-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; }
-.dx-search { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 300px; height: 30px; padding: 0 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-specific-input-major); color: var(--dsw-alias-label-tertiary); }
+.dx-search { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 300px; box-sizing: border-box; height: 30px; padding: 0 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-specific-input-major); color: var(--dsw-alias-label-tertiary); }
 .dx-search:focus-within { border-color: var(--dsw-alias-state-business-primary); }
 .dx-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; }
 .dx-search input::placeholder { color: var(--dsw-alias-label-tertiary); }
@@ -1688,6 +1760,13 @@ window.__ModuleLoader__.load({
 .dx-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 15px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); transition: border-color 140ms ease, box-shadow 140ms ease; }
 .dx-card:hover { border-color: var(--dsw-alias-border-l2); box-shadow: 0 4px 14px var(--dsw-alias-bg-mask-2); }
 .dx-card-head { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.dx-card-select { margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: transparent; color: transparent; cursor: pointer; transition: border-color 120ms ease, background 120ms ease, color 120ms ease; }
+.dx-card-select:hover { border-color: var(--dsw-alias-label-tertiary); color: var(--dsw-alias-label-tertiary); }
+.dx-card-select[data-checked='true'] { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-label-primary-foreground); }
+.dx-card[data-selected='true'] { border-color: var(--dsw-alias-state-business-primary); box-shadow: 0 0 0 1px var(--dsw-alias-state-business-tertiary); }
+.dx-selection-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: none; padding: 10px 14px; border-top: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
+.dx-selection-count { font-size: 12px; font-weight: 650; color: var(--dsw-alias-label-primary); }
+.dx-selection-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .dx-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--dx-soft); color: var(--dx-tone); font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; }
 .dx-role-visual { display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden; line-height: 0; background: var(--dsw-alias-bg-layer-2); }
 .dx-role-visual img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -1718,6 +1797,7 @@ window.__ModuleLoader__.load({
 .dx-group-card .dx-card-head { align-items: center; }
 .dx-group-card .dx-name { white-space: normal; line-height: 18px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dx-group-card .dx-members-summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dx-group-summary { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dx-stack { display: flex; align-items: center; flex: none; padding-left: 8px; }
 .dx-stack .dx-avatar { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--dsw-alias-bg-layer-1); margin-left: -8px; font-size: 10.5px; }
 .dx-stack-more { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: -8px; border-radius: 50%; border: 2px solid var(--dsw-alias-bg-layer-1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 10.5px; font-weight: 650; }
@@ -1799,8 +1879,8 @@ window.__ModuleLoader__.load({
 .dx-role-menu-head { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 9px; border-bottom: 1px solid var(--dsw-alias-border-l1); flex: none; }
 .dx-role-menu-title { font-size: 13px; line-height: 18px; font-weight: 650; }
 .dx-role-menu-hint { color: var(--dsw-alias-label-tertiary); font-size: 10.5px; line-height: 15px; }
-.dx-role-menu-search { padding: 8px 10px; border-bottom: 1px solid var(--dsw-alias-border-l1); flex: none; }
-.dx-role-menu-search .dx-search { width: 100%; flex: 0 0 auto; }
+.dx-role-menu-search { padding: 8px 10px; border-bottom: 1px solid var(--dsw-alias-border-l1); flex: none; min-width: 0; }
+.dx-role-menu-search .dx-search { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; flex: 0 1 auto; }
 .dx-role-tabs { display: flex; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); flex: none; }
 .dx-role-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 6px 8px; border: 1px solid transparent; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .dx-role-tab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
@@ -1808,7 +1888,9 @@ window.__ModuleLoader__.load({
 .dx-role-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary); font-size: 9.5px; font-weight: 700; }
 .dx-role-tab[data-active='true'] .dx-role-tab-count { background: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-label-primary-foreground); }
 .dx-role-menu-body { display: flex; flex-direction: column; gap: 1px; padding: 6px; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
-.dx-role-section { padding: 5px 8px 3px; color: var(--dsw-alias-label-tertiary); font-size: 9.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.dx-role-section { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 8px 3px; background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-label-tertiary); font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.dx-role-section-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-role-section-count { flex: none; letter-spacing: 0; text-transform: none; opacity: 0.62; font-weight: 600; }
 .dx-role-item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
 .dx-role-item:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .dx-role-item[data-selected='true'] { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
@@ -2442,13 +2524,13 @@ window.__ModuleLoader__.load({
     }
 
     /** One expert card. */
-    function ExpertCard({ expert, groups, t, onEdit, onDelete, onToggle, busy }) {
+    function ExpertCard({ expert, groups, t, onEdit, onDelete, onToggle, busy, selected = false, onSelect }) {
       const [expanded, setExpanded] = React.useState(false)
       const preview = plainPreview(expert.description)
       const long = preview.length > 260
       return h(
         'article',
-        { className: `dx-card dx-tone-${toneOf(expert.direction)}` },
+        { className: `dx-card dx-tone-${toneOf(expert.direction)}`, 'data-selected': selected ? 'true' : 'false' },
         h(
           'div',
           { className: 'dx-card-head' },
@@ -2458,6 +2540,19 @@ window.__ModuleLoader__.load({
             { className: 'dx-card-title' },
             h('h3', { className: 'dx-name', title: expert.name }, expert.name),
             h('span', { className: 'dx-direction', title: expert.direction || t('direction.unknown') }, expert.direction || t('direction.unknown')),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dx-card-select',
+              'data-checked': selected ? 'true' : 'false',
+              'aria-pressed': selected,
+              'aria-label': t('select.toggle', { name: expert.name }),
+              title: t('select.toggle', { name: expert.name }),
+              onClick: (event) => { event.stopPropagation(); onSelect(expert.id) },
+            },
+            Glyph('check', 12),
           ),
         ),
         h(
@@ -2506,8 +2601,16 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = React.useState(false)
       const [descExpanded, setDescExpanded] = React.useState(false)
       const preview = plainPreview(group.description)
-      const longDescription = preview.length > 300
-      const summary = members.slice(0, 3).map((expert) => shortName(expert.name)).join(', ')
+      const personaStyle = /^Ты\s*—/u.test(String(group.description).trim())
+      const roles = members.map((expert) => roleOf(expert.name))
+      const composition = members.length === 0
+        ? ''
+        : `${countLabel(members.length, t('count.members'))}: ${roles.slice(0, 3).join(', ')}${members.length > 3 ? ` ${t('group.andMore', { n: members.length - 3 })}` : ''}`
+      const summary = personaStyle ? composition : shortDescription(group.description)
+      const clipped = summary.endsWith('…')
+      const rest = clipped ? '' : preview.slice(summary.length).trim()
+      const longDescription = group.description !== '' && (personaStyle || clipped || rest !== '')
+      const summaryLine = members.slice(0, 3).map((expert) => shortName(expert.name)).join(', ')
       return h(
         'article',
         { className: 'dx-card dx-group-card' },
@@ -2522,11 +2625,9 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dx-member-direction' }, countLabel(members.length, t('count.members'))),
           ),
         ),
-        h(
-          'p',
-          { className: 'dx-description', 'data-clamped': !descExpanded && longDescription ? 'true' : 'false', 'data-expanded': descExpanded ? 'true' : 'false' },
-          group.description === '' ? t('group.noDescription') : (descExpanded ? group.description : preview),
-        ),
+        group.description === '' ? null : h('p', { className: 'dx-group-summary', title: summary }, summary),
+        group.description === '' ? h('p', { className: 'dx-description' }, t('group.noDescription')) : null,
+        descExpanded ? h('p', { className: 'dx-description' }, group.description) : null,
         longDescription
           ? h(
               'button',
@@ -2544,7 +2645,7 @@ window.__ModuleLoader__.load({
           : h(
               'span',
               { className: 'dx-members-summary' },
-              summary,
+              summaryLine,
               members.length > 3 ? ` ${t('group.andMore', { n: members.length - 3 })}` : '',
             ),
         members.length === 0
@@ -2617,6 +2718,7 @@ window.__ModuleLoader__.load({
       const [dialog, setDialog] = React.useState(null)
       const [deleteBusy, setDeleteBusy] = React.useState(false)
       const [toggleBusy, setToggleBusy] = React.useState(null)
+      const [selectedIds, setSelectedIds] = React.useState(() => new Set())
 
       const load = React.useCallback(async () => {
         setStatus('loading')
@@ -2721,6 +2823,63 @@ window.__ModuleLoader__.load({
         setDirection('all')
       }
 
+      function toggleSelect(id) {
+        setSelectedIds((current) => {
+          const next = new Set(current)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+        })
+      }
+
+      function clearSelection() {
+        setSelectedIds(new Set())
+      }
+
+      function selectVisible() {
+        setSelectedIds((current) => {
+          const next = new Set(current)
+          for (const expert of filteredExperts) next.add(expert.id)
+          return next
+        })
+      }
+
+      async function bulkSetEnabled(enabled) {
+        if (selectedIds.size === 0 || toggleBusy !== null) return
+        setToggleBusy('bulk')
+        setNotice(null)
+        const count = selectedIds.size
+        try {
+          let next = data
+          for (const id of selectedIds) {
+            next = await api.call('selectable.set', { kind: 'expert', id, enabled })
+          }
+          if (next !== null && typeof next === 'object') setData(next)
+          setStatus('ready')
+          catalogBus.bump()
+          setNotice({ kind: 'success', text: t(enabled ? 'notice.bulkEnabled' : 'notice.bulkDisabled', { n: count }) })
+          clearSelection()
+        } catch (failure) {
+          setNotice({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) })
+        } finally {
+          setToggleBusy(null)
+        }
+      }
+
+      function createGroupFromSelection() {
+        if (selectedIds.size === 0) return
+        setDialog({ kind: 'group', mode: 'new', target: { expertIds: [...selectedIds] } })
+      }
+
+      React.useEffect(() => {
+        if (data === null) return
+        const known = new Set(data.experts.map((expert) => expert.id))
+        setSelectedIds((current) => {
+          const next = new Set([...current].filter((id) => known.has(id)))
+          return next.size === current.size ? current : next
+        })
+      }, [data])
+
       function saved(nextData, message) {
         if (nextData !== null && typeof nextData === 'object' && Array.isArray(nextData.experts)) {
           setData(nextData)
@@ -2728,6 +2887,7 @@ window.__ModuleLoader__.load({
           catalogBus.bump()
         }
         setDialog(null)
+        clearSelection()
         setNotice({ kind: 'success', text: message })
       }
 
@@ -2817,6 +2977,9 @@ window.__ModuleLoader__.load({
         hasFilters
           ? h('button', { type: 'button', className: 'dx-link', onClick: clearFilters }, t('action.clearFilters'))
           : null,
+        tab === 'experts' && filteredExperts.length > 0
+          ? h('button', { type: 'button', className: 'dx-link', onClick: selectVisible }, t('select.all'))
+          : null,
       )
 
       let body = null
@@ -2865,6 +3028,8 @@ window.__ModuleLoader__.load({
                 groups: groupsByExpert.get(expert.id) ?? [],
                 t,
                 busy: toggleBusy === `expert:${expert.id}`,
+                selected: selectedIds.has(expert.id),
+                onSelect: toggleSelect,
                 onToggle: (entry, enabled) => { void toggleEntry('expert', entry, enabled) },
                 onEdit: (entry) => { setDialog({ kind: 'expert', mode: 'edit', target: entry }) },
                 onDelete: (entry) => { setDialog({ kind: 'confirm-expert', target: entry }) },
@@ -3009,6 +3174,21 @@ window.__ModuleLoader__.load({
             body,
           ),
         ),
+        selectedIds.size === 0 || tab !== 'experts'
+          ? null
+          : h(
+              'div',
+              { className: 'dx-selection-bar', role: 'region', 'aria-label': t('select.count', { n: selectedIds.size }) },
+              h('span', { className: 'dx-selection-count' }, t('select.count', { n: selectedIds.size })),
+              h(
+                'div',
+                { className: 'dx-selection-actions' },
+                h('button', { type: 'button', className: 'dx-btn dx-btn-secondary', onClick: () => { void bulkSetEnabled(true) }, disabled: toggleBusy !== null }, t('select.enable')),
+                h('button', { type: 'button', className: 'dx-btn dx-btn-secondary', onClick: () => { void bulkSetEnabled(false) }, disabled: toggleBusy !== null }, t('select.disable')),
+                h('button', { type: 'button', className: 'dx-btn dx-btn-primary', onClick: createGroupFromSelection, disabled: toggleBusy !== null }, t('select.group')),
+                h('button', { type: 'button', className: 'dx-link', onClick: clearSelection }, t('select.clear')),
+              ),
+            ),
         dialog === null
           ? null
           : dialog.kind === 'expert'

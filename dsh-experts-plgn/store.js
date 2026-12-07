@@ -20,14 +20,15 @@ import { SEED_EXPERTS, SEED_REVISION } from './seed-content.js'
 import { SEED_GROUPS } from './seed-groups.js'
 import { EXTRA_SEED_EXPERTS, EXTRA_SEED_GROUPS } from './seed-extra.js'
 import { GAME_SEED_EXPERTS, GAME_SEED_GROUPS } from './seed-game.js'
+import { WORKBUDDY_SEED_EXPERTS, WORKBUDDY_SEED_GROUPS, WORKBUDDY_RETIRED_EXPERTS, WORKBUDDY_RETIRED_GROUPS } from './seed-workbuddy.js'
 import { defaultFaceForGender, faceMatchesGender, normalizeIcon } from './icon-catalog.js'
 
-/** Complete shipped catalog, including management and game-studio roles. */
-const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS]
-const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS]
+/** Complete shipped catalog: base, management/architecture, game studio and the WorkBuddy Expert Center import. */
+const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS, ...WORKBUDDY_SEED_EXPERTS]
+const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS, ...WORKBUDDY_SEED_GROUPS]
 
 /** Envelope version of the persisted document. */
-export const DATA_VERSION = 9
+export const DATA_VERSION = 10
 
 /** Suggested directions shown in the expert form (free-form text is allowed). */
 export const DIRECTIONS = [
@@ -46,6 +47,18 @@ export const DIRECTIONS = [
   'Дизайн',
   'Безопасность',
   'Документация',
+  // Направления каталога WorkBuddy Expert Center: одна категория — одно направление.
+  'Продуктовый дизайн',
+  'Техническая инженерия',
+  'Игры и пространственные вычисления',
+  'Данные и AI',
+  'Маркетинг и рост',
+  'Контент и креатив',
+  'Операции и HR',
+  'Проекты и качество',
+  'Безопасность и комплаенс',
+  'Зона Tencent',
+  'Глобальная разработка',
 ]
 
 /** Hard limits shared by the form, the bridge and the agent tool. */
@@ -277,6 +290,22 @@ export function upgradeSeedContent(data) {
   if (data.seedRevision === SEED_REVISION) return { data, changed: false }
   const stamp = now()
   const previousRevision = data.seedRevision
+
+  // Сиды, которые больше не поставляются, уходят из установленного каталога:
+  // юридические роли удалены по требованию владельца, и остаться в профиле они
+  // не должны. Членство в группах чистится вместе с записями.
+  const retiredExperts = new Set(WORKBUDDY_RETIRED_EXPERTS)
+  if (retiredExperts.size > 0) {
+    data.experts = data.experts.filter((expert) => !retiredExperts.has(expert.id))
+    for (const group of data.groups) {
+      group.expertIds = group.expertIds.filter((expertId) => !retiredExperts.has(expertId))
+    }
+  }
+  const retiredGroups = new Set(WORKBUDDY_RETIRED_GROUPS)
+  if (retiredGroups.size > 0) {
+    data.groups = data.groups.filter((group) => !retiredGroups.has(group.id))
+  }
+
   const existingExperts = new Map(data.experts.map((expert) => [expert.id, expert]))
 
   for (const seed of ALL_SEED_EXPERTS) {
@@ -319,6 +348,20 @@ export function upgradeSeedContent(data) {
     }
     data.groups.push(created)
     existingGroups.set(created.id, created)
+  }
+
+  // Группа не должна ссылаться на потерянного эксперта: если сид-роль есть,
+  // а запись пропала (например, её ошибочно убрала прошлая миграция), роль
+  // возвращается, чтобы состав команды совпадал с её описанием.
+  for (const seed of ALL_SEED_GROUPS) {
+    for (const expertId of seed.expertIds) {
+      if (existingExperts.has(expertId)) continue
+      const expertSeed = ALL_SEED_EXPERTS.find((entry) => entry.id === expertId)
+      if (expertSeed === undefined) continue
+      const created = { ...expertSeed, gender: normalizeGender(expertSeed.gender), enabled: true, createdAt: stamp, updatedAt: stamp }
+      data.experts.push(created)
+      existingExperts.set(created.id, created)
+    }
   }
 
   data.version = DATA_VERSION

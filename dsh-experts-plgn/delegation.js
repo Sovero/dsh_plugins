@@ -146,6 +146,39 @@ function buildProposal(task, classification) {
 }
 
 /**
+ * Pick the closest specialty match in the catalog: among roles of the hinted
+ * direction, prefer the one whose name and brief share more task words. The
+ * WorkBuddy import brings whole domains (law, medicine, accounting), so the
+ * first matching name is not necessarily the right specialist.
+ * @param {string} task
+ * @param {Array<Record<string, any>>} experts
+ * @param {{ direction: string, role: string }} hint
+ * @returns {Record<string, any> | undefined}
+ */
+function hintedSpecialist(task, experts, hint) {
+  const direction = hint.direction.toLocaleLowerCase('ru')
+  const role = hint.role.toLocaleLowerCase('ru')
+  const candidates = experts.filter((entry) => entry.direction.toLocaleLowerCase('ru').includes(direction)
+    || entry.name.toLocaleLowerCase('ru').includes(role))
+  if (candidates.length === 0) return undefined
+  const words = String(task ?? '').toLocaleLowerCase('ru').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3)
+  const score = (entry) => {
+    const haystack = `${entry.name} ${entry.description}`.toLocaleLowerCase('ru')
+    return words.reduce((sum, word) => sum + (haystack.includes(word) ? 1 : 0), 0)
+  }
+  let best = candidates[0]
+  let bestScore = score(best)
+  for (const entry of candidates.slice(1)) {
+    const value = score(entry)
+    if (value > bestScore) {
+      best = entry
+      bestScore = value
+    }
+  }
+  return best
+}
+
+/**
  * @param {string} task
  * @returns {{ category: string, score: number, hits: string[] }}
  */
@@ -280,11 +313,12 @@ export function routeDelegation({ task, experts, groups = [], fromId = '', coord
   const scored = scoreSpecialist(text, usable, excluded)
   const explicitSpecialist = resolveRole(usable, specialist)
   const hint = SPECIALTY_HINTS.find((entry) => entry.keywords.some((keyword) => text.toLocaleLowerCase('ru').includes(keyword)))
-  const hintExpert = hint === undefined
-    ? undefined
-    : usable.find((entry) => entry.direction.toLocaleLowerCase('ru').includes(hint.direction.toLocaleLowerCase('ru'))
-      || entry.name.toLocaleLowerCase('ru').includes(hint.role.toLocaleLowerCase('ru')))
+  const hintExpert = hint === undefined ? undefined : hintedSpecialist(text, usable, hint)
   let specialistRole = explicitSpecialist
+    // A task the rules cannot classify may still be covered by the imported
+    // catalog: the specialty hint knows the domain (law, medicine, accounting),
+    // so its match wins over a weakly scored neighbour in another field.
+    ?? (classification.category === 'general' ? hintExpert : undefined)
     ?? firstUsable(usable, rule?.specialists ?? [], excluded)
     ?? scored.expert
     ?? hintExpert

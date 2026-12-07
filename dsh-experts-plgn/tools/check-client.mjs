@@ -116,12 +116,16 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   const seeds = read('seed-content.js')
   const extra = read('seed-extra.js')
   const game = read('seed-game.js')
+  const workbuddy = read('seed-workbuddy.js')
   const icons = read('icon-catalog.js')
   const client = read('client.js')
-  assert.match(store, /export const DATA_VERSION = 9/u)
+  assert.match(store, /export const DATA_VERSION = 10/u)
   assert.match(store, /description: 12000/u)
   assert.match(store, /export function upgradeSeedContent/u)
-  assert.match(seeds, /export const SEED_REVISION = 9/u)
+  assert.match(store, /from '\.\/seed-workbuddy\.js'/u)
+  assert.match(store, /\.\.\.WORKBUDDY_SEED_EXPERTS/u)
+  assert.match(store, /\.\.\.WORKBUDDY_SEED_GROUPS/u)
+  assert.match(seeds, /export const SEED_REVISION = 28/u)
   assert.match(seeds, /Ты — \*\*Ведущий разработчик\*\*/u)
   assert.match(seeds, /Ты — \*\*GameDesigner\*\*/u)
   assert.match(extra, /seed-team-lead/u)
@@ -133,9 +137,14 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   assert.match(game, /seed-unity-developer/u)
   assert.match(game, /seed-game-qa/u)
   assert.match(game, /seed-group-games/u)
+  assert.match(workbuddy, /export const WORKBUDDY_SEED_EXPERTS = \[/u)
+  assert.match(workbuddy, /export const WORKBUDDY_SEED_GROUPS = \[/u)
+  assert.match(workbuddy, /seed-wb-/u)
+  assert.match(workbuddy, /seed-group-wb-/u)
   assert.ok((game.match(/id: 'seed-/gu) ?? []).length >= 13)
   assert.ok((seeds.match(/id: 'seed-/gu) ?? []).length >= 22)
   assert.ok((extra.match(/id: 'seed-/gu) ?? []).length >= 11)
+  assert.ok((workbuddy.match(/"id": "seed-wb-/gu) ?? []).length >= 450, 'the WorkBuddy catalog is imported into the seed')
   assert.match(icons, /length: 36/u)
   assert.match(icons, /length: 48/u)
   assert.match(client, /const EXPERT_ICON_COUNT = 36/u)
@@ -224,10 +233,10 @@ check('manifest exports and files cover every runtime resource', () => {
   for (const exported of ['./index.js', './client.js', './locale/*.json', './icon.svg']) {
     assert.ok(Object.values(pkg.exports).includes(exported), `missing export ${exported}`)
   }
-  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
+  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
     assert.ok(pkg.files.includes(file), `missing files entry ${file}`)
   }
-  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
+  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
     assert.ok(existsSync(join(root, file)), `missing file ${file}`)
   }
 })

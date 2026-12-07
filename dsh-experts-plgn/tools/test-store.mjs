@@ -60,14 +60,31 @@ const root = mkdtempSync(join(tmpdir(), 'dsh-experts-test-'))
 try {
   await test('seed catalog has the promised experts and groups', () => {
     const data = seedData()
-    assert.equal(data.version, 9)
-    assert.equal(data.seedRevision, 9)
-    assert.equal(data.experts.length, 44)
-    assert.equal(data.groups.length, 8)
-    assert.ok(data.experts.every((expert) => expert.gender === 'male' || expert.gender === 'female'), 'every seeded expert has a gender')
-    assert.ok(data.experts.every((expert) => faceMatchesGender(expert.icon, expert.gender)), 'every seeded portrait matches the gender')
-    assert.equal(data.experts.filter((expert) => expert.gender === 'female').length, 20)
-    assert.equal(data.experts.filter((expert) => expert.gender === 'male').length, 24)
+    assert.equal(data.version, 10)
+    assert.equal(data.seedRevision, 28)
+    assert.equal(data.experts.length, 515)
+    assert.equal(data.groups.length, 39)
+    // Hand-authored roles carry a portrait gender; the WorkBuddy import comes
+    // from a catalog without gender, so its records stay neutral.
+    const curated = data.experts.filter((expert) => !expert.id.startsWith('seed-wb-'))
+    const imported = data.experts.filter((expert) => expert.id.startsWith('seed-wb-'))
+    assert.equal(curated.length, 44)
+    assert.equal(imported.length, 471)
+    assert.ok(curated.every((expert) => expert.gender === 'male' || expert.gender === 'female'), 'every hand-authored expert has a gender')
+    assert.ok(curated.every((expert) => faceMatchesGender(expert.icon, expert.gender)), 'every hand-authored portrait matches the gender')
+    assert.equal(curated.filter((expert) => expert.gender === 'female').length, 20)
+    assert.equal(curated.filter((expert) => expert.gender === 'male').length, 24)
+    assert.ok(imported.every((expert) => expert.gender === undefined || expert.gender === '' || expert.gender === 'male' || expert.gender === 'female'))
+    assert.ok(imported.every((expert) => expert.gender === undefined || expert.gender === '' || faceMatchesGender(expert.icon, expert.gender)), 'imported portraits match the assigned gender')
+    assert.ok(imported.every((expert) => /[\u0400-\u04FF]/u.test(expert.name.split(' — ')[0])), 'every imported role is named in Russian')
+    assert.ok(imported.some((expert) => expert.gender === 'male') && imported.some((expert) => expert.gender === 'female'), 'both genders are represented')
+    const importedGroups = data.groups.filter((group) => group.id.startsWith('seed-group-wb-'))
+    assert.equal(importedGroups.length, 31, 'the WorkBuddy catalog contributes 31 teams')
+    assert.ok(importedGroups.every((group) => /^Ты — \*\*[^*]+\*\*/u.test(group.description)), 'each imported team prompt starts from its lead')
+    assert.ok(importedGroups.every((group) => group.description.includes('### 🚨 Правила делегирования')), 'each imported team prompt keeps the delegation rules')
+    assert.ok(importedGroups.every((group) => group.expertIds.length >= 3), 'every imported team has its members')
+    assert.ok(imported.some((expert) => expert.direction === 'Зона Tencent'), 'imported roles carry their catalog direction')
+    assert.ok(imported.every((expert) => !expert.description.includes('WorkBuddy Expert Center')), 'imported briefs do not name the catalog')
     assert.ok(data.experts.some((expert) => expert.id === 'seed-premium-dev'))
     assert.ok(data.experts.some((expert) => expert.id === 'seed-game-designer'))
     assert.equal(data.experts.find((expert) => expert.id === 'seed-premium-dev').name, 'Иван — Ведущий разработчик')
@@ -129,6 +146,8 @@ try {
     assert.ok(data.groups.every((group) => group.id.startsWith('seed-group-')))
     const ids = new Set(data.experts.map((expert) => expert.id))
     assert.equal(ids.size, data.experts.length, 'seed expert ids must be unique')
+    const names = new Set(data.experts.map((expert) => expert.name))
+    assert.equal(names.size, data.experts.length, 'seed expert names must be unique')
     for (const group of data.groups) {
       assert.ok(group.expertIds.length > 0, `${group.name} must have members`)
       for (const id of group.expertIds) assert.ok(ids.has(id), `${group.name} references unknown ${id}`)
@@ -172,13 +191,13 @@ try {
     const file = join(root, 'fresh', 'data.json')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.experts.length, 44)
-    assert.equal(state.groups.length, 8)
+    assert.equal(state.experts.length, 515)
+    assert.equal(state.groups.length, 39)
     assert.ok(existsSync(file))
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
-    assert.equal(onDisk.version, 9)
-    assert.equal(onDisk.seedRevision, 9)
-    assert.equal(onDisk.experts.length, 44)
+    assert.equal(onDisk.version, 10)
+    assert.equal(onDisk.seedRevision, 28)
+    assert.equal(onDisk.experts.length, 515)
     assert.deepEqual(readdirSync(join(root, 'fresh')), ['data.json'], 'no temporary files may survive a write')
   })
 
@@ -186,19 +205,19 @@ try {
     const file = join(root, 'crud', 'data.json')
     const store = createStore({ file, log: silent })
     const created = store.saveExpert({ name: 'Тест Тестов', direction: 'Backend', description: 'Пишет тесты.' })
-    assert.equal(created.experts.length, 45)
+    assert.equal(created.experts.length, 516)
     const newExpert = created.experts[0]
     assert.equal(newExpert.name, 'Тест Тестов')
     assert.ok(newExpert.id !== undefined && !newExpert.id.startsWith('seed-'))
     assert.match(newExpert.icon, /^face-(?:[1-9]|[12]\d|3[0-6])$/u, 'new expert gets a default face icon')
 
     const updated = store.saveExpert({ id: newExpert.id, name: 'Тест Обновлённый', direction: 'Backend', icon: 'face-7', description: 'Пишет и ревьюит тесты.' })
-    assert.equal(updated.experts.length, 45)
+    assert.equal(updated.experts.length, 516)
     assert.equal(updated.experts.find((expert) => expert.id === newExpert.id).name, 'Тест Обновлённый')
     assert.equal(updated.experts.find((expert) => expert.id === newExpert.id).icon, 'face-7')
 
     const deleted = store.deleteExpert(newExpert.id)
-    assert.equal(deleted.experts.length, 44)
+    assert.equal(deleted.experts.length, 515)
     assert.equal(deleted.experts.some((expert) => expert.id === newExpert.id), false)
     assert.throws(() => store.deleteExpert(newExpert.id), (error) => error.code === 'not-found')
   })
@@ -330,9 +349,9 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.seedRevision, 9)
-    assert.equal(state.version, 9)
-    assert.equal(state.experts.length, 45, '20 old seeds + user + 24 introduced roles')
+    assert.equal(state.seedRevision, 28)
+    assert.equal(state.version, 10)
+    assert.equal(state.experts.length, 516, '515 seeded − 24 removed + 1 user + 24 re-added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-premium-dev'), 'new agency role added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-game-designer'), 'new game role added')
     for (const id of ['seed-team-lead', 'seed-cio', 'seed-project-manager', 'seed-enterprise-architect', 'seed-solution-architect', 'seed-data-architect', 'seed-integration-architect', 'seed-1c-architect', 'seed-1c-analyst', 'seed-game-producer', 'seed-unity-developer', 'seed-unreal-developer', 'seed-gameplay-programmer', 'seed-mobile-game-developer', 'seed-game-network-engineer', 'seed-game-3d-artist', 'seed-game-technical-artist', 'seed-level-designer', 'seed-game-qa', 'seed-game-audio-designer', 'seed-game-economy-designer']) {
@@ -496,10 +515,23 @@ try {
       experts: data.experts,
       groups: data.groups,
     })
+    // Юридических ролей в каталоге больше нет: на такую задачу плагин
+    // предлагает создать специалиста и ждёт подтверждения.
     assert.equal(legal.kind, 'proposal')
     assert.equal(legal.needsConfirmation, true)
     assert.equal(legal.proposal.direction, 'Право')
     assert.match(legal.proposal.name, /Юрист/u)
+
+    const music = routeDelegation({
+      task: 'Нужен композитор, чтобы написать музыку',
+      experts: data.experts,
+      groups: data.groups,
+    })
+    // A specialty the catalog still does not cover returns a proposal.
+    assert.equal(music.kind, 'proposal')
+    assert.equal(music.needsConfirmation, true)
+    assert.equal(music.proposal.direction, 'Музыка')
+    assert.match(music.proposal.name, /Композитор/u)
 
     const team = routeDelegation({
       task: 'Нужно собрать дизайн-систему',
@@ -632,7 +664,7 @@ try {
     first.saveExpert({ name: 'Перезапуск', direction: '1С', description: 'Проверяет сохранность.' })
     const second = createStore({ file, log: silent })
     const state = second.state()
-    assert.equal(state.experts.length, 45)
+    assert.equal(state.experts.length, 516)
     assert.ok(state.experts.some((expert) => expert.name === 'Перезапуск'))
   })
 
@@ -644,8 +676,8 @@ try {
     writeFileSync(file, '{ this is not json', 'utf8')
     const recovered = createStore({ file, log: silent })
     const state = recovered.state()
-    assert.equal(state.experts.length, 44)
-    assert.equal(state.groups.length, 8)
+    assert.equal(state.experts.length, 515)
+    assert.equal(state.groups.length, 39)
     const backups = readdirSync(directory).filter((name) => name.includes('.corrupt-'))
     assert.equal(backups.length, 1)
   })
@@ -662,7 +694,7 @@ try {
     })
     assert.ok(clean !== null)
     assert.equal(clean.experts.length, 2, 'the nameless record is skipped, the duplicate survives with a fresh id')
-    assert.equal(clean.version, 9)
+    assert.equal(clean.version, 10)
     assert.equal(clean.seedRevision, 0)
     assert.equal(clean.experts[0].enabled, true, 'missing enabled defaults to true')
     assert.equal(clean.experts[0].direction, 'Без направления')

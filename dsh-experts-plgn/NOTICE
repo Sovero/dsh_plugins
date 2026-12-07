@@ -10,6 +10,12 @@ agent personas from The Agency:
 
   https://github.com/msitarzewski/agency-agents
 
+The WorkBuddy roles and teams (seed-workbuddy.js) are generated from the
+WorkBuddy Expert Center catalog, a local skill directory (expert-catalog, MIT,
+author «Билли») built from the official expert_center.json manifest. Russian
+descriptions, professions and tags come from that catalog; the role briefs wrap
+them in this plugin's own structure.
+
 The remaining role briefs, team briefs and all plugin code are original work for
 this plugin. Technical names, commands, URLs and code samples inside role briefs
 remain as named by their projects.
