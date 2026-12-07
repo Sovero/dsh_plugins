@@ -10352,7 +10352,37 @@ html[${THEME_ATTR}] .pds-popover-body .pds-settings {
         if (plugin === null || typeof plugin !== 'object' || typeof plugin.apply !== 'function') {
           throw new Error('фабрика темы не вернула плагин: ' + id)
         }
-        const started = ctx.plugin(plugin)
+        // Тема — гость панели «Образы»: её собственные строки в «Настройках →
+        // Общие» не нужны, все переключатели живут в разделе «Образы».
+        const guest = {
+          ...plugin,
+          apply(child) {
+            const slots = child.slots
+            if (slots !== undefined && typeof slots.register === 'function') {
+              const proxy = new Proxy(slots, {
+                get(target, property) {
+                  if (property === 'register') {
+                    return (entry, component) =>
+                      (entry?.name === 'settings.general.item' ? () => {} : target.register(entry, component))
+                  }
+                  if (property === 'inject') {
+                    return (name, callback) =>
+                      (name === 'settings.general.item' ? () => {} : target.inject(name, callback))
+                  }
+                  const value = Reflect.get(target, property, target)
+                  return typeof value === 'function' ? value.bind(target) : value
+                },
+              })
+              try {
+                Object.defineProperty(child, 'slots', { value: proxy, configurable: true })
+              } catch (error) {
+                console.warn('[sovero-themes] slots filter unavailable', error)
+              }
+            }
+            return plugin.apply(child)
+          },
+        }
+        const started = ctx.plugin(guest)
         fiber = started
         // Старт асинхронный: тема ждёт сервисы (theme, slots, timer). Ошибку не
         // глотаем — панель должна показать, что тема не поднялась.
