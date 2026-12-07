@@ -1,0 +1,5 @@
+# DSH bundle assembly layer: insert this plugin on official assembly.
+- insert:
+    - id: dsh-token-economizer
+      name: dsh-token-economizer
+      config: {}
