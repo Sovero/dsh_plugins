@@ -1,6 +1,6 @@
 {
   "name": "dsh-veil-of-ulgard",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "type": "module",
   "description": "Тема «Покров Ульгарда» для DSH / Veil of Ulgard theme for DSH: a dark-fantasy night of ashen spires, a veiled moon, drifting mist, rising embers and ravens over a ruined gate; the pointer carries a lantern that parts the darkness.",
   "keywords": [
@@ -35,6 +35,23 @@
     },
     "client": {
       "platform": "web"
+    },
+    "theme": {
+      "order": 30,
+      "chips": [
+        "#101014",
+        "#1c1c22",
+        "#c9a227",
+        "#e8e3d8"
+      ],
+      "label": {
+        "ru": "Покров Ульгарда",
+        "en": "Veil of Ulgard"
+      },
+      "summary": {
+        "ru": "Ночь над мёртвым городом: башни в три плана, луна за покровом, вороны и пепел; фонарь искателя идёт за курсором.",
+        "en": "A night over a dead city: towers in three planes, a veiled moon, ravens and ash; a seeker lantern follows the pointer."
+      }
     }
   },
   "files": [
