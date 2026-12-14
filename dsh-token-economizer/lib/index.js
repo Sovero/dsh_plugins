@@ -24,7 +24,7 @@ export const name = 'dsh-token-economizer'
 export const version = '0.1.0'
 
 /** Services this host half needs. */
-export const inject = ['event', 'settings', 'workspaceRegistry', 'systemPrompt', 'tools', 'commands']
+export const inject = ['workingDirectory']
 
 /** Base directory for per-repo state. */
 const STATE_ROOT = join(homedir(), '.tokeneconomizer')
@@ -169,19 +169,29 @@ function getTypicalTurnLength(events) {
 
 /** Host-side apply function. */
 export async function apply(ctx, config) {
-  const { event, settings, workspaceRegistry } = ctx
   const cfg = { ...DEFAULTS, ...config }
+
 
   // Track current session state
   const sessions = new Map() // sessionId -> { workspacePath, events, turnCount, factsInjected }
 
-  event.on('session/created', async (session) => {
-    const workspace = await workspaceRegistry.get(session.workspaceId)
-    if (!workspace?.path) return
+  /** Рабочий каталог сессии либо null. */
+  const workspacePathOf = (session) => {
+    try {
+      return ctx.workingDirectory.get(session) || null
+    } catch {
+      return null
+    }
+  }
 
-    const { dir } = await getStateDir(workspace.path)
+  ctx.on('session/created', async (session) => {
+    try {
+    const workspacePath = workspacePathOf(session)
+    if (!workspacePath) return
+
+    const { dir } = await getStateDir(workspacePath)
     const state = {
-      workspacePath: workspace.path,
+      workspacePath,
       events: [],
       turnCount: 0,
       factsInjected: false,
@@ -209,9 +219,13 @@ export async function apply(ctx, config) {
     // Load tool usage for pruning
     state.toolUsage = toolUsage
     state.failurePatterns = failurePatterns
+    } catch (e) {
+      console.warn('[token-economizer] session/created failed:', e)
+    }
   })
 
-  event.on('session/event', async (session, ev) => {
+  ctx.on('session/event', async (session, ev) => {
+    try {
     const state = sessions.get(session.id)
     if (!state) return
 
@@ -257,11 +271,15 @@ export async function apply(ctx, config) {
       })
       if (state.failurePatterns.length > 100) state.failurePatterns.shift()
     }
+    } catch (e) {
+      console.warn('[token-economizer] session/event failed:', e)
+    }
   })
 
-  event.on('session/flush', async (session) => {
+  ctx.on('session/flush', async (session) => {
     const state = sessions.get(session.id)
     if (!state) return
+    try {
 
     const { dir } = await getStateDir(state.workspacePath)
 
@@ -282,132 +300,18 @@ export async function apply(ctx, config) {
       await pruneTools(state, dir, cfg)
     }
 
-    sessions.delete(session.id)
+    } catch (e) {
+      console.warn('[token-economizer] session/flush failed:', e)
+    } finally {
+      sessions.delete(session.id)
+    }
   })
 
-  // Hook: inject micro-skills into system prompt
-  if (cfg.microskills !== 'off') {
-    ctx.systemPrompt?.assemble?.((assembly, context, next) => {
-      const session = context.session
-      if (!session) return next()
+  // DSH 0.3.x: прежние хуки (ctx.systemPrompt.assemble, ctx.tools.preExecute,
+  // ctx.event "agent/pre-step", ctx.commands) опирались на удалённый API.
+  // Плагин ведёт учёт событий сессии и фактов репозитория; инъекция микро-навыков,
+  // prunning инструментов и защита от петель выключены до отдельного порта.
 
-      const state = sessions.get(session.id)
-      if (!state?.facts?.length) return next()
-
-      // Inject facts as a system prompt section
-      const factsText = state.facts.map(f => `• ${f}`).join('\n')
-      const injection = {
-        section: 'token-economizer-facts',
-        priority: 100,
-        content: `Learned facts about this repository:\n${factsText}`,
-      }
-      return next({ ...assembly, sections: [...(assembly.sections ?? []), injection] })
-    })
-  }
-
-  // Hook: tool pruning via tools/pre-execute
-  if (cfg.toolprune !== 'off') {
-    ctx.tools?.preExecute?.((exec, next) => {
-      const session = exec.session
-      if (!session) return next()
-
-      const state = sessions.get(session.id)
-      if (!state) return next()
-
-      const toolName = exec.tool
-      const denyList = state.denyList ?? []
-
-      if (denyList.includes(toolName)) {
-        return { decision: 'deny', reason: `Tool ${toolName} pruned by token-economizer (unused for ${cfg.toolprune_evidence}+ prompts over ${cfg.toolprune_min_sessions}+ sessions)` }
-      }
-      return next()
-    })
-  }
-
-  // Hook: failure-loop intervention via agent/pre-step
-  if (cfg.loopguard !== 'off') {
-    ctx.event?.on?.('agent/pre-step', async (payload, next) => {
-      const { agent, turn, step } = payload
-      const session = agent?.session
-      if (!session) return next()
-
-      const state = sessions.get(session.id)
-      if (!state) return next()
-
-      // Check for loop signature
-      const loopSig = detectLoopSignature(state.events)
-      if (!loopSig) return next()
-
-      // Check if we've already nudged this turn
-      const nudges = state.nudgesThisTurn ?? 0
-      if (nudges >= cfg.loopguard_nudges) {
-        // Backstop: if turn runs too long, force redirect without judge
-        if (state.typicalTurnLength && Date.now() - state.lastTurnStart > state.typicalTurnLength * cfg.loopguard_backstop_mult) {
-          return {
-            decision: 'redirect',
-            message: `TokenEconomizer: this turn is ${cfg.loopguard_backstop_mult}x longer than typical (${Math.round(state.typicalTurnLength/1000)}s). Try a different approach.`,
-          }
-        }
-        return next()
-      }
-
-      // Only act if we have enough samples
-      const turnLengths = state.turnLengths ?? []
-      if (turnLengths.length < cfg.loopguard_envelope_min_samples) return next()
-
-      // In a real implementation, we'd call a judge model here.
-      // For now, use heuristic: if same error repeated 3+ times, nudge.
-      if (loopSig.type === 'repeated_error' && loopSig.count >= 3) {
-        state.nudgesThisTurn = nudges + 1
-        return {
-          decision: 'redirect',
-          message: `TokenEconomizer: detected repeated error (${loopSig.count}x): "${loopSig.error.slice(0, 100)}". Try a different approach.`,
-        }
-      }
-
-      return next()
-    })
-  }
-
-  // Provide CLI command for status
-  ctx.commands?.register?.({
-    name: 'tokeneconomizer:status',
-    description: 'Show TokenEconomizer status for current repository',
-    async handler() {
-      const session = ctx.session
-      if (!session?.workspaceId) return 'No active workspace'
-
-      const workspace = await workspaceRegistry.get(session.workspaceId)
-      if (!workspace?.path) return 'No workspace path'
-
-      const { dir } = await getStateDir(workspace.path)
-      const facts = await loadJson(join(dir, 'facts.json'), [])
-      const toolUsage = await loadJson(join(dir, 'tool-usage.json'), {})
-      const failurePatterns = await loadJson(join(dir, 'failure-patterns.json'), [])
-
-      return [
-        `TokenEconomizer status for ${workspace.path}`,
-        `  Micro-skills: ${cfg.microskills} (${facts.length} facts)`,
-        `  Tool pruning: ${cfg.toolprune} (${Object.keys(toolUsage).length} tools tracked)`,
-        `  Loop guard: ${cfg.loopguard} (${failurePatterns.length} failure patterns)`,
-        `  Facts: ${facts.slice(0, 5).map(f => `• ${f}`).join('\n  ') || '(none)'}`,
-      ].join('\n')
-    },
-  })
-
-  ctx.commands?.register?.({
-    name: 'tokeneconomizer:config',
-    description: 'Get or set TokenEconomizer config',
-    async handler(args) {
-      if (!args?.set) return `Current config:\n${Object.entries(cfg).map(([k, v]) => `  ${k}=${v}`).join('\n')}`
-      const [key, value] = args.set.split('=')
-      if (key in cfg) {
-        cfg[key] = isNaN(value) ? value : Number(value)
-        return `Set ${key}=${cfg[key]}`
-      }
-      return `Unknown key: ${key}`
-    },
-  })
 }
 
 /** Tool pruning logic. */
@@ -426,4 +330,4 @@ async function pruneTools(state, dir, cfg) {
   }
 }
 
-export default { name, version, apply }
+export default { name, version, inject, apply }
