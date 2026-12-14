@@ -436,7 +436,7 @@ async function readJsonBody(request) {
  * @param {import('node:http').IncomingMessage} request
  * @returns {number | undefined} rejection status, or undefined when admitted.
  */
-function rejectionOf(ctx, request) {
+function rejectionOf(ctx, request, peer) {
   const headers = /** @type {Record<string, string | string[] | undefined>} */ (request.headers)
   if (headers['sec-fetch-site'] === 'cross-site') return 403
   const origin = headers.origin
@@ -447,24 +447,14 @@ function rejectionOf(ctx, request) {
       return 403
     }
   }
-  const connection = ctx.get('connection')
-  if (connection === undefined || connection === null) return 503
-  try {
-    if (typeof connection.admit === 'function') {
-      const admission = connection.admit(/** @type {never} */ (request))
-      if (admission !== null && typeof admission === 'object' && 'rejection' in admission) {
-        return typeof admission.rejection === 'number' ? admission.rejection : 503
-      }
-      return admission !== null && typeof admission === 'object' && 'peer' in admission ? undefined : 503
-    }
-    if (typeof connection.requestRejection === 'function') {
-      const rejection = connection.requestRejection(/** @type {never} */ (request))
-      return typeof rejection === 'number' ? rejection : undefined
-    }
-    return 503
-  } catch {
-    return 503
-  }
+  // DSH 0.3 decides route authentication in the web server: the registration
+  // below declares `auth: 'required'`, and an admitted Peer reaches the handler
+  // as its third argument. The hand-rolled `ctx.connection.admit(request)` this
+  // plugin used before that change received a raw IncomingMessage, whose
+  // relative `url` no longer parses as a URL, so admission threw and every
+  // request ended in 503 ("Требуется вход в DSH" in the panel).
+  if (peer === undefined || peer === null) return 403
+  return undefined
 }
 
 /**
@@ -1281,14 +1271,16 @@ export function apply(ctx) {
   ctx.effect(
     () =>
       ctx.webServer.register({
-        kind: 'exact',
-        path: RPC_PATH,
-        /**
-         * @param {import('node:http').IncomingMessage} request
-         * @param {import('node:http').ServerResponse} response
-         */
-        handler: async (request, response) => {
-          const rejection = rejectionOf(ctx, request)
+          kind: 'exact',
+          path: RPC_PATH,
+          auth: 'required',
+          /**
+           * @param {import('node:http').IncomingMessage} request
+           * @param {import('node:http').ServerResponse} response
+           * @param {unknown} peer
+           */
+          handler: async (request, response, peer) => {
+            const rejection = rejectionOf(ctx, request, peer)
           if (rejection !== undefined) {
             sendJson(response, rejection, { ok: false, error: { code: 'forbidden', message: 'Требуется вход в DSH.' } })
             return
