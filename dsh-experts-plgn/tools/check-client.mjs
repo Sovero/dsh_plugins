@@ -125,7 +125,7 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   assert.match(store, /from '\.\/seed-workbuddy\.js'/u)
   assert.match(store, /\.\.\.WORKBUDDY_SEED_EXPERTS/u)
   assert.match(store, /\.\.\.WORKBUDDY_SEED_GROUPS/u)
-  assert.match(seeds, /export const SEED_REVISION = 28/u)
+  assert.match(seeds, /export const SEED_REVISION = 29/u)
   assert.match(seeds, /Ты — \*\*Ведущий разработчик\*\*/u)
   assert.match(seeds, /Ты — \*\*GameDesigner\*\*/u)
   assert.match(extra, /seed-team-lead/u)
@@ -239,6 +239,14 @@ check('manifest exports and files cover every runtime resource', () => {
   for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
     assert.ok(existsSync(join(root, file)), `missing file ${file}`)
   }
+})
+
+check('expert ids and subagent names never start with a digit', () => {
+  const store = read('store.js')
+  const index = read('index.js')
+  assert.ok(store.includes('function newId()'), 'store has a letter-start id generator')
+  assert.ok(store.includes('/^\\d/u.test(id)'), 'id generator retries ids that start with a digit')
+  assert.ok(index.includes('/^[a-z]/u.test(slugBody)'), 'subagent slug gets a letter prefix')
 })
 
 const failed = checks.filter((entry) => !entry.ok)

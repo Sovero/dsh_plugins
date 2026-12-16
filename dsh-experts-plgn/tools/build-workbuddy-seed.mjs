@@ -7,7 +7,10 @@
 // - одиночный эксперт  → эксперт        (id seed-wb-<catalog-id>)
 // - участник команды   → эксперт        (id seed-wb-m-<member-id>)
 // - команда            → группа         (id seed-group-wb-<team-id>, expertIds =
-//                                        участники этой команды)
+//                                        участники этой команды), кроме команд
+//                                        из RETIRED_TEAMS: они не поставляются
+//                                        как группы, а участники остаются
+//                                        отдельными экспертами.
 //
 // Участники команд есть только внутри команд (в списке одиночных экспертов их
 // нет), поэтому без отдельного сида группу не собрать. Направление берётся из
@@ -483,6 +486,22 @@ function isLegalRole(value) {
   return /юрист|юрисконсульт|юридическ|правов|судебн|litigation|legal|counsel|lawyer|договорн|прецедент|статут/iu.test(String(value ?? ''))
 }
 
+/**
+ * Команды, которые владелец попросил убрать из каталога плагина. Записи
+ * остаются в исходном каталоге WorkBuddy, поэтому исключаем их по id команды:
+ * сама группа не поставляется и убирается из уже установленного data.json, а
+ * участники остаются в каталоге отдельными экспертами со своими ролями.
+ */
+const RETIRED_TEAMS = new Set([
+  'TaxComplianceTeam',
+  'HuashuDataPro',
+  'InvoiceVerifyWorkbuddy',
+  'NcreExpert',
+  'AcademicJournalSelector',
+  'ContentCreationExpertProd',
+  'EdgeoneMakersExperts',
+])
+
 const untranslated = teams.filter((team) => TEAM_NAMES[team.id] === undefined).map((team) => team.id)
 if (untranslated.length > 0) console.warn('нет русского названия команды: ' + untranslated.join(', '))
 
@@ -569,6 +588,12 @@ teams.forEach((team, teamIndex) => {
     memberIds.push(id)
     memberRoles.push(profession)
   }
+  if (RETIRED_TEAMS.has(team.id)) {
+    // Участники удаляемой команды уже добавлены выше как отдельные эксперты:
+    // так их роли и назначенные имена остаются прежними.
+    retiredGroups.push(`seed-group-wb-${slug(team.id)}`)
+    return
+  }
   if (memberIds.length === 0) {
     retiredGroups.push(`seed-group-wb-${slug(team.id)}`)
     return
@@ -611,9 +636,10 @@ const body = [
   `/** Команды каталога как группы: ${groups.length}. */`,
   `export const WORKBUDDY_SEED_GROUPS = ${JSON.stringify(groups, null, 2)}`,
   '',
-  '/** Юридические сиды прошлых поставок: их нужно убрать из уже установленного каталога. */',
+  '/** Сиды прошлых поставок, которые больше не поставляются: их нужно убрать из уже установленного каталога. */',
   `export const WORKBUDDY_RETIRED_EXPERTS = ${JSON.stringify(retiredExperts, null, 2)}`,
   '',
+  '/** Группы прошлых поставок, которые нужно убрать из уже установленного каталога. */',
   `export const WORKBUDDY_RETIRED_GROUPS = ${JSON.stringify(retiredGroups, null, 2)}`,
   '',
 ]

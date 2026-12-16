@@ -432,7 +432,7 @@ async function main() {
       assert.match(tabs[0], /Эксперты/u)
       assert.match(tabs[1], /Группы/u)
       assert.match(tabs[0], /515/u)
-      assert.match(tabs[1], /39/u)
+      assert.match(tabs[1], /32/u)
       assert.equal(await evaluate(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card .dx-switch').length`), 515, 'every expert card has a switch')
       const cardSwitch = await evaluate(`(() => {
         const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes(${JSON.stringify(ANNA)}))
@@ -582,10 +582,13 @@ async function main() {
 
     await step('the groups tab shows the seeded teams', async () => {
       await openTab('Группы')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 39`, 'thirty nine seeded groups')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 32`, 'thirty two seeded groups')
       const names = await cardNames()
       for (const expected of ['Компания по разработке ПО', 'Группа разработчиков 1С', 'Группа аналитиков', 'Студия дизайна', 'Отдел контроля качества', 'Платформа и инфраструктура', 'Архитектура и управление ИТ', 'Разработка игр']) {
         assert.ok(names.includes(expected), `group ${expected}`)
+      }
+      for (const removed of ['Налоговый комплаенс', 'Анализ данных Huashu', 'Умная проверка счетов', 'Эксперты NCRE', 'Подбор научного журнала v3.1', 'Контент для автопрома', 'Makers Dev: разработка EdgeOne']) {
+        assert.ok(!names.includes(removed), `removed group ${removed} is absent`)
       }
       const disableAnna = await pageFetch('selectable.set', { kind: 'expert', id: 'seed-backend-python', enabled: false })
       assert.equal(disableAnna.status, 200, 'expert disabled before team switch')
@@ -656,7 +659,7 @@ async function main() {
       assert.match(await evaluate(`document.querySelector('.dx-dialog').innerText`), /Выбрано: 2/u)
       await click('Сохранить', '.dx-dialog')
       await waitFor(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-name')].some((element) => element.innerText.trim() === ${JSON.stringify(GROUP)})`, 'new group card')
-      assert.equal(await cardCount(), 40)
+      assert.equal(await cardCount(), 33)
       const stored = readDocument().groups.find((entry) => entry.name === GROUP)
       assert.ok(stored !== undefined)
       assert.equal(stored.expertIds.length, 2)
@@ -671,7 +674,7 @@ async function main() {
       await clickCardAction(GROUP_EDITED, 'Удалить')
       await waitFor(`!!document.querySelector('.dx-dialog')`, 'group delete confirmation')
       await click('Удалить', '.dx-dialog')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 39`, 'group deleted')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 32`, 'group deleted')
       assert.equal(readDocument().groups.some((entry) => String(entry.name).startsWith(PREFIX)), false)
     })
 
@@ -703,8 +706,8 @@ async function main() {
         }
       })()`)
       assert.match(page.title, /Роли экспертов/u)
-      assert.equal(page.rows, 554, '515 experts and 39 groups are listed')
-      assert.equal(page.switches, 554, '515 experts and 39 groups, one switch each')
+      assert.equal(page.rows, 547, '515 experts and 32 groups are listed')
+      assert.equal(page.switches, 547, '515 experts and 32 groups, one switch each')
       assert.ok(page.groups.some((line) => line.includes('Эксперты')) && page.groups.some((line) => line.includes('Группы')))
       await shot('settings-roles')
 
@@ -752,7 +755,7 @@ async function main() {
       await shot('composer-role-expert')
 
       await openRoleMenu()
-      await ensureRoleTab('Команды', 39)
+      await ensureRoleTab('Команды', 32)
       await pickRoleItem('Группа аналитиков')
       await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Группа аналитиков'`, 'group label')
       const groupSelection = await pageFetch('role.view', { sessionId: composerSessionId })

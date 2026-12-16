@@ -15,6 +15,22 @@
 
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+
+/**
+ * Новый идентификатор записи.
+ *
+ * DSH передаёт id эксперта в аргументах инструмента, а идентификатор,
+ * начинающийся с цифры, там недопустим — делегирование такому эксперту
+ * сломается. Поэтому первый символ всегда буква (UUID начинается с hex-цифры,
+ * которая может быть 0–9).
+ *
+ * @returns {string}
+ */
+function newId() {
+  let id = randomUUID()
+  while (/^\d/u.test(id)) id = randomUUID()
+  return id
+}
 import { dirname } from 'node:path'
 import { SEED_EXPERTS, SEED_REVISION } from './seed-content.js'
 import { SEED_GROUPS } from './seed-groups.js'
@@ -216,7 +232,10 @@ export function sanitizeData(value) {
   for (const raw of source.experts) {
     if (raw === null || typeof raw !== 'object') continue
     const item = /** @type {Record<string, unknown>} */ (raw)
-    const id = typeof item.id === 'string' && item.id !== '' && !seenExperts.has(item.id) ? item.id : randomUUID()
+    // Id эксперта уходит в аргументы инструмента, поэтому он обязан
+    // начинаться с буквы; цифровой старт или дубль заменяем новым.
+    const requestedId = typeof item.id === 'string' ? item.id.trim() : ''
+    const id = requestedId !== '' && /^[A-Za-z]/u.test(requestedId) && !seenExperts.has(requestedId) ? requestedId : newId()
     if (seenExperts.has(id)) continue
     try {
       // A missing direction is the only tolerated gap: fall back to a generic
@@ -248,7 +267,8 @@ export function sanitizeData(value) {
   for (const raw of source.groups) {
     if (raw === null || typeof raw !== 'object') continue
     const item = /** @type {Record<string, unknown>} */ (raw)
-    const id = typeof item.id === 'string' && item.id !== '' && !seenGroups.has(item.id) ? item.id : randomUUID()
+    const requestedId = typeof item.id === 'string' ? item.id.trim() : ''
+    const id = requestedId !== '' && /^[A-Za-z]/u.test(requestedId) && !seenGroups.has(requestedId) ? requestedId : newId()
     if (seenGroups.has(id)) continue
     try {
       const normalized = normalizeGroup(item)
@@ -292,8 +312,9 @@ export function upgradeSeedContent(data) {
   const previousRevision = data.seedRevision
 
   // Сиды, которые больше не поставляются, уходят из установленного каталога:
-  // юридические роли удалены по требованию владельца, и остаться в профиле они
-  // не должны. Членство в группах чистится вместе с записями.
+  // юридические роли и команды, удалённые по требованию владельца, не должны
+  // оставаться в профиле. Членство в группах чистится вместе с ролями; роли
+  // участников удалённых команд остаются в каталоге отдельными экспертами.
   const retiredExperts = new Set(WORKBUDDY_RETIRED_EXPERTS)
   if (retiredExperts.size > 0) {
     data.experts = data.experts.filter((expert) => !retiredExperts.has(expert.id))
@@ -485,7 +506,7 @@ export function createStore({ file, log }) {
           Object.assign(existing, normalized, { icon, gender, updatedAt: stamp })
           return
         }
-        const expertId = randomUUID()
+        const expertId = newId()
         const gender = requestedGender
         let icon = normalizeIcon('expert', requestedIcon, expertId)
         if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
@@ -542,7 +563,7 @@ export function createStore({ file, log }) {
           Object.assign(existing, { name: normalized.name, icon, description: normalized.description, expertIds, updatedAt: stamp })
           return
         }
-        const groupId = randomUUID()
+        const groupId = newId()
         draft.groups.unshift({
           id: groupId,
           name: normalized.name,

@@ -61,9 +61,9 @@ try {
   await test('seed catalog has the promised experts and groups', () => {
     const data = seedData()
     assert.equal(data.version, 10)
-    assert.equal(data.seedRevision, 28)
+    assert.equal(data.seedRevision, 29)
     assert.equal(data.experts.length, 515)
-    assert.equal(data.groups.length, 39)
+    assert.equal(data.groups.length, 32)
     // Hand-authored roles carry a portrait gender; the WorkBuddy import comes
     // from a catalog without gender, so its records stay neutral.
     const curated = data.experts.filter((expert) => !expert.id.startsWith('seed-wb-'))
@@ -79,7 +79,20 @@ try {
     assert.ok(imported.every((expert) => /[\u0400-\u04FF]/u.test(expert.name.split(' — ')[0])), 'every imported role is named in Russian')
     assert.ok(imported.some((expert) => expert.gender === 'male') && imported.some((expert) => expert.gender === 'female'), 'both genders are represented')
     const importedGroups = data.groups.filter((group) => group.id.startsWith('seed-group-wb-'))
-    assert.equal(importedGroups.length, 31, 'the WorkBuddy catalog contributes 31 teams')
+    assert.equal(importedGroups.length, 24, 'the WorkBuddy catalog contributes 24 teams')
+    const removedGroupNames = [
+      'Налоговый комплаенс',
+      'Анализ данных Huashu',
+      'Умная проверка счетов',
+      'Эксперты NCRE',
+      'Подбор научного журнала v3.1',
+      'Контент для автопрома',
+      'Makers Dev: разработка EdgeOne',
+    ]
+    for (const name of removedGroupNames) {
+      assert.equal(data.groups.some((group) => group.name === name), false, `removed group ${name} is not seeded`)
+    }
+    assert.ok(data.experts.some((expert) => expert.id === 'seed-wb-m-tax-compliance-team-lead'), 'members of retired teams stay as individual experts')
     assert.ok(importedGroups.every((group) => /^Ты — \*\*[^*]+\*\*/u.test(group.description)), 'each imported team prompt starts from its lead')
     assert.ok(importedGroups.every((group) => group.description.includes('### 🚨 Правила делегирования')), 'each imported team prompt keeps the delegation rules')
     assert.ok(importedGroups.every((group) => group.expertIds.length >= 3), 'every imported team has its members')
@@ -192,13 +205,36 @@ try {
     const store = createStore({ file, log: silent })
     const state = store.state()
     assert.equal(state.experts.length, 515)
-    assert.equal(state.groups.length, 39)
+    assert.equal(state.groups.length, 32)
     assert.ok(existsSync(file))
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
     assert.equal(onDisk.version, 10)
-    assert.equal(onDisk.seedRevision, 28)
+    assert.equal(onDisk.seedRevision, 29)
     assert.equal(onDisk.experts.length, 515)
     assert.deepEqual(readdirSync(join(root, 'fresh')), ['data.json'], 'no temporary files may survive a write')
+  })
+
+  await test('every seeded and stored id starts with a letter', () => {
+    const store = createStore({ file: join(root, 'ids', 'data.json'), log: silent })
+    const state = store.state()
+    assert.ok(state.experts.every((expert) => /^[A-Za-z]/u.test(expert.id)), 'expert ids start with a letter')
+    assert.ok(state.groups.every((group) => /^[A-Za-z]/u.test(group.id)), 'group ids start with a letter')
+  })
+
+  await test('an id that starts with a digit is replaced on load', () => {
+    const dir = join(root, 'numeric-id')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'data.json')
+    writeFileSync(file, JSON.stringify({
+      version: 10,
+      seedRevision: 29,
+      experts: [{ id: '1-staryj', name: 'Старый эксперт', direction: 'Backend', description: 'Проверка id.', icon: 'face-1', enabled: true }],
+      groups: [],
+    }), 'utf8')
+    const state = createStore({ file, log: silent }).state()
+    const expert = state.experts.find((entry) => entry.name === 'Старый эксперт')
+    assert.ok(expert !== undefined)
+    assert.match(expert.id, /^[A-Za-z]/u, 'numeric id is replaced instead of kept')
   })
 
   await test('experts can be created, updated and deleted', () => {
@@ -209,6 +245,7 @@ try {
     const newExpert = created.experts[0]
     assert.equal(newExpert.name, 'Тест Тестов')
     assert.ok(newExpert.id !== undefined && !newExpert.id.startsWith('seed-'))
+    assert.match(newExpert.id, /^[A-Za-z]/u, 'expert id must start with a letter: delegation passes it as a tool argument')
     assert.match(newExpert.icon, /^face-(?:[1-9]|[12]\d|3[0-6])$/u, 'new expert gets a default face icon')
 
     const updated = store.saveExpert({ id: newExpert.id, name: 'Тест Обновлённый', direction: 'Backend', icon: 'face-7', description: 'Пишет и ревьюит тесты.' })
@@ -244,6 +281,7 @@ try {
     })
     const group = created.groups.find((entry) => entry.name === 'Тестовая группа')
     assert.ok(group !== undefined)
+    assert.match(group.id, /^[A-Za-z]/u, 'group id must start with a letter')
     assert.deepEqual(group.expertIds, memberIds)
     assert.match(group.icon, /^group-(?:[1-9]|[1-3]\d|4[0-8])$/u, 'new group gets a default group icon')
 
@@ -349,7 +387,7 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.seedRevision, 28)
+    assert.equal(state.seedRevision, 29)
     assert.equal(state.version, 10)
     assert.equal(state.experts.length, 516, '515 seeded − 24 removed + 1 user + 24 re-added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-premium-dev'), 'new agency role added')
@@ -389,6 +427,64 @@ try {
     const second = createStore({ file, log: silent })
     second.state()
     assert.equal(readFileSync(file, 'utf8'), before)
+  })
+
+  await test('retiring WorkBuddy teams removes their groups from an installed catalog and keeps their experts', () => {
+    const directory = join(root, 'retired-groups')
+    mkdirSync(directory, { recursive: true })
+    const file = join(directory, 'data.json')
+    const legacy = seedData()
+    legacy.seedRevision = 28
+    const retiredGroupIds = [
+      'seed-group-wb-taxcomplianceteam',
+      'seed-group-wb-huashudatapro',
+      'seed-group-wb-invoiceverifyworkbuddy',
+      'seed-group-wb-ncreexpert',
+      'seed-group-wb-academicjournalselector',
+      'seed-group-wb-edgeonemakersexperts',
+      'seed-group-wb-contentcreationexpertprod',
+    ]
+    const memberIds = ['seed-wb-m-tax-compliance-team-lead', 'seed-wb-m-huashu-data-pro-team-lead', 'seed-wb-m-invoice-verify-team-lead', 'seed-wb-m-ncre-expert-team-lead', 'seed-wb-m-academic-journal-selector-team-lead', 'seed-wb-m-edgeone-makers-team-lead', 'seed-wb-m-content-creation-expert-prod-team-lead']
+    for (const [index, id] of retiredGroupIds.entries()) {
+      legacy.groups.push({
+        id,
+        name: `Удалённая команда ${index + 1}`,
+        icon: 'group-1',
+        description: 'Старая команда из ревизии 28.',
+        expertIds: [memberIds[index]],
+        enabled: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+    }
+    legacy.groups.push({
+      id: 'user-group',
+      name: 'Моя группа',
+      description: 'Пользовательская группа.',
+      expertIds: [memberIds[0]],
+      enabled: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    assert.equal(legacy.groups.length, 40)
+    writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
+
+    const state = createStore({ file, log: silent }).state()
+    assert.equal(state.seedRevision, 29)
+    assert.equal(state.experts.length, 515, 'retiring a team does not remove its member experts')
+    assert.equal(state.groups.length, 33, '32 shipped groups plus the user group')
+    for (const id of retiredGroupIds) {
+      assert.equal(state.groups.some((group) => group.id === id), false, `retired group ${id} removed`)
+    }
+    for (const id of memberIds) {
+      assert.ok(state.experts.some((expert) => expert.id === id), `member ${id} stays as an individual expert`)
+    }
+    const userGroup = state.groups.find((group) => group.id === 'user-group')
+    assert.ok(userGroup !== undefined, 'user group survives the migration')
+    assert.deepEqual(userGroup.expertIds, [memberIds[0]], 'membership of a user group is preserved')
+    const onDisk = JSON.parse(readFileSync(file, 'utf8'))
+    assert.equal(onDisk.groups.length, 33)
+    assert.ok(onDisk.experts.some((expert) => expert.id === memberIds[0]))
   })
 
   await test('role selections are stored per session, survive reload, and can be cleared by target', () => {
@@ -677,7 +773,7 @@ try {
     const recovered = createStore({ file, log: silent })
     const state = recovered.state()
     assert.equal(state.experts.length, 515)
-    assert.equal(state.groups.length, 39)
+    assert.equal(state.groups.length, 32)
     const backups = readdirSync(directory).filter((name) => name.includes('.corrupt-'))
     assert.equal(backups.length, 1)
   })

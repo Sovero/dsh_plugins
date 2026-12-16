@@ -367,12 +367,15 @@ function summonRuntime(agent) {
  * @returns {string}
  */
 function summonedName(expert) {
-  const slug = String(expert.id ?? expert.name ?? 'expert')
+  const slugBody = String(expert.id ?? expert.name ?? 'expert')
     .toLowerCase()
     .replace(/^seed-/, '')
     .replace(/[^a-z0-9-]+/gu, '-')
     .replace(/^-+|-+$/gu, '')
-    .slice(0, 14) || 'expert'
+    .slice(0, 14)
+  // Имя субагента не может начинаться с цифры: UUID и числовые id получают
+  // буквенный префикс, иначе активация субагента не запускается.
+  const slug = slugBody === '' ? 'expert' : (/^[a-z]/u.test(slugBody) ? slugBody : `x${slugBody}`)
   const hash = createHash('sha256').update(String(expert.id ?? expert.name)).digest('hex').slice(0, 8)
   return `${slug}-${hash}`
 }
@@ -434,6 +437,7 @@ async function readJsonBody(request) {
  *
  * @param {import('cordis').Context} ctx
  * @param {import('node:http').IncomingMessage} request
+ * @param {unknown} peer
  * @returns {number | undefined} rejection status, or undefined when admitted.
  */
 function rejectionOf(ctx, request, peer) {
