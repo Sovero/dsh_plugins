@@ -86,6 +86,8 @@ export function buildRolePrompt(selection, options = {}) {
   const summonAvailable = options !== null && options !== undefined && options.summonAvailable === true
   const parallelAvailable = subagentsAvailable || summonAvailable
   const summoned = options !== null && options !== undefined && options.summoned === true
+  const memoryText = typeof options?.memoryText === 'string' ? options.memoryText.trim() : ''
+  const memoryOn = options?.memoryAvailable === true
 
   if (selection.kind === 'expert' && selection.expert !== null && selection.expert !== undefined) {
     const expert = selection.expert
@@ -108,6 +110,10 @@ export function buildRolePrompt(selection, options = {}) {
       '',
       description,
       '',
+      ...(memoryText === '' ? [] : [memoryText, '']),
+      ...(memoryOn && !summoned
+        ? [`Self-learning: when a substantial piece of work ends, save one to three durable findings with the \`experts\` tool action \`remember\`, id \`${oneLine(expert.id)}\`: \`kind\` is \`fact\`, \`decision\`, \`lesson\` or \`preference\`, \`text\` is one or two sentences. Save only reusable knowledge about this project or how this role works, never secrets and never a retelling of the dialog; if nothing durable was learned, save nothing.`, '']
+        : []),
       summoned
         ? 'Line of duty: stay inside this role\'s responsibilities and inside the piece the lead gave you. Do not hand work to other experts and do not create agents; if the piece needs a decision outside your role, report the gap to the lead in your answer.'
         : 'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs, and switches the conversation role to that specialist. If the result has `needsConfirmation`, no suitable specialist exists: ask the user with `ask_user_question` whether to create the proposed expert. If the user agrees, write a complete Russian role brief from `proposal.briefHint`, call `experts create_expert` with the proposal fields, then `experts assign` with the new id. If the user declines, use the returned coordinator or ask for an existing role; never create silently. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
@@ -156,6 +162,13 @@ export function buildRolePrompt(selection, options = {}) {
       lines.push(`- ${memberName}${meta === '' ? '' : ` (${meta})`}${summary === '' ? '' : `: ${summary}`}`)
     }
     if (members.length === 0) lines.push('- (the group has no members yet)')
+    if (memoryText !== '') lines.push('', memoryText)
+    lines.push(
+      '',
+      memoryOn
+        ? `Self-learning of the team: before briefing or summoning a member, call \`experts\` action \`recall\` with that member's id and the task keywords and put the relevant notes into the brief; after a member's report, save the durable lesson for that member with \`remember\` (id = member id). Save the team's own durable lessons with \`remember\`, id \`${oneLine(group.id)}\`. Never store secrets or full dialogs.`
+        : 'Before briefing or summoning a member, you may call `experts` action `recall` with that member\'s id and the task keywords and put relevant notes from earlier sessions into the brief.',
+    )
     lines.push(
       '',
       members.length === 0

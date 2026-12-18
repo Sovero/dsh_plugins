@@ -44,7 +44,7 @@ const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_E
 const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS, ...WORKBUDDY_SEED_GROUPS]
 
 /** Envelope version of the persisted document. */
-export const DATA_VERSION = 10
+export const DATA_VERSION = 11
 
 /** Suggested directions shown in the expert form (free-form text is allowed). */
 export const DIRECTIONS = [
@@ -102,6 +102,7 @@ function now() {
  * @property {'male' | 'female' | ''} gender portrait gender, empty for legacy records
  * @property {string} description
  * @property {boolean} enabled whether the composer role picker offers this expert
+ * @property {boolean} memoryEnabled whether this expert keeps a memory notebook
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -114,6 +115,7 @@ function now() {
  * @property {string} description
  * @property {string[]} expertIds
  * @property {boolean} enabled whether the composer role picker offers this group
+ * @property {boolean} memoryEnabled whether this team keeps a memory notebook
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -211,8 +213,8 @@ export function seedData() {
   return {
     version: DATA_VERSION,
     seedRevision: SEED_REVISION,
-    experts: ALL_SEED_EXPERTS.map((expert) => ({ ...expert, enabled: true, createdAt: stamp, updatedAt: stamp })),
-    groups: ALL_SEED_GROUPS.map((group) => ({ ...group, expertIds: [...group.expertIds], enabled: true, createdAt: stamp, updatedAt: stamp })),
+    experts: ALL_SEED_EXPERTS.map((expert) => ({ ...expert, enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp })),
+    groups: ALL_SEED_GROUPS.map((group) => ({ ...group, expertIds: [...group.expertIds], enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp })),
   }
 }
 
@@ -255,6 +257,7 @@ export function sanitizeData(value) {
         gender,
         icon,
         enabled: item.enabled !== false,
+        memoryEnabled: item.memoryEnabled !== false,
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
       })
@@ -280,6 +283,7 @@ export function sanitizeData(value) {
         description: normalized.description,
         expertIds: normalized.expertIds.filter((expertId) => seenExperts.has(expertId)),
         enabled: item.enabled !== false,
+        memoryEnabled: item.memoryEnabled !== false,
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
       })
@@ -343,7 +347,7 @@ export function upgradeSeedContent(data) {
     // Only a role newer than the document is added. A seed the user deleted
     // after its introduction is left deleted.
     if (previousRevision >= (seed.introduced ?? 0)) continue
-    const created = { ...seed, gender: normalizeGender(seed.gender), enabled: true, createdAt: stamp, updatedAt: stamp }
+    const created = { ...seed, gender: normalizeGender(seed.gender), enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp }
     data.experts.push(created)
     existingExperts.set(created.id, created)
   }
@@ -364,6 +368,7 @@ export function upgradeSeedContent(data) {
       ...seed,
       expertIds: seed.expertIds.filter((expertId) => existingExperts.has(expertId)),
       enabled: true,
+      memoryEnabled: true,
       createdAt: stamp,
       updatedAt: stamp,
     }
@@ -379,7 +384,7 @@ export function upgradeSeedContent(data) {
       if (existingExperts.has(expertId)) continue
       const expertSeed = ALL_SEED_EXPERTS.find((entry) => entry.id === expertId)
       if (expertSeed === undefined) continue
-      const created = { ...expertSeed, gender: normalizeGender(expertSeed.gender), enabled: true, createdAt: stamp, updatedAt: stamp }
+      const created = { ...expertSeed, gender: normalizeGender(expertSeed.gender), enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp }
       data.experts.push(created)
       existingExperts.set(created.id, created)
     }
@@ -516,6 +521,7 @@ export function createStore({ file, log }) {
           icon,
           gender,
           enabled: true,
+          memoryEnabled: true,
           createdAt: stamp,
           updatedAt: stamp,
         })
@@ -571,6 +577,7 @@ export function createStore({ file, log }) {
           description: normalized.description,
           expertIds,
           enabled: true,
+          memoryEnabled: true,
           createdAt: stamp,
           updatedAt: stamp,
         })
@@ -627,6 +634,31 @@ export function createStore({ file, log }) {
             }
           }
         }
+      })
+    },
+
+    /**
+     * Turn the memory notebook of one expert or team on or off. Disabling keeps
+     * every recorded entry: it only stops reading and writing until re-enabled.
+     * @param {'expert' | 'group'} kind
+     * @param {string} id
+     * @param {boolean} enabled
+     * @returns {CatalogData}
+     */
+    setMemoryEnabled(kind, id, enabled) {
+      const which = kind === 'expert' || kind === 'group' ? kind : ''
+      if (which === '') throw new CatalogError('bad-kind', 'Неизвестный тип записи.')
+      const target = text(id)
+      if (target === '') throw new CatalogError('id-required', 'Не указана запись.')
+      const nextEnabled = enabled !== false
+      return commit((draft) => {
+        const list = which === 'expert' ? draft.experts : draft.groups
+        const entry = list.find((item) => item.id === target)
+        if (entry === undefined) {
+          throw new CatalogError('not-found', which === 'expert' ? 'Эксперт не найден.' : 'Группа не найдена.')
+        }
+        entry.memoryEnabled = nextEnabled
+        entry.updatedAt = now()
       })
     },
 

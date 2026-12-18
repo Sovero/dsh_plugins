@@ -32,6 +32,7 @@ import { buildImprovePrompt, sanitizeModelText } from './improve.js'
 import { createRoleStore } from './roles.js'
 import { buildRolePrompt } from './role-prompt.js'
 import { routeDelegation } from './delegation.js'
+import { createMemoryStore, experienceFromReport } from './memory.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -321,9 +322,13 @@ function cleanTask(value) {
 
 /** Session ids started by this plugin's `summon`: they get the subagent prompt. */
 const summonedSessions = new Set()
+/** Prompt memory block prepared for one summoned child, keyed by child session id. */
+const summonedMemory = new Map()
 
 function rolePromptForSession(store, roles, sessionId, options = {}) {
-  return buildRolePrompt(resolveRole(store, roles, sessionId), { ...options, summoned: summonedSessions.has(sessionId) })
+  const summoned = summonedSessions.has(sessionId)
+  const memoryText = summoned ? (summonedMemory.get(sessionId) ?? '') : (typeof options.memoryText === 'string' ? options.memoryText : '')
+  return buildRolePrompt(resolveRole(store, roles, sessionId), { ...options, summoned, memoryText })
 }
 
 /**
@@ -599,7 +604,7 @@ function expertView(expert, groups) {
  * @param {ReturnType<typeof createRoleStore>} roles
  * @returns {any}
  */
-function makeExpertsTool(store, roles) {
+function makeExpertsTool(store, roles, memory, hooks = {}) {
   return {
     name: 'experts',
     description:
@@ -622,6 +627,9 @@ function makeExpertsTool(store, roles) {
             'create_group',
             'update_group',
             'delete_group',
+            'remember',
+            'recall',
+            'forget',
           ],
           description: 'Operation to run. Use `work` to say who is doing the work right now: the expert id plus, for a subagent, its name; `done: true` retires that report.',
         },
@@ -652,6 +660,13 @@ function makeExpertsTool(store, roles) {
           description: 'Whether the composer role picker offers this expert or group.',
         },
         query: { type: 'string', description: 'Case-insensitive filter over names, directions and descriptions, for list.' },
+        text: { type: 'string', description: 'For remember: one or two sentences of reusable knowledge about this project or how the role works (max 600 characters). Never secrets, never a retelling of the dialog.' },
+        noteKind: { type: 'string', enum: ['fact', 'decision', 'lesson', 'preference'], description: 'For remember: kind of the note. Default is fact.' },
+        scope: { type: 'string', enum: ['project', 'global'], description: 'For remember/recall: project (default, current working directory only) or global (every project).' },
+        pinned: { type: 'boolean', description: 'For remember: keep this note always in the role prompt.' },
+        noteId: { type: 'string', description: 'For forget: id of the memory entry to remove.' },
+        includeLog: { type: 'boolean', description: 'For recall: include the automatic participation log (dates, session ids, task fragments).' },
+        limit: { type: 'number', description: 'For recall: maximum number of entries (default 20).' },
         agent: {
           type: 'string',
           description: 'For work: name or id of the subagent that does the piece. Omit when the expert works in this conversation itself.',
@@ -677,6 +692,62 @@ function makeExpertsTool(store, roles) {
       const action = text(args?.action)
       try {
         const state = () => store.state()
+        if (action === 'remember' || action === 'recall' || action === 'forget') {
+          if (memory === null || memory === undefined) {
+            return JSON.stringify({ ok: false, error: { code: 'memory-unavailable', message: 'Хранилище памяти недоступно.' } })
+          }
+          const sessionId = toolSessionId(context)
+          const data = store.state()
+          const explicitKind = text(args?.kind)
+          const reference = text(args?.id)
+          let targetKind = ''
+          let target
+          if (explicitKind === 'expert' || explicitKind === 'group') {
+            target = explicitKind === 'expert'
+              ? data.experts.find((entry) => entry.id === reference)
+              : data.groups.find((entry) => entry.id === reference)
+            if (target !== undefined) targetKind = explicitKind
+          } else {
+            target = data.experts.find((entry) => entry.id === reference)
+            if (target !== undefined) targetKind = 'expert'
+            else {
+              target = data.groups.find((entry) => entry.id === reference)
+              if (target !== undefined) targetKind = 'group'
+            }
+          }
+          if (target === undefined || targetKind === '') {
+            return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Эксперт или команда не найдены.' } })
+          }
+          if (target.memoryEnabled === false) {
+            return JSON.stringify({ ok: false, error: { code: 'memory-disabled', message: 'Память этой роли выключена в настройках.' } })
+          }
+          const project = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
+          const view = { kind: targetKind, id: target.id, name: target.name }
+          if (action === 'remember') {
+            const saved = memory.remember(targetKind, target.id, {
+              text: args?.text,
+              kind: args?.noteKind,
+              scope: args?.scope,
+              pinned: args?.pinned === true,
+              project,
+              sourceSessionId: sessionId,
+              sourceAgent: text(args?.agent),
+            })
+            if (typeof hooks.onRemember === 'function') hooks.onRemember(sessionId, targetKind, target.id)
+            return JSON.stringify({ ok: true, target: view, entry: saved.entry, deduplicated: saved.deduplicated })
+          }
+          if (action === 'recall') {
+            const entries = memory.recall(targetKind, target.id, {
+              query: args?.query,
+              scope: args?.scope,
+              includeLog: args?.includeLog === true,
+              limit: args?.limit,
+            })
+            return JSON.stringify({ ok: true, target: view, entries })
+          }
+          const removed = memory.forget(targetKind, target.id, args?.noteId)
+          return JSON.stringify({ ok: true, target: view, removed })
+        }
         if (action === 'list') {
           const query = text(args?.query).toLocaleLowerCase('ru')
           const data = store.state()
@@ -926,6 +997,19 @@ function makeExpertsTool(store, roles) {
           })
           next.push(entry)
           roles.setWorkers(sessionId, next)
+          try {
+            if (memory !== null && memory !== undefined && expert.memoryEnabled !== false) {
+              const project = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
+              memory.logParticipation('expert', expert.id, {
+                sessionId: typeof agentId === 'string' && agentId !== '' ? agentId : sessionId,
+                task: note,
+                mode: agentRef === '' ? 'inline' : 'subagent',
+                project,
+              })
+            }
+          } catch {
+            // The participation log must never break a work report.
+          }
           return reply({ action: 'work', warning })
         }
         if (action === 'summon') {
@@ -990,6 +1074,21 @@ function makeExpertsTool(store, roles) {
             takenNames.add(agentName)
             roles.set(childId, 'expert', expert.id, teamId)
             summonedSessions.add(childId)
+            try {
+              if (memory !== null && memory !== undefined && expert.memoryEnabled !== false) {
+                const parentProject = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
+                const block = memory.renderBlock({
+                  targetKind: 'expert',
+                  targetId: expert.id,
+                  label: expert.name,
+                  project: parentProject,
+                  taskText: task,
+                })
+                if (block !== '') summonedMemory.set(childId, block)
+              }
+            } catch {
+              summonedMemory.delete(childId)
+            }
             const promptText = [
               `Ты — ${expert.name}. Твоя роль, границы и права заданы в системном промпте; работай строго в них.`,
               task,
@@ -1018,8 +1117,22 @@ function makeExpertsTool(store, roles) {
                   note: cleanTask(task).slice(0, 240),
                   assignedBy: assignerName(store, roles, sessionId),
                 })
+                try {
+                  if (memory !== null && memory !== undefined && expert.memoryEnabled !== false) {
+                    const parentProject = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
+                    memory.logParticipation('expert', expert.id, {
+                      sessionId: childId,
+                      task,
+                      mode: 'subagent',
+                      project: parentProject,
+                    })
+                  }
+                } catch {
+                  // The participation log must never break a summon.
+                }
               } catch (error) {
                 roles.clear(childId)
+                summonedMemory.delete(childId)
                 failed.push({ id: expert.id, message: error instanceof Error ? error.message : String(error) })
               }
             })())
@@ -1166,7 +1279,7 @@ function catalogView(store) {
  * @param {unknown} payload
  * @returns {Promise<unknown>}
  */
-async function dispatch(ctx, store, roles, op, payload) {
+async function dispatch(ctx, store, roles, memory, op, payload) {
   const body = payload !== null && typeof payload === 'object' ? /** @type {Record<string, unknown>} */ (payload) : {}
   switch (op) {
     case 'state':
@@ -1178,6 +1291,11 @@ async function dispatch(ctx, store, roles, op, payload) {
       const id = text(body.id)
       store.deleteExpert(id)
       roles.clearByTarget('expert', id)
+      try {
+        memory?.purge('expert', id)
+      } catch {
+        // Memory cleanup must never block catalog deletion.
+      }
       return catalogView(store)
     }
     case 'group.save':
@@ -1187,6 +1305,11 @@ async function dispatch(ctx, store, roles, op, payload) {
       const id = text(body.id)
       store.deleteGroup(id)
       roles.clearByTarget('group', id)
+      try {
+        memory?.purge('group', id)
+      } catch {
+        // Memory cleanup must never block catalog deletion.
+      }
       return catalogView(store)
     }
     case 'selectable.set': {
@@ -1196,6 +1319,14 @@ async function dispatch(ctx, store, roles, op, payload) {
       const enabled = body.enabled !== false
       store.setSelectable(kind, id, enabled)
       if (!enabled) roles.clearByTarget(kind, id)
+      return catalogView(store)
+    }
+    case 'memory.set': {
+      const kind = body.kind === 'expert' || body.kind === 'group' ? body.kind : ''
+      if (kind === '') throw new CatalogError('bad-kind', 'Неизвестный тип записи.')
+      const id = text(body.id)
+      const enabled = body.memoryEnabled !== false
+      store.setMemoryEnabled(kind, id, enabled)
       return catalogView(store)
     }
     case 'role.view': {
@@ -1271,6 +1402,88 @@ export function apply(ctx) {
   const dataFile = resolveDataFile()
   const store = createStore({ file: dataFile, log: logger })
   const roles = createRoleStore({ file: join(dirname(dataFile), 'roles.json'), log: logger })
+  const memory = createMemoryStore({ file: join(dirname(dataFile), 'memory.json'), log: logger })
+
+  /** Working directory of one session, or '' when it cannot be resolved. */
+  const projectOf = (sessionId) => {
+    try {
+      const sessions = ctx.get('sessions')
+      const session = sessions?.get?.(sessionId)
+      if (session === undefined || session === null) return ''
+      const workingDirectory = ctx.get('workingDirectory')
+      if (workingDirectory !== undefined && workingDirectory !== null && typeof workingDirectory.get === 'function') {
+        return workingDirectory.get(session) || ''
+      }
+      return typeof session.header?.cwd === 'string' ? session.header.cwd : ''
+    } catch {
+      return ''
+    }
+  }
+
+  /** Text of the last assistant message in a live session, or ''. */
+  const lastAssistantReport = (sessionId) => {
+    try {
+      const sessions = ctx.get('sessions')
+      const session = sessions?.get?.(sessionId)
+      if (session === undefined || session === null || typeof session.deriveMessages !== 'function') return ''
+      const messages = session.deriveMessages()
+      for (let index = messages.length - 1; index >= 0; index -= 1) {
+        const message = messages[index]
+        if (message?.role !== 'assistant') continue
+        const content = message.content ?? message.blocks ?? []
+        let body = ''
+        if (typeof content === 'string') body = content
+        else if (Array.isArray(content)) {
+          body = content
+            .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+            .map((block) => block.text)
+            .join('\n')
+        }
+        if (body.trim() !== '') return body
+      }
+      return ''
+    } catch {
+      return ''
+    }
+  }
+
+  /** Sessions that already wrote an explicit note in the current turn. */
+  const rememberedSessions = new Set()
+
+  /**
+   * Self-learning: when an expert or team finishes a piece of work without an
+   * explicit remembering, keep a short excerpt of its final report as an
+   * automatic experience note of that role in this project.
+   */
+  const captureExperienceFor = (agentId, fallbackProject = '') => {
+    try {
+      if (agentId === '' || rememberedSessions.has(agentId)) return
+      const selection = resolveRole(store, roles, agentId)
+      if (selection === null) return
+      const isExpert = selection.kind === 'expert'
+      const target = isExpert ? selection.expert : selection.group
+      if (target === undefined || target === null || target.memoryEnabled === false) return
+      const project = projectOf(agentId) || fallbackProject
+      if (project === '') return
+      const summary = experienceFromReport(lastAssistantReport(agentId))
+      if (summary === '') return
+      memory.captureExperience(isExpert ? 'expert' : 'group', target.id, {
+        text: summary,
+        project,
+        sessionId: agentId,
+        mode: summonedSessions.has(agentId) ? 'subagent' : 'inline',
+      })
+    } catch (error) {
+      logger.warn(`[dsh_experts_plgn] self-learning capture skipped: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  const memoryHooks = {
+    projectOf,
+    onRemember: (sessionId) => {
+      if (typeof sessionId === 'string' && sessionId !== '') rememberedSessions.add(sessionId)
+    },
+  }
 
   ctx.effect(
     () =>
@@ -1307,7 +1520,7 @@ export function apply(ctx) {
             return
           }
           try {
-            const value = await dispatch(ctx, store, roles, op, envelope.payload)
+            const value = await dispatch(ctx, store, roles, memory, op, envelope.payload)
             sendJson(response, 200, { ok: true, value })
           } catch (error) {
             if (error instanceof CatalogError) {
@@ -1330,7 +1543,7 @@ export function apply(ctx) {
     'dsh_experts_plgn: JSON bridge',
   )
 
-  ctx.effect(() => ctx.tools.register(makeExpertsTool(store, roles)), 'dsh_experts_plgn: experts tool')
+  ctx.effect(() => ctx.tools.register(makeExpertsTool(store, roles, memory, memoryHooks)), 'dsh_experts_plgn: experts tool')
 
   // Per-session role blocks: one scoped prompt section per live agent. The text
   // callback re-reads the selection on every assembly, so changing the role in
@@ -1350,10 +1563,34 @@ export function apply(ctx) {
           systemPrompt.section({
             name: 'dsh-experts-plgn:role',
             order: 9000,
-            text: () => rolePromptForSession(store, roles, agent.id, {
-              subagentsAvailable: canSpawnSubagents(agent),
-              summonAvailable: summonRuntime(agent) !== null,
-            }),
+            text: () => {
+              let memoryText = ''
+              let memoryAvailable = false
+              try {
+                const selection = resolveRole(store, roles, agent.id)
+                if (selection !== null) {
+                  const targetKind = selection.kind === 'expert' ? 'expert' : 'group'
+                  const target = selection.kind === 'expert' ? selection.expert : selection.group
+                  if (target !== undefined && target !== null && target.memoryEnabled !== false) {
+                    memoryAvailable = true
+                    memoryText = memory.renderBlock({
+                      targetKind,
+                      targetId: target.id,
+                      label: target.name,
+                      project: projectOf(agent.id),
+                    })
+                  }
+                }
+              } catch (error) {
+                logger.warn(`[dsh_experts_plgn] could not read memory for ${agent.id}: ${error instanceof Error ? error.message : String(error)}`)
+              }
+              return rolePromptForSession(store, roles, agent.id, {
+                subagentsAvailable: canSpawnSubagents(agent),
+                summonAvailable: summonRuntime(agent) !== null,
+                memoryText,
+                memoryAvailable,
+              })
+            },
           }),
         'dsh_experts_plgn: selected role',
       )
@@ -1372,7 +1609,26 @@ export function apply(ctx) {
     })
     const onDisposed = ctx.on('agent/disposed', (payload) => {
       const id = payload?.agent?.id
-      if (typeof id === 'string') roleAttachments.delete(id)
+      if (typeof id === 'string') {
+        roleAttachments.delete(id)
+        summonedMemory.delete(id)
+      }
+    })
+    // Self-learning: a finished turn with no explicit note is captured as a
+    // short automatic experience of the role that did the work.
+    const onStatus = ctx.on('agent/status', (payload) => {
+      try {
+        const id = payload?.agent?.id
+        if (typeof id !== 'string' || id === '') return
+        if (payload.status === 'running') {
+          rememberedSessions.delete(id)
+          return
+        }
+        if (payload.status !== 'idle') return
+        captureExperienceFor(id)
+      } catch {
+        // Status observation must never break the agent loop.
+      }
     })
     // A summoned expert ends on its own: retire its report so the conversation
     // header and the tool cards stop claiming that the piece is still running.
@@ -1381,6 +1637,9 @@ export function apply(ctx) {
         const parent = typeof info?.parentSessionId === 'string' ? info.parentSessionId : ''
         const child = typeof info?.id === 'string' ? info.id : ''
         if (parent === '' || child === '') return
+        // The child is still visible here in most profiles: keep its experience.
+        captureExperienceFor(child, projectOf(parent))
+        summonedMemory.delete(child)
         const workers = roles.workers(parent)
         const status = typeof info?.stopReason === 'string' ? info.stopReason : 'completed'
         const returnedAt = new Date().toISOString()
@@ -1405,6 +1664,7 @@ export function apply(ctx) {
     return () => {
       onCreated()
       onDisposed()
+      onStatus()
       onSubagentEnd()
       for (const [id, dispose] of roleAttachments) {
         try {

@@ -119,7 +119,7 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   const workbuddy = read('seed-workbuddy.js')
   const icons = read('icon-catalog.js')
   const client = read('client.js')
-  assert.match(store, /export const DATA_VERSION = 10/u)
+  assert.match(store, /export const DATA_VERSION = 11/u)
   assert.match(store, /description: 12000/u)
   assert.match(store, /export function upgradeSeedContent/u)
   assert.match(store, /from '\.\/seed-workbuddy\.js'/u)
@@ -233,10 +233,10 @@ check('manifest exports and files cover every runtime resource', () => {
   for (const exported of ['./index.js', './client.js', './locale/*.json', './icon.svg']) {
     assert.ok(Object.values(pkg.exports).includes(exported), `missing export ${exported}`)
   }
-  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
+  for (const file of ['index.js', 'memory.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
     assert.ok(pkg.files.includes(file), `missing files entry ${file}`)
   }
-  for (const file of ['index.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
+  for (const file of ['index.js', 'memory.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
     assert.ok(existsSync(join(root, file)), `missing file ${file}`)
   }
 })
@@ -247,6 +247,20 @@ check('expert ids and subagent names never start with a digit', () => {
   assert.ok(store.includes('function newId()'), 'store has a letter-start id generator')
   assert.ok(store.includes('/^\\d/u.test(id)'), 'id generator retries ids that start with a digit')
   assert.ok(index.includes('/^[a-z]/u.test(slugBody)'), 'subagent slug gets a letter prefix')
+})
+
+check('memory notebook is wired to the host, the tool and the settings page', () => {
+  const index = read('index.js')
+  const prompt = read('role-prompt.js')
+  const memory = read('memory.js')
+  assert.match(host, /from '\.\/memory\.js'/u)
+  assert.match(memory, /export function createMemoryStore/u)
+  assert.match(index, /action === 'remember' \|\| action === 'recall' \|\| action === 'forget'/u)
+  assert.match(index, /memory\.captureExperience/u)
+  assert.match(prompt, /Self-learning/u)
+  assert.match(client, /memory\.set/u)
+  assert.match(client, /toggleMemoryEntry/u)
+  assert.match(client, /settings\.memoryAria/u)
 })
 
 const failed = checks.filter((entry) => !entry.ok)

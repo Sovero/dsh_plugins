@@ -147,13 +147,15 @@ window.__ModuleLoader__.load({
         'role.members': 'Участников: {n}',
         'settings.label': 'Эксперты',
         'settings.title': 'Роли экспертов',
-        'settings.subtitle': 'Включайте и выключайте экспертов и группы для кнопки ролей в окне диалога. Отключённые роли остаются в каталоге и в составе групп.',
+        'settings.subtitle': 'Включайте и выключайте экспертов и группы для кнопки ролей в окне диалога. Отключённые роли остаются в каталоге и в составе групп. Переключатель «Память» включает и выключает запоминание опыта роли между сессиями.',
         'settings.openCatalog': 'Открыть каталог',
         'settings.experts': 'Эксперты',
         'settings.groups': 'Группы',
         'settings.search': 'Поиск по каталогу',
         'settings.enabledOf': 'Включено: {enabled} из {total}',
         'settings.toggleAria': 'Показывать «{name}» в окне диалога',
+        'settings.memory': 'Память',
+        'settings.memoryAria': 'Хранить память «{name}» между сессиями',
         'settings.empty': 'Пока нет записей',
         'settings.loading': 'Загружаем каталог…',
         'settings.error': 'Не удалось сохранить настройку: {message}',
@@ -165,6 +167,7 @@ window.__ModuleLoader__.load({
         'card.disableExpert': 'Выключить эксперта в выборе роли',
         'card.enableGroup': 'Включить команду и её экспертов',
         'card.disableGroup': 'Выключить команду в выборе роли',
+        'card.memoryOff': 'Память выключена',
         'tab.experts': 'Эксперты',
         'tab.groups': 'Группы',
         'count.experts': '{n} эксперт|{n} эксперта|{n} экспертов',
@@ -307,13 +310,15 @@ window.__ModuleLoader__.load({
         'role.members': 'Members: {n}',
         'settings.label': 'Experts',
         'settings.title': 'Expert roles',
-        'settings.subtitle': 'Enable or disable experts and groups for the role button in the conversation window. Disabled roles stay in the catalog and in their groups.',
+        'settings.subtitle': 'Enable or disable experts and groups for the role button in the conversation window. Disabled roles stay in the catalog and in their groups. The Memory switch enables or disables keeping the role\'s experience between sessions.',
         'settings.openCatalog': 'Open catalog',
         'settings.experts': 'Experts',
         'settings.groups': 'Groups',
         'settings.search': 'Search the catalog',
         'settings.enabledOf': 'Enabled: {enabled} of {total}',
         'settings.toggleAria': 'Offer “{name}” in the conversation window',
+        'settings.memory': 'Memory',
+        'settings.memoryAria': 'Keep memory of “{name}” across sessions',
         'settings.empty': 'No entries yet',
         'settings.loading': 'Loading the catalog…',
         'settings.error': 'Could not save the setting: {message}',
@@ -325,6 +330,7 @@ window.__ModuleLoader__.load({
         'card.disableExpert': 'Disable the expert in the role picker',
         'card.enableGroup': 'Enable the team and its experts',
         'card.disableGroup': 'Disable the team in the role picker',
+        'card.memoryOff': 'Memory is off',
         'tab.experts': 'Experts',
         'tab.groups': 'Groups',
         'count.experts': '{n} expert|{n} experts',
@@ -1522,6 +1528,25 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function toggleMemory(kind, entry) {
+        if (busyId !== null) return
+        setBusyId(entry.id)
+        setNotice(null)
+        try {
+          const data = await api.call('memory.set', {
+            kind,
+            id: entry.id,
+            memoryEnabled: entry.memoryEnabled === false,
+          })
+          setState({ status: 'ready', data, error: null })
+          catalogBus.bump()
+        } catch (failure) {
+          setNotice({ kind: 'error', text: t('settings.error', { message: failure instanceof Error ? failure.message : String(failure) }) })
+        } finally {
+          setBusyId(null)
+        }
+      }
+
       const data = state.data
       const experts = Array.isArray(data?.experts) ? data.experts : []
       const groups = Array.isArray(data?.groups) ? data.groups : []
@@ -1553,6 +1578,17 @@ window.__ModuleLoader__.load({
             label: t('settings.toggleAria', { name: entry.name }),
             onChange: () => { void toggle(kind, entry) },
           }),
+          h(
+            'span',
+            { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', marginLeft: '10px' } },
+            h('span', { className: 'dx-settings-row-meta' }, t('settings.memory')),
+            h(SettingsSwitch, {
+              checked: entry.memoryEnabled !== false,
+              disabled: busyId === entry.id,
+              label: t('settings.memoryAria', { name: entry.name }),
+              onChange: () => { void toggleMemory(kind, entry) },
+            }),
+          ),
         )
       }
 
@@ -2524,7 +2560,7 @@ window.__ModuleLoader__.load({
     }
 
     /** One expert card. */
-    function ExpertCard({ expert, groups, t, onEdit, onDelete, onToggle, busy, selected = false, onSelect }) {
+    function ExpertCard({ expert, groups, t, onEdit, onDelete, onToggle, onToggleMemory, busy, selected = false, onSelect }) {
       const [expanded, setExpanded] = React.useState(false)
       const preview = plainPreview(expert.description)
       const long = preview.length > 260
@@ -2572,6 +2608,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dx-card-tags', title: groups.map((group) => group.name).join(', ') },
             expert.enabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.hiddenInDialog')) : null,
+            expert.memoryEnabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.memoryOff')) : null,
             groups.length === 0
               ? null
               : h('span', { className: 'dx-tag' }, countLabel(groups.length, t('count.groups'))),
@@ -2585,6 +2622,12 @@ window.__ModuleLoader__.load({
               label: expert.enabled === false ? t('card.enableExpert') : t('card.disableExpert'),
               onChange: (next) => { onToggle(expert, next) },
             }),
+            h(SettingsSwitch, {
+              checked: expert.memoryEnabled !== false,
+              disabled: busy === true,
+              label: t('settings.memoryAria', { name: expert.name }),
+              onChange: () => { onToggleMemory(expert) },
+            }),
           ),
           h(
             'div',
@@ -2597,7 +2640,7 @@ window.__ModuleLoader__.load({
     }
 
     /** One group card with an expandable member list. */
-    function GroupCard({ group, members, t, onEdit, onDelete, onToggle, busy }) {
+    function GroupCard({ group, members, t, onEdit, onDelete, onToggle, onToggleMemory, busy }) {
       const [expanded, setExpanded] = React.useState(false)
       const [descExpanded, setDescExpanded] = React.useState(false)
       const preview = plainPreview(group.description)
@@ -2685,6 +2728,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dx-card-tags' },
             group.enabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.hiddenGroupInDialog')) : null,
+            group.memoryEnabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.memoryOff')) : null,
           ),
           h(
             'div',
@@ -2694,6 +2738,12 @@ window.__ModuleLoader__.load({
               disabled: busy === true,
               label: group.enabled === false ? t('card.enableGroup') : t('card.disableGroup'),
               onChange: (next) => { onToggle(group, next) },
+            }),
+            h(SettingsSwitch, {
+              checked: group.memoryEnabled !== false,
+              disabled: busy === true,
+              label: t('settings.memoryAria', { name: group.name }),
+              onChange: () => { onToggleMemory(group) },
             }),
           ),
           h(
@@ -2750,6 +2800,23 @@ window.__ModuleLoader__.load({
           } else if (!enabled && kind === 'group') {
             setNotice({ kind: 'success', text: t('notice.groupDisabled') })
           }
+        } catch (failure) {
+          setNotice({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) })
+        } finally {
+          setToggleBusy(null)
+        }
+      }
+
+      async function toggleMemoryEntry(kind, entry) {
+        const token = `${kind}:${entry.id}`
+        if (toggleBusy !== null) return
+        setToggleBusy(token)
+        setNotice(null)
+        try {
+          const next = await api.call('memory.set', { kind, id: entry.id, memoryEnabled: entry.memoryEnabled === false })
+          setData(next)
+          setStatus('ready')
+          catalogBus.bump()
         } catch (failure) {
           setNotice({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) })
         } finally {
@@ -3031,6 +3098,7 @@ window.__ModuleLoader__.load({
                 selected: selectedIds.has(expert.id),
                 onSelect: toggleSelect,
                 onToggle: (entry, enabled) => { void toggleEntry('expert', entry, enabled) },
+                onToggleMemory: (entry) => { void toggleMemoryEntry('expert', entry) },
                 onEdit: (entry) => { setDialog({ kind: 'expert', mode: 'edit', target: entry }) },
                 onDelete: (entry) => { setDialog({ kind: 'confirm-expert', target: entry }) },
               }),
@@ -3072,6 +3140,7 @@ window.__ModuleLoader__.load({
               t,
               busy: toggleBusy === `group:${group.id}`,
               onToggle: (entry, enabled) => { void toggleEntry('group', entry, enabled) },
+              onToggleMemory: (entry) => { void toggleMemoryEntry('group', entry) },
               onEdit: (entry) => { setDialog({ kind: 'group', mode: 'edit', target: entry }) },
               onDelete: (entry) => { setDialog({ kind: 'confirm-group', target: entry }) },
             }),
