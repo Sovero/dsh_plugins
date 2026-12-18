@@ -84,6 +84,7 @@ export const LIMITS = {
   description: 12000,
   groupDescription: 12000,
   groupMembers: 60,
+  checkpoint: 400,
 }
 
 const EMPTY = Object.freeze({ version: DATA_VERSION, seedRevision: SEED_REVISION, experts: [], groups: [] })
@@ -103,6 +104,7 @@ function now() {
  * @property {string} description
  * @property {boolean} enabled whether the composer role picker offers this expert
  * @property {boolean} memoryEnabled whether this expert keeps a memory notebook
+ * @property {string} checkpoint optional custom intermediate-result instruction; empty means derive from the role
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -116,6 +118,7 @@ function now() {
  * @property {string[]} expertIds
  * @property {boolean} enabled whether the composer role picker offers this group
  * @property {boolean} memoryEnabled whether this team keeps a memory notebook
+ * @property {string} checkpoint optional custom intermediate-result instruction; empty means derive from the team
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -258,6 +261,7 @@ export function sanitizeData(value) {
         icon,
         enabled: item.enabled !== false,
         memoryEnabled: item.memoryEnabled !== false,
+        checkpoint: typeof item.checkpoint === 'string' ? item.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
       })
@@ -284,6 +288,7 @@ export function sanitizeData(value) {
         expertIds: normalized.expertIds.filter((expertId) => seenExperts.has(expertId)),
         enabled: item.enabled !== false,
         memoryEnabled: item.memoryEnabled !== false,
+        checkpoint: typeof item.checkpoint === 'string' ? item.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
       })
@@ -491,7 +496,7 @@ export function createStore({ file, log }) {
 
     /**
      * Create or update one expert.
-     * @param {{ id?: unknown, name?: unknown, direction?: unknown, icon?: unknown, description?: unknown }} input
+     * @param {{ id?: unknown, name?: unknown, direction?: unknown, icon?: unknown, description?: unknown, checkpoint?: unknown }} input
      * @returns {CatalogData}
      */
     saveExpert(input) {
@@ -508,7 +513,9 @@ export function createStore({ file, log }) {
           const gender = genderProvided ? requestedGender : normalizeGender(existing.gender)
           let icon = normalizeIcon('expert', requestedIcon === '' ? existing.icon : requestedIcon, existing.id)
           if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
-          Object.assign(existing, normalized, { icon, gender, updatedAt: stamp })
+          const patch = { icon, gender, updatedAt: stamp }
+          if (typeof source.checkpoint === 'string') patch.checkpoint = source.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint)
+          Object.assign(existing, normalized, patch)
           return
         }
         const expertId = newId()
@@ -522,6 +529,7 @@ export function createStore({ file, log }) {
           gender,
           enabled: true,
           memoryEnabled: true,
+          checkpoint: typeof source.checkpoint === 'string' ? source.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
           createdAt: stamp,
           updatedAt: stamp,
         })
@@ -551,7 +559,7 @@ export function createStore({ file, log }) {
 
     /**
      * Create or update one group. Unknown member ids are dropped.
-     * @param {{ id?: unknown, name?: unknown, icon?: unknown, description?: unknown, expertIds?: unknown }} input
+     * @param {{ id?: unknown, name?: unknown, icon?: unknown, description?: unknown, expertIds?: unknown, checkpoint?: unknown }} input
      * @returns {CatalogData}
      */
     saveGroup(input) {
@@ -566,7 +574,10 @@ export function createStore({ file, log }) {
         const existing = id === '' ? undefined : draft.groups.find((group) => group.id === id)
         if (existing !== undefined) {
           const icon = normalizeIcon('group', requestedIcon === '' ? existing.icon : requestedIcon, existing.id)
-          Object.assign(existing, { name: normalized.name, icon, description: normalized.description, expertIds, updatedAt: stamp })
+          /** @type {Record<string, unknown>} */
+          const patch = { name: normalized.name, icon, description: normalized.description, expertIds, updatedAt: stamp }
+          if (typeof source.checkpoint === 'string') patch.checkpoint = source.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint)
+          Object.assign(existing, patch)
           return
         }
         const groupId = newId()
@@ -578,6 +589,7 @@ export function createStore({ file, log }) {
           expertIds,
           enabled: true,
           memoryEnabled: true,
+          checkpoint: typeof source.checkpoint === 'string' ? source.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
           createdAt: stamp,
           updatedAt: stamp,
         })

@@ -37,6 +37,7 @@ export const RETURN_TTL_MS = 30 * 60 * 1000
  * @property {string} [agentId] subagent session the expert works in.
  * @property {string} [agentName] subagent name the caller used.
  * @property {string} [note] short line about the piece of work.
+ * @property {string} [artifact] compact intermediate result shown by the role.
  * @property {boolean} [lead] the team lead orchestrating the turn, not a catalog expert.
  * @property {string} [assignedBy] who handed this piece over: the lead, or an expert name.
  * @property {string} [status] terminal status once the piece is returned.
@@ -91,6 +92,7 @@ function cleanWorkers(value) {
       if (typeof item.agentId === 'string' && item.agentId.trim() !== '') worker.agentId = item.agentId.trim()
       if (typeof item.agentName === 'string' && item.agentName.trim() !== '') worker.agentName = item.agentName.trim()
       if (typeof item.note === 'string' && item.note.trim() !== '') worker.note = item.note.trim().slice(0, 240)
+      if (typeof item.artifact === 'string' && item.artifact.trim() !== '') worker.artifact = item.artifact.replace(/\r\n/gu, '\n').trim().slice(0, 600)
       if (typeof item.assignedBy === 'string' && item.assignedBy.trim() !== '') worker.assignedBy = item.assignedBy.trim().slice(0, 120)
       if (typeof item.status === 'string' && item.status.trim() !== '') worker.status = item.status.trim().slice(0, 40)
       if (typeof item.returnedAt === 'string' && item.returnedAt.trim() !== '') worker.returnedAt = item.returnedAt.trim()

@@ -135,6 +135,7 @@ window.__ModuleLoader__.load({
         'tool.finished': 'закончил работу',
         'tool.notStarted': 'не запущен',
         'tool.task': 'задача',
+        'tool.checkpoint': 'промежуточный итог',
         'tool.assignedBy': 'поставил: {from}',
         'tool.returned': 'вернул задачу со статусом — {status}',
         'tool.lead': 'руководитель',
@@ -298,6 +299,7 @@ window.__ModuleLoader__.load({
         'tool.finished': 'finished the piece',
         'tool.notStarted': 'not started',
         'tool.task': 'task',
+        'tool.checkpoint': 'intermediate result',
         'tool.assignedBy': 'assigned by {from}',
         'tool.returned': 'returned the task with status — {status}',
         'tool.lead': 'the lead',
@@ -1228,6 +1230,7 @@ window.__ModuleLoader__.load({
       const fromIcon = from === '' ? '' : (named !== '' ? String(assigner.icon ?? '') : String(known?.icon ?? ''))
       const fromDirection = from === '' ? '' : (named !== '' ? String(assigner.direction ?? '') : String(known?.direction ?? ''))
       const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
+      const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
       const agentLabel = typeof worker.agentName === 'string' && worker.agentName !== ''
         ? worker.agentName
         : childId === ''
@@ -1271,6 +1274,28 @@ window.__ModuleLoader__.load({
               { className: 'dx-exec-task' },
               h('span', { className: 'dx-exec-task-label' }, t('tool.task')),
               h('span', { className: 'dx-exec-task-text' }, note),
+            ),
+        artifact === ''
+          ? null
+          : h(
+              'div',
+              { className: 'dx-exec-artifact', style: { marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '4px' } },
+              h('span', { className: 'dx-exec-task-label' }, t('tool.checkpoint')),
+              h(
+                'pre',
+                {
+                  className: 'dx-exec-artifact-text',
+                  style: {
+                    margin: 0,
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                    fontFamily: 'ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace',
+                    fontSize: '12px',
+                    lineHeight: 1.45,
+                  },
+                },
+                artifact,
+              ),
             ),
       )
     }

@@ -14,6 +14,8 @@
  * @module dsh-experts-plgn/role-prompt
  */
 
+import { checkpointFor, checkpointInstruction } from './checkpoints.js'
+
 /** Maximum characters of one member summary inside a group roster. */
 export const MAX_MEMBER_SUMMARY = 80
 
@@ -114,6 +116,8 @@ export function buildRolePrompt(selection, options = {}) {
       ...(memoryOn && !summoned
         ? [`Self-learning: when a substantial piece of work ends, save one to three durable findings with the \`experts\` tool action \`remember\`, id \`${oneLine(expert.id)}\`: \`kind\` is \`fact\`, \`decision\`, \`lesson\` or \`preference\`, \`text\` is one or two sentences. Save only reusable knowledge about this project or how this role works, never secrets and never a retelling of the dialog; if nothing durable was learned, save nothing.`, '']
         : []),
+      checkpointInstruction(checkpointFor(expert), { summoned }),
+      '',
       summoned
         ? 'Line of duty: stay inside this role\'s responsibilities and inside the piece the lead gave you. Do not hand work to other experts and do not create agents; if the piece needs a decision outside your role, report the gap to the lead in your answer.'
         : 'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs, and switches the conversation role to that specialist. If the result has `needsConfirmation`, no suitable specialist exists: ask the user with `ask_user_question` whether to create the proposed expert. If the user agrees, write a complete Russian role brief from `proposal.briefHint`, call `experts create_expert` with the proposal fields, then `experts assign` with the new id. If the user declines, use the returned coordinator or ask for an existing role; never create silently. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
@@ -168,6 +172,7 @@ export function buildRolePrompt(selection, options = {}) {
       memoryOn
         ? `Self-learning of the team: before briefing or summoning a member, call \`experts\` action \`recall\` with that member's id and the task keywords and put the relevant notes into the brief; after a member's report, save the durable lesson for that member with \`remember\` (id = member id). Save the team's own durable lessons with \`remember\`, id \`${oneLine(group.id)}\`. Never store secrets or full dialogs.`
         : 'Before briefing or summoning a member, you may call `experts` action `recall` with that member\'s id and the task keywords and put relevant notes from earlier sessions into the brief.',
+      checkpointInstruction(checkpointFor(group, 'group'), { group: true }),
     )
     lines.push(
       '',

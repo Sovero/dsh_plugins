@@ -34,6 +34,7 @@ import { buildRolePrompt } from './role-prompt.js'
 import { routeDelegation } from './delegation.js'
 import { createMemoryStore, experienceFromReport, normalizeProject } from './memory.js'
 import { REFLECT_MIN_REPORT_CHARS, reflectWithModel } from './reflect.js'
+import { checkpointInstruction, cleanArtifact } from './checkpoints.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -126,6 +127,7 @@ function roleWorkersView(store, roles, sessionId) {
     if (worker.agentId !== undefined) row.agentId = worker.agentId
     if (worker.agentName !== undefined) row.agentName = worker.agentName
     if (worker.note !== undefined) row.note = worker.note
+    if (worker.artifact !== undefined) row.artifact = worker.artifact
     if (worker.assignedBy !== undefined) row.assignedBy = worker.assignedBy
     if (worker.status !== undefined) row.status = worker.status
     if (worker.returnedAt !== undefined) row.returnedAt = worker.returnedAt
@@ -609,7 +611,7 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
   return {
     name: 'experts',
     description:
-      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: make `work` the first tool call of every turn — the member or expert id, no `agent` — before `run_code`, `pwsh`, `read` or any other tool; the conversation then shows that expert. Close the piece with `done: true`.',
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: make `work` the first tool call of every turn — the member or expert id, no `agent` — before `run_code`, `pwsh`, `read` or any other tool; the conversation then shows that expert. While working, publish the intermediate result of the role\'s specialty through `work` with `artifact`: a compact wireframe sketch, drawing/palette, diffstat with files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Close the piece with `done: true`.',
     parameters: {
       type: 'object',
       properties: {
@@ -651,6 +653,7 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
         gender: { type: 'string', enum: ['male', 'female'], description: 'Portrait gender for an expert. Required for a new expert in the UI; the icon is kept within the matching portrait set.' },
         icon: { type: 'string', description: 'Face or group icon id from the shipped set (face-1…face-36, group-1…group-48). Omit to keep the current icon or pick a stable default.' },
         description: { type: 'string', description: 'Expert or group role brief in Russian (max 12000 characters).' },
+        checkpoint: { type: 'string', description: 'Optional custom intermediate-result instruction for this expert or team (up to 400 characters); empty or omitted means the built-in specialty default.' },
         expertIds: {
           type: 'array',
           items: { type: 'string' },
@@ -673,6 +676,7 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
           description: 'For work: name or id of the subagent that does the piece. Omit when the expert works in this conversation itself.',
         },
         note: { type: 'string', description: 'For work: one short line about the piece of work (max 160 characters).' },
+        artifact: { type: 'string', description: 'For work: compact intermediate result of the role\'s specialty — a small wireframe sketch, drawing/palette, diffstat with changed files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Shown in the executor card so the user sees what was done so far.' },
         done: { type: 'boolean', description: 'For work: retire the report (of one subagent when `agent` is given, otherwise of the conversation itself).' },
         lead: { type: 'boolean', description: 'For work: report the team lead itself (the orchestrator), with no catalog expert id.' },
       },
@@ -922,6 +926,7 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
               }
               if (worker.agentName !== undefined) row.agentName = worker.agentName
               if (worker.note !== undefined) row.note = worker.note
+              if (worker.artifact !== undefined) row.artifact = worker.artifact
               return row
             })
             return reply({ retired, retiredWorkers, action: 'work' })
@@ -938,10 +943,13 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
             if (current === null) {
               return JSON.stringify({ ok: false, error: { code: 'no-role', message: 'Сначала выберите команду или эксперта для этого диалога.' } })
             }
-            const note = cleanTask(text(args?.note)).slice(0, 240)
+            const previousLead = existing.find((worker) => worker.lead === true)
+            const note = cleanTask(text(args?.note)).slice(0, 240) || previousLead?.note || ''
+            const artifact = cleanArtifact(args?.artifact) || previousLead?.artifact || ''
             /** @type {import('./roles.js').RoleWorker} */
             const entry = { lead: true, since: new Date().toISOString() }
             if (note !== '') entry.note = note
+            if (artifact !== '') entry.artifact = artifact
             const kept = existing.filter((worker) => worker.lead !== true)
             kept.unshift(entry)
             roles.setWorkers(sessionId, kept)
@@ -980,7 +988,15 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
               warning = 'agent-not-resolved'
             }
           }
-          const note = text(args?.note).slice(0, 160)
+          const slot = typeof agentId === 'string' && agentId !== '' ? agentId : (agentRef === '' ? '' : `name:${agentRef}`)
+          const previous = existing.find((worker) => {
+            const workerSlot = typeof worker.agentId === 'string' && worker.agentId !== ''
+              ? worker.agentId
+              : (worker.agentName === undefined ? '' : `name:${worker.agentName}`)
+            return workerSlot === slot
+          })
+          const note = text(args?.note).slice(0, 160) || previous?.note || ''
+          const artifact = cleanArtifact(args?.artifact) || previous?.artifact || ''
           /** @type {import('./roles.js').RoleWorker} */
           const entry = { expertId: expert.id, since: new Date().toISOString() }
           if (agentRef !== '') {
@@ -989,7 +1005,7 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
           }
           if (typeof agentId === 'string' && agentId !== '') entry.agentId = agentId
           if (note !== '') entry.note = note
-          const slot = typeof agentId === 'string' && agentId !== '' ? agentId : (agentRef === '' ? '' : `name:${agentRef}`)
+          if (artifact !== '') entry.artifact = artifact
           const next = existing.filter((worker) => {
             const workerSlot = typeof worker.agentId === 'string' && worker.agentId !== ''
               ? worker.agentId
@@ -1179,7 +1195,7 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
           return JSON.stringify(payload)
         }
         if (action === 'create_expert' || action === 'update_expert') {
-          let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, gender: args?.gender, description: args?.description }
+          let draft = { name: args?.name, direction: args?.direction, icon: args?.icon, gender: args?.gender, description: args?.description, checkpoint: args?.checkpoint }
           if (action === 'update_expert') {
             const id = text(args?.id)
             const current = state().experts.find((entry) => entry.id === id)
@@ -1192,11 +1208,12 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
               icon: args?.icon ?? current.icon,
               gender: args?.gender ?? current.gender,
               description: args?.description ?? current.description,
+              checkpoint: typeof args?.checkpoint === 'string' ? args.checkpoint : current.checkpoint,
             }
           }
           const normalized = normalizeExpert(draft)
           const updateId = action === 'update_expert' ? text(args?.id) : ''
-          let data = store.saveExpert({ id: updateId, ...normalized, icon: draft.icon, gender: draft.gender })
+          let data = store.saveExpert({ id: updateId, ...normalized, icon: draft.icon, gender: draft.gender, checkpoint: draft.checkpoint })
           const savedId = updateId === '' ? data.experts[0]?.id : updateId
           if (typeof args?.enabled === 'boolean' && typeof savedId === 'string') {
             data = store.setSelectable('expert', savedId, args.enabled)
@@ -1209,10 +1226,15 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
           const id = text(args?.id)
           const data = store.deleteExpert(id)
           roles.clearByTarget('expert', id)
+          try {
+            memory?.purge('expert', id)
+          } catch {
+            // Memory cleanup must never block catalog deletion.
+          }
           return JSON.stringify({ ok: true, experts: data.experts.length, groups: data.groups.length })
         }
         if (action === 'create_group' || action === 'update_group') {
-          let draft = { name: args?.name, icon: args?.icon, description: args?.description, expertIds: args?.expertIds }
+          let draft = { name: args?.name, icon: args?.icon, description: args?.description, expertIds: args?.expertIds, checkpoint: args?.checkpoint }
           if (action === 'update_group') {
             const id = text(args?.id)
             const current = state().groups.find((entry) => entry.id === id)
@@ -1224,11 +1246,12 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
               icon: args?.icon ?? current.icon,
               description: args?.description ?? current.description,
               expertIds: args?.expertIds ?? current.expertIds,
+              checkpoint: typeof args?.checkpoint === 'string' ? args.checkpoint : current.checkpoint,
             }
           }
           const normalized = normalizeGroup(draft)
           const updateId = action === 'update_group' ? text(args?.id) : ''
-          let data = store.saveGroup({ id: updateId, ...normalized, icon: draft.icon })
+          let data = store.saveGroup({ id: updateId, ...normalized, icon: draft.icon, checkpoint: draft.checkpoint })
           const savedId = updateId === '' ? data.groups[0]?.id : updateId
           if (typeof args?.enabled === 'boolean' && typeof savedId === 'string') {
             data = store.setSelectable('group', savedId, args.enabled)
@@ -1241,6 +1264,11 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
           const id = text(args?.id)
           const data = store.deleteGroup(id)
           roles.clearByTarget('group', id)
+          try {
+            memory?.purge('group', id)
+          } catch {
+            // Memory cleanup must never block catalog deletion.
+          }
           return JSON.stringify({ ok: true, experts: data.experts.length, groups: data.groups.length })
         }
         return JSON.stringify({ ok: false, error: { code: 'unknown-action', message: `Неизвестное действие: ${action}` } })
