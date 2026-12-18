@@ -32,7 +32,8 @@ import { buildImprovePrompt, sanitizeModelText } from './improve.js'
 import { createRoleStore } from './roles.js'
 import { buildRolePrompt } from './role-prompt.js'
 import { routeDelegation } from './delegation.js'
-import { createMemoryStore, experienceFromReport } from './memory.js'
+import { createMemoryStore, experienceFromReport, normalizeProject } from './memory.js'
+import { REFLECT_MIN_REPORT_CHARS, reflectWithModel } from './reflect.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -1450,14 +1451,47 @@ export function apply(ctx) {
   /** Sessions that already wrote an explicit note in the current turn. */
   const rememberedSessions = new Set()
 
-  /**
-   * Self-learning: when an expert or team finishes a piece of work without an
-   * explicit remembering, keep a short excerpt of its final report as an
-   * automatic experience note of that role in this project.
-   */
-  const captureExperienceFor = (agentId, fallbackProject = '') => {
+  /** Last user message of a live session, bounded for the reflection prompt. */
+  const lastUserTask = (sessionId) => {
     try {
-      if (agentId === '' || rememberedSessions.has(agentId)) return
+      const sessions = ctx.get('sessions')
+      const session = sessions?.get?.(sessionId)
+      if (session === undefined || session === null || typeof session.deriveMessages !== 'function') return ''
+      const messages = session.deriveMessages()
+      for (let index = messages.length - 1; index >= 0; index -= 1) {
+        const message = messages[index]
+        if (message?.role !== 'user') continue
+        const content = message.content ?? message.blocks ?? []
+        let body = ''
+        if (typeof content === 'string') body = content
+        else if (Array.isArray(content)) {
+          body = content
+            .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+            .map((block) => block.text)
+            .join('\n')
+        }
+        if (body.trim() !== '') return body.slice(0, 1500)
+      }
+      return ''
+    } catch {
+      return ''
+    }
+  }
+
+  /** Pending background reflections, keyed by the session that owns them. */
+  const reflectionControllers = new Set()
+  const reflectionInFlight = new Set()
+
+  /**
+   * Self-learning: when an expert or team finishes a substantial piece of work
+   * without an explicit remembering, reflect on its final report with the
+   * configured model and save up to three distilled notes. When the model is
+   * unavailable, fails, finds nothing, or the report is short, fall back to a
+   * bounded excerpt of the report as an automatic experience note.
+   */
+  const learnFromFinishedTurn = (agentId, fallbackProject = '') => {
+    try {
+      if (agentId === '' || rememberedSessions.has(agentId) || reflectionInFlight.has(agentId)) return
       const selection = resolveRole(store, roles, agentId)
       if (selection === null) return
       const isExpert = selection.kind === 'expert'
@@ -1465,14 +1499,81 @@ export function apply(ctx) {
       if (target === undefined || target === null || target.memoryEnabled === false) return
       const project = projectOf(agentId) || fallbackProject
       if (project === '') return
-      const summary = experienceFromReport(lastAssistantReport(agentId))
+      const raw = lastAssistantReport(agentId)
+      const summary = experienceFromReport(raw)
       if (summary === '') return
-      memory.captureExperience(isExpert ? 'expert' : 'group', target.id, {
-        text: summary,
-        project,
-        sessionId: agentId,
-        mode: summonedSessions.has(agentId) ? 'subagent' : 'inline',
-      })
+      const taskText = lastUserTask(agentId)
+      const targetKind = isExpert ? 'expert' : 'group'
+      const mode = summonedSessions.has(agentId) ? 'subagent' : 'inline'
+      const llm = ctx.get('llm')
+      if (raw.length < REFLECT_MIN_REPORT_CHARS || llm === undefined || llm === null || typeof llm.stream !== 'function') {
+        memory.captureExperience(targetKind, target.id, { text: summary, project, sessionId: agentId, mode })
+        return
+      }
+      reflectionInFlight.add(agentId)
+      const controller = new AbortController()
+      reflectionControllers.add(controller)
+      void (async () => {
+        try {
+          let notes = []
+          try {
+            const route = await resolveImproveRoute(ctx, llm)
+            const projectKey = normalizeProject(project)
+            const known = memory
+              .recall(targetKind, target.id, { limit: 20 })
+              .filter((entry) => entry.type === 'note' && entry.archived !== true
+                && (entry.scope === 'global' || entry.project === projectKey))
+              .slice(0, 8)
+              .map((entry) => entry.text)
+            notes = await reflectWithModel({
+              llm,
+              route,
+              signal: controller.signal,
+              input: {
+                roleKind: targetKind,
+                roleName: target.name,
+                task: taskText,
+                report: raw,
+                known,
+              },
+            })
+          } catch (error) {
+            logger.info(`[dsh_experts_plgn] reflection unavailable: ${error instanceof Error ? error.message : String(error)}`)
+          }
+          if (notes.length === 0) {
+            if (controller.signal.aborted) return
+            memory.captureExperience(targetKind, target.id, { text: summary, project, sessionId: agentId, mode })
+            return
+          }
+          // The user could have switched memory off or deleted the role while
+          // the model was thinking: re-read the catalog before saving.
+          const data = store.state()
+          const current = targetKind === 'expert'
+            ? data.experts.find((entry) => entry.id === target.id)
+            : data.groups.find((entry) => entry.id === target.id)
+          if (current === undefined || current.memoryEnabled === false) return
+          for (const note of notes) {
+            try {
+              memory.remember(targetKind, target.id, {
+                text: note.text,
+                kind: note.kind,
+                scope: 'project',
+                project,
+                sourceSessionId: agentId,
+                mode,
+                origin: 'reflection',
+              })
+            } catch (error) {
+              logger.warn(`[dsh_experts_plgn] reflection note skipped: ${error instanceof Error ? error.message : String(error)}`)
+            }
+          }
+        } catch (error) {
+          logger.warn(`[dsh_experts_plgn] reflection failed: ${error instanceof Error ? error.message : String(error)}`)
+        } finally {
+          reflectionControllers.delete(controller)
+          reflectionInFlight.delete(agentId)
+        }
+      })()
     } catch (error) {
       logger.warn(`[dsh_experts_plgn] self-learning capture skipped: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -1625,7 +1726,7 @@ export function apply(ctx) {
           return
         }
         if (payload.status !== 'idle') return
-        captureExperienceFor(id)
+        learnFromFinishedTurn(id)
       } catch {
         // Status observation must never break the agent loop.
       }
@@ -1638,7 +1739,7 @@ export function apply(ctx) {
         const child = typeof info?.id === 'string' ? info.id : ''
         if (parent === '' || child === '') return
         // The child is still visible here in most profiles: keep its experience.
-        captureExperienceFor(child, projectOf(parent))
+        learnFromFinishedTurn(child, projectOf(parent))
         summonedMemory.delete(child)
         const workers = roles.workers(parent)
         const status = typeof info?.stopReason === 'string' ? info.stopReason : 'completed'
@@ -1666,6 +1767,14 @@ export function apply(ctx) {
       onDisposed()
       onStatus()
       onSubagentEnd()
+      for (const controller of reflectionControllers) {
+        try {
+          controller.abort()
+        } catch {
+          // already settled
+        }
+      }
+      reflectionControllers.clear()
       for (const [id, dispose] of roleAttachments) {
         try {
           dispose()

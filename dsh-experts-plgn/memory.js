@@ -90,6 +90,7 @@ function sanitizeEntries(value) {
       sourceSessionId: text(item.sourceSessionId),
       sourceAgent: text(item.sourceAgent),
       mode: text(item.mode),
+      origin: text(item.origin) || (type === 'log' ? 'log' : (item.kind === 'experience' ? 'experience' : 'explicit')),
       uses: Number.isFinite(item.uses) ? item.uses : 0,
     })
   }
@@ -287,6 +288,7 @@ export function createMemoryStore({ file, log, limits }) {
           sourceSessionId: text(input?.sourceSessionId),
           sourceAgent: text(input?.sourceAgent),
           mode: text(input?.mode),
+          origin: text(input?.origin) || 'explicit',
           uses: 0,
         }
         list.push(entry)
@@ -311,6 +313,7 @@ export function createMemoryStore({ file, log, limits }) {
           sourceSessionId: sessionId,
           sourceAgent,
           mode,
+          origin: 'experience',
         })
       } catch (error) {
         sink.warn?.(`[dsh_experts_plgn] could not capture experience: ${error instanceof Error ? error.message : String(error)}`)
@@ -351,6 +354,7 @@ export function createMemoryStore({ file, log, limits }) {
           sourceSessionId: text(sessionId),
           sourceAgent: '',
           mode: text(mode),
+          origin: 'log',
           uses: 0,
         }
         list.push(entry)

@@ -233,10 +233,10 @@ check('manifest exports and files cover every runtime resource', () => {
   for (const exported of ['./index.js', './client.js', './locale/*.json', './icon.svg']) {
     assert.ok(Object.values(pkg.exports).includes(exported), `missing export ${exported}`)
   }
-  for (const file of ['index.js', 'memory.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
+  for (const file of ['index.js', 'memory.js', 'reflect.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
     assert.ok(pkg.files.includes(file), `missing files entry ${file}`)
   }
-  for (const file of ['index.js', 'memory.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
+  for (const file of ['index.js', 'memory.js', 'reflect.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
     assert.ok(existsSync(join(root, file)), `missing file ${file}`)
   }
 })
@@ -257,6 +257,8 @@ check('memory notebook is wired to the host, the tool and the settings page', ()
   assert.match(memory, /export function createMemoryStore/u)
   assert.match(index, /action === 'remember' \|\| action === 'recall' \|\| action === 'forget'/u)
   assert.match(index, /memory\.captureExperience/u)
+  assert.match(index, /reflectWithModel/u)
+  assert.match(read('reflect.js'), /export async function reflectWithModel/u)
   assert.match(prompt, /Self-learning/u)
   assert.match(client, /memory\.set/u)
   assert.match(client, /toggleMemoryEntry/u)
