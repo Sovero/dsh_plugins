@@ -23,6 +23,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SEED_EXPERTS } from '../seed-content.js'
+import { EXTRA_SEED_EXPERTS } from '../seed-extra.js'
+import { GAME_SEED_EXPERTS } from '../seed-game.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
@@ -613,6 +616,119 @@ teams.forEach((team, teamIndex) => {
   })
 })
 
+// ---- owner cleanup: Tencent experts and duplicate role cards -------------
+//
+// The catalog is generated in full first so the assigned names, portraits and
+// icons of every surviving expert stay exactly the same as in the previous
+// release. Only then are the unwanted cards removed from the shipped arrays and
+// added to the retired list, which makes the store migration drop them from an
+// already installed data.json as well.
+const TENCENT_MARK = /tencent|тенсент/iu
+const removedIds = new Set()
+for (const expert of experts) {
+  if (expert.direction === 'Зона Tencent' || TENCENT_MARK.test(`${expert.name} ${expert.direction} ${expert.description}`)) {
+    removedIds.add(expert.id)
+  }
+}
+
+/**
+ * Identity of a role card for duplicate detection: the specialty after the
+ * person's name, case-folded, with an explicit trailing "(дубль)" marker
+ * ignored. Meaningful qualifiers such as "(Python)" or "(Node.js)" stay, so
+ * those distinct stacks are not collapsed into one role.
+ * @param {{ name: string }} expert
+ * @returns {string}
+ */
+function roleKey(expert) {
+  return expert.name
+    .split(' — ')
+    .slice(1)
+    .join(' — ')
+    .replace(/\s*\(дубль\)\s*$/iu, '')
+    .toLocaleLowerCase('ru')
+    .replace(/ё/gu, 'е')
+    .replace(/\s+/gu, ' ')
+    .trim()
+}
+
+const byRole = new Map()
+for (const expert of experts) {
+  if (removedIds.has(expert.id)) continue
+  const key = roleKey(expert)
+  byRole.set(key, [...(byRole.get(key) ?? []), expert])
+}
+
+// Hand-authored experts are part of the same catalog. Their role titles win
+// over imported cards with the same specialty, and groups that referenced the
+// removed imported member are pointed at the curated expert.
+const curatedByRole = new Map()
+for (const expert of [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS]) {
+  const key = roleKey(expert)
+  if (!curatedByRole.has(key)) curatedByRole.set(key, expert)
+}
+
+/** Replacements from a removed duplicate card to the single surviving expert. */
+const replacement = new Map()
+/**
+ * Preference order for the survivor of a duplicate role: a real non-duplicate
+ * card over one explicitly marked "(дубль)", then a hand-authored role, then a
+ * standalone imported expert, then a team member; the richer brief wins ties.
+ * @param {{ id: string, name: string, description: string }} expert
+ * @returns {[number, number, number, string]} sort key
+ */
+function survivorKey(expert) {
+  const markedDuplicate = /\(дубль\)/iu.test(expert.name) ? 1 : 0
+  const origin = !expert.id.startsWith('seed-wb-') ? 0 : (!expert.id.startsWith('seed-wb-m-') ? 1 : 2)
+  return [markedDuplicate, origin, -expert.description.length, expert.id]
+}
+for (const [role, list] of byRole) {
+  const curated = curatedByRole.get(role)
+  if (curated !== undefined) {
+    for (const expert of list) {
+      removedIds.add(expert.id)
+      replacement.set(expert.id, curated.id)
+    }
+    console.log(`duplicate role «${role}»: keep curated ${curated.id}, remove ${list.map((entry) => entry.id).join(', ')}`)
+    continue
+  }
+  if (list.length < 2) continue
+  const sorted = [...list].sort((left, right) => {
+    const a = survivorKey(left)
+    const b = survivorKey(right)
+    for (let index = 0; index < 3; index += 1) {
+      if (a[index] !== b[index]) return a[index] - b[index]
+    }
+    return a[3].localeCompare(b[3])
+  })
+  const survivor = sorted[0]
+  for (const expert of list) {
+    if (expert.id === survivor.id) continue
+    removedIds.add(expert.id)
+    replacement.set(expert.id, survivor.id)
+  }
+  console.log(`duplicate role «${role}»: keep ${survivor.id}, remove ${list.filter((entry) => entry.id !== survivor.id).map((entry) => entry.id).join(', ')}`)
+}
+
+const shippedExperts = experts.filter((expert) => !removedIds.has(expert.id))
+const shippedGroups = []
+for (const group of groups) {
+  const expertIds = []
+  for (const id of group.expertIds) {
+    const next = replacement.get(id) ?? id
+    if (removedIds.has(next)) continue
+    if (!expertIds.includes(next)) expertIds.push(next)
+  }
+  if (expertIds.length === 0) {
+    if (!retiredGroups.includes(group.id)) retiredGroups.push(group.id)
+    continue
+  }
+  shippedGroups.push({ ...group, expertIds })
+}
+for (const id of removedIds) {
+  if (!retiredExperts.includes(id)) retiredExperts.push(id)
+}
+console.log(`owner cleanup: removed ${removedIds.size} experts (Tencent + duplicates); shipped ${shippedExperts.length} experts, ${shippedGroups.length} groups`)
+
 const header = [
   '/**',
   ' * dsh-experts-plgn — каталог WorkBuddy Expert Center, ревизия 10.',
@@ -630,11 +746,11 @@ const header = [
 ]
 
 const body = [
-  `/** Одиночные эксперты и участники команд каталога: ${experts.length} ролей. */`,
-  `export const WORKBUDDY_SEED_EXPERTS = ${JSON.stringify(experts, null, 2)}`,
+  `/** Одиночные эксперты и участники команд каталога: ${shippedExperts.length} ролей. */`,
+  `export const WORKBUDDY_SEED_EXPERTS = ${JSON.stringify(shippedExperts, null, 2)}`,
   '',
-  `/** Команды каталога как группы: ${groups.length}. */`,
-  `export const WORKBUDDY_SEED_GROUPS = ${JSON.stringify(groups, null, 2)}`,
+  `/** Команды каталога как группы: ${shippedGroups.length}. */`,
+  `export const WORKBUDDY_SEED_GROUPS = ${JSON.stringify(shippedGroups, null, 2)}`,
   '',
   '/** Сиды прошлых поставок, которые больше не поставляются: их нужно убрать из уже установленного каталога. */',
   `export const WORKBUDDY_RETIRED_EXPERTS = ${JSON.stringify(retiredExperts, null, 2)}`,
@@ -649,4 +765,4 @@ writeFileSync(OUTPUT, output, 'utf8')
 if (missingTranslations.size > 0) {
   console.warn('нет перевода профессии: ' + [...missingTranslations].join(' | '))
 }
-console.log(`seed-workbuddy.js: ${experts.length} экспертов, ${groups.length} групп, ${(Buffer.byteLength(output, 'utf8') / 1024).toFixed(0)} КиБ`)
+console.log(`seed-workbuddy.js: ${shippedExperts.length} экспертов, ${shippedGroups.length} групп, ${(Buffer.byteLength(output, 'utf8') / 1024).toFixed(0)} КиБ`)

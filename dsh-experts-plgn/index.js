@@ -30,7 +30,7 @@ import {
 } from './store.js'
 import { buildImprovePrompt, sanitizeModelText } from './improve.js'
 import { createRoleStore } from './roles.js'
-import { buildRolePrompt } from './role-prompt.js'
+import { buildRolePrompt, buildTeamTurnReminder } from './role-prompt.js'
 import { routeDelegation } from './delegation.js'
 import { createMemoryStore, experienceFromReport, normalizeProject } from './memory.js'
 import { REFLECT_MIN_REPORT_CHARS, reflectWithModel } from './reflect.js'
@@ -602,16 +602,32 @@ function expertView(expert, groups) {
 }
 
 /**
+ * Tool error returned when a team piece or a summon tries to start before the
+ * team lead has opened the current turn. Kept short and actionable so the model
+ * immediately repeats the call with `lead: true`.
+ * @returns {string}
+ */
+function leadFirstError() {
+  return JSON.stringify({
+    ok: false,
+    error: {
+      code: 'lead-first',
+      message: 'В команде первым стартует руководитель. Сначала вызовите `experts` с action "work", lead: true и коротким note (без id и agent), затем распределяйте задачи участникам.',
+    },
+  })
+}
+
+/**
  * Build the `experts` agent tool definition.
  * @param {ReturnType<typeof createStore>} store
  * @param {ReturnType<typeof createRoleStore>} roles
  * @returns {any}
  */
-function makeExpertsTool(store, roles, memory, hooks = {}) {
+export function makeExpertsTool(store, roles, memory, hooks = {}) {
   return {
     name: 'experts',
     description:
-      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: make `work` the first tool call of every turn — the member or expert id, no `agent` — before `run_code`, `pwsh`, `read` or any other tool; the conversation then shows that expert. While working, publish the intermediate result of the role\'s specialty through `work` with `artifact`: a compact wireframe sketch, drawing/palette, diffstat with files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Close the piece with `done: true`.',
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: for a selected team, make `work` with `lead: true` (no `id`, no `agent`) the first tool call of EVERY user task — including every new task after a previous task has finished — before `run_code`, `pwsh`, `read` or any other tool; the team lead must open the turn, then distribute pieces with `summon`/`work`. For an individual expert make `work` with the expert id (no `agent`) the first tool call of every turn. While working, publish the intermediate result of the role\'s specialty through `work` with `artifact`: a compact wireframe sketch, drawing/palette, diffstat with files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Close the piece with `done: true`.',
     parameters: {
       type: 'object',
       properties: {
@@ -933,6 +949,9 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
           }
           const reference = text(args?.id)
           const leadMode = args?.lead === true || reference === 'lead' || reference === 'оркестратор'
+          if (!leadMode && typeof hooks.leadRequired === 'function' && hooks.leadRequired(sessionId)) {
+            return leadFirstError()
+          }
           if (reference === '' && !leadMode) {
             return JSON.stringify({ ok: false, error: { code: 'id-required', message: 'Укажите эксперта, который делает работу.' } })
           }
@@ -953,6 +972,7 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
             const kept = existing.filter((worker) => worker.lead !== true)
             kept.unshift(entry)
             roles.setWorkers(sessionId, kept)
+            if (typeof hooks.leadStarted === 'function') hooks.leadStarted(sessionId)
             return reply({ action: 'work' })
           }
           const data = state()
@@ -1033,6 +1053,9 @@ function makeExpertsTool(store, roles, memory, hooks = {}) {
           const sessionId = toolSessionId(context)
           if (sessionId === '') {
             return JSON.stringify({ ok: false, error: { code: 'no-session', message: 'Не удалось определить текущий диалог.' } })
+          }
+          if (typeof hooks.leadRequired === 'function' && hooks.leadRequired(sessionId)) {
+            return leadFirstError()
           }
           const task = text(args?.task)
           if (task === '') {
@@ -1607,11 +1630,77 @@ export function apply(ctx) {
     }
   }
 
+  /**
+   * Per-session team turn state. It is in-memory only: the durable role
+   * selection decides whether a team is active, and `agent/inbox/claimed`
+   * recreates this state at the start of every new user turn.
+   * @type {Map<string, { turn: number, groupId: string, leadStarted: boolean, since: number }>}
+   */
+  const teamTurns = new Map()
+  /** Whether the selected team still waits for its lead to open this turn. */
+  const teamLeadRequired = (sessionId) => {
+    try {
+      if (summonedSessions.has(sessionId)) return false
+      const selection = resolveRole(store, roles, sessionId)
+      if (selection === null || selection.kind !== 'group') return false
+      const state = teamTurns.get(sessionId)
+      if (state !== undefined && state.groupId === selection.group.id) return state.leadStarted !== true
+      return !roles.workers(sessionId).some((worker) => worker.lead === true)
+    } catch {
+      return false
+    }
+  }
+  /** Mark the lead's `work` call as the opener of the current team turn. */
+  const markTeamLeadStarted = (sessionId) => {
+    try {
+      if (summonedSessions.has(sessionId)) return
+      const selection = resolveRole(store, roles, sessionId)
+      if (selection === null || selection.kind !== 'group') return
+      const state = teamTurns.get(sessionId)
+      if (state !== undefined && state.groupId === selection.group.id) state.leadStarted = true
+      else teamTurns.set(sessionId, { turn: 0, groupId: selection.group.id, leadStarted: true, since: Date.now() })
+    } catch {
+      // The prompt reminder still carries the rule even if the state cannot be stored.
+    }
+  }
+  /**
+   * Dynamic system prompt section for a group turn. It changes with the turn
+   * number and with the lead's start, so DSH appends the reminder again before
+   * the next model step instead of keeping the team rule only in old history.
+   * @param {any} agent
+   * @returns {string}
+   */
+  const teamTurnReminderFor = (agent) => {
+    try {
+      if (summonedSessions.has(agent.id)) return ''
+      const selection = resolveRole(store, roles, agent.id)
+      if (selection === null || selection.kind !== 'group') return ''
+      const state = teamTurns.get(agent.id)
+      const current = state !== undefined && state.groupId === selection.group.id ? state : undefined
+      const leadStarted = current !== undefined
+        ? current.leadStarted === true
+        : roles.workers(agent.id).some((worker) => worker.lead === true)
+      const head = sessionHead(store, roles, agent.id)
+      return buildTeamTurnReminder({
+        teamName: selection.group.name,
+        leadName: head === null ? '' : head.name,
+        turn: current === undefined ? 0 : current.turn,
+        leadStarted,
+        memberCount: selection.members.length,
+      })
+    } catch (error) {
+      logger.warn(`[dsh_experts_plgn] could not build the team turn reminder for ${agent.id}: ${error instanceof Error ? error.message : String(error)}`)
+      return ''
+    }
+  }
+
   const memoryHooks = {
     projectOf,
     onRemember: (sessionId) => {
       if (typeof sessionId === 'string' && sessionId !== '') rememberedSessions.add(sessionId)
     },
+    leadRequired: teamLeadRequired,
+    leadStarted: markTeamLeadStarted,
   }
 
   ctx.effect(
@@ -1687,7 +1776,7 @@ export function apply(ctx) {
     const systemPrompt = scope?.systemPrompt ?? scope?.get?.('systemPrompt')
     if (!scope || !systemPrompt || typeof systemPrompt.section !== 'function' || typeof scope.effect !== 'function') return
     try {
-      const dispose = scope.effect(
+      const disposeRole = scope.effect(
         () =>
           systemPrompt.section({
             name: 'dsh-experts-plgn:role',
@@ -1723,7 +1812,29 @@ export function apply(ctx) {
           }),
         'dsh_experts_plgn: selected role',
       )
-      roleAttachments.set(agent.id, dispose)
+      let disposeTeamTurn
+      try {
+        disposeTeamTurn = scope.effect(
+          () =>
+            systemPrompt.section({
+              name: 'dsh-experts-plgn:team-turn',
+              order: 9500,
+              interpolate: false,
+              text: () => teamTurnReminderFor(agent),
+            }),
+          'dsh_experts_plgn: active team turn',
+        )
+      } catch (error) {
+        disposeRole()
+        throw error
+      }
+      roleAttachments.set(agent.id, () => {
+        try {
+          disposeRole()
+        } finally {
+          if (typeof disposeTeamTurn === 'function') disposeTeamTurn()
+        }
+      })
     } catch (error) {
       logger.warn(
         `[dsh_experts_plgn] could not attach the role prompt to ${agent.id}: ${error instanceof Error ? error.message : String(error)}`,
@@ -1741,6 +1852,29 @@ export function apply(ctx) {
       if (typeof id === 'string') {
         roleAttachments.delete(id)
         summonedMemory.delete(id)
+        teamTurns.delete(id)
+      }
+    })
+    // Every new user turn of a selected team starts a fresh team cycle:
+    // leftover workers of the finished task are cleared and the lead must open
+    // the new task before any member piece or summon is accepted.
+    const onInboxClaimed = ctx.on('agent/inbox/claimed', (payload) => {
+      try {
+        const id = payload?.agent?.id
+        const turn = Number.isInteger(payload?.turn) ? payload.turn : 0
+        if (typeof id !== 'string' || id === '' || summonedSessions.has(id)) return
+        const selection = resolveRole(store, roles, id)
+        if (selection === null || selection.kind !== 'group') {
+          teamTurns.delete(id)
+          return
+        }
+        const previous = teamTurns.get(id)
+        if (previous !== undefined && previous.turn === turn && previous.groupId === selection.group.id) return
+        if (roles.workers(id).length > 0) roles.setWorkers(id, [])
+        teamTurns.set(id, { turn, groupId: selection.group.id, leadStarted: false, since: Date.now() })
+        rememberedSessions.delete(id)
+      } catch {
+        // Turn observation must never break the agent loop.
       }
     })
     // Self-learning: a finished turn with no explicit note is captured as a
@@ -1769,6 +1903,7 @@ export function apply(ctx) {
         // The child is still visible here in most profiles: keep its experience.
         learnFromFinishedTurn(child, projectOf(parent))
         summonedMemory.delete(child)
+        teamTurns.delete(child)
         const workers = roles.workers(parent)
         const status = typeof info?.stopReason === 'string' ? info.stopReason : 'completed'
         const returnedAt = new Date().toISOString()
@@ -1793,8 +1928,10 @@ export function apply(ctx) {
     return () => {
       onCreated()
       onDisposed()
+      onInboxClaimed()
       onStatus()
       onSubagentEnd()
+      teamTurns.clear()
       for (const controller of reflectionControllers) {
         try {
           controller.abort()

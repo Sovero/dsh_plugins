@@ -16,9 +16,11 @@ import {
 } from '../store.js'
 import { buildImprovePrompt, sanitizeModelText } from '../improve.js'
 import { createRoleStore } from '../roles.js'
-import { buildRolePrompt, MAX_MEMBER_SUMMARY } from '../role-prompt.js'
+import { buildRolePrompt, buildTeamTurnReminder, MAX_MEMBER_SUMMARY } from '../role-prompt.js'
 import { classifyTask, routeDelegation } from '../delegation.js'
 import { faceMatchesGender } from '../icon-catalog.js'
+import { createMemoryStore } from '../memory.js'
+import { makeExpertsTool } from '../index.js'
 
 const silent = {}
 let passed = 0
@@ -61,15 +63,15 @@ try {
   await test('seed catalog has the promised experts and groups', () => {
     const data = seedData()
     assert.equal(data.version, 11)
-    assert.equal(data.seedRevision, 29)
-    assert.equal(data.experts.length, 515)
+    assert.equal(data.seedRevision, 30)
+    assert.equal(data.experts.length, 455)
     assert.equal(data.groups.length, 32)
     // Hand-authored roles carry a portrait gender; the WorkBuddy import comes
     // from a catalog without gender, so its records stay neutral.
     const curated = data.experts.filter((expert) => !expert.id.startsWith('seed-wb-'))
     const imported = data.experts.filter((expert) => expert.id.startsWith('seed-wb-'))
     assert.equal(curated.length, 44)
-    assert.equal(imported.length, 471)
+    assert.equal(imported.length, 411)
     assert.ok(curated.every((expert) => expert.gender === 'male' || expert.gender === 'female'), 'every hand-authored expert has a gender')
     assert.ok(curated.every((expert) => faceMatchesGender(expert.icon, expert.gender)), 'every hand-authored portrait matches the gender')
     assert.equal(curated.filter((expert) => expert.gender === 'female').length, 20)
@@ -96,7 +98,23 @@ try {
     assert.ok(importedGroups.every((group) => /^Ты — \*\*[^*]+\*\*/u.test(group.description)), 'each imported team prompt starts from its lead')
     assert.ok(importedGroups.every((group) => group.description.includes('### 🚨 Правила делегирования')), 'each imported team prompt keeps the delegation rules')
     assert.ok(importedGroups.every((group) => group.expertIds.length >= 3), 'every imported team has its members')
-    assert.ok(imported.some((expert) => expert.direction === 'Зона Tencent'), 'imported roles carry their catalog direction')
+    assert.ok(data.experts.every((expert) => expert.direction !== 'Зона Tencent'), 'the Tencent direction is removed')
+    assert.ok(data.experts.every((expert) => !/tencent|тенсент/iu.test(`${expert.name} ${expert.direction} ${expert.description}`)), 'no Tencent expert remains')
+    assert.ok(!data.experts.some((expert) => ['seed-wb-aishifu', 'seed-wb-migraqexpert'].includes(expert.id)), 'explicit (дубль) cards are removed')
+    assert.ok(!data.experts.some((expert) => ['seed-wb-m-software-product-manager', 'seed-wb-m-mvp-dev-expert-team-pm', 'seed-wb-m-software-qa-engineer', 'seed-wb-m-software-architect'].includes(expert.id)), 'imported duplicates of curated roles are removed')
+    const roleKey = (expert) => expert.name
+      .split(' — ')
+      .slice(1)
+      .join(' — ')
+      .replace(/\s*\(дубль\)\s*$/iu, '')
+      .toLocaleLowerCase('ru')
+      .replace(/ё/gu, 'е')
+      .replace(/\s+/gu, ' ')
+      .trim()
+    const roles = data.experts.map((expert) => roleKey(expert))
+    assert.equal(new Set(roles).size, roles.length, 'no duplicate role cards remain in the catalog')
+    assert.ok(data.experts.some((expert) => expert.id === 'seed-product-manager'))
+    assert.ok(data.experts.some((expert) => expert.id === 'seed-wb-aishifuexpert'))
     assert.ok(imported.every((expert) => !expert.description.includes('WorkBuddy Expert Center')), 'imported briefs do not name the catalog')
     assert.ok(data.experts.some((expert) => expert.id === 'seed-premium-dev'))
     assert.ok(data.experts.some((expert) => expert.id === 'seed-game-designer'))
@@ -204,13 +222,13 @@ try {
     const file = join(root, 'fresh', 'data.json')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.experts.length, 515)
+    assert.equal(state.experts.length, 455)
     assert.equal(state.groups.length, 32)
     assert.ok(existsSync(file))
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
     assert.equal(onDisk.version, 11)
-    assert.equal(onDisk.seedRevision, 29)
-    assert.equal(onDisk.experts.length, 515)
+    assert.equal(onDisk.seedRevision, 30)
+    assert.equal(onDisk.experts.length, 455)
     assert.deepEqual(readdirSync(join(root, 'fresh')), ['data.json'], 'no temporary files may survive a write')
   })
 
@@ -227,7 +245,7 @@ try {
     const file = join(dir, 'data.json')
     writeFileSync(file, JSON.stringify({
       version: 10,
-      seedRevision: 29,
+      seedRevision: 30,
       experts: [{ id: '1-staryj', name: 'Старый эксперт', direction: 'Backend', description: 'Проверка id.', icon: 'face-1', enabled: true }],
       groups: [],
     }), 'utf8')
@@ -241,7 +259,7 @@ try {
     const file = join(root, 'crud', 'data.json')
     const store = createStore({ file, log: silent })
     const created = store.saveExpert({ name: 'Тест Тестов', direction: 'Backend', description: 'Пишет тесты.' })
-    assert.equal(created.experts.length, 516)
+    assert.equal(created.experts.length, 456)
     const newExpert = created.experts[0]
     assert.equal(newExpert.name, 'Тест Тестов')
     assert.ok(newExpert.id !== undefined && !newExpert.id.startsWith('seed-'))
@@ -249,12 +267,12 @@ try {
     assert.match(newExpert.icon, /^face-(?:[1-9]|[12]\d|3[0-6])$/u, 'new expert gets a default face icon')
 
     const updated = store.saveExpert({ id: newExpert.id, name: 'Тест Обновлённый', direction: 'Backend', icon: 'face-7', description: 'Пишет и ревьюит тесты.' })
-    assert.equal(updated.experts.length, 516)
+    assert.equal(updated.experts.length, 456)
     assert.equal(updated.experts.find((expert) => expert.id === newExpert.id).name, 'Тест Обновлённый')
     assert.equal(updated.experts.find((expert) => expert.id === newExpert.id).icon, 'face-7')
 
     const deleted = store.deleteExpert(newExpert.id)
-    assert.equal(deleted.experts.length, 515)
+    assert.equal(deleted.experts.length, 455)
     assert.equal(deleted.experts.some((expert) => expert.id === newExpert.id), false)
     assert.throws(() => store.deleteExpert(newExpert.id), (error) => error.code === 'not-found')
   })
@@ -387,9 +405,9 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.seedRevision, 29)
+    assert.equal(state.seedRevision, 30)
     assert.equal(state.version, 11)
-    assert.equal(state.experts.length, 516, '515 seeded − 24 removed + 1 user + 24 re-added')
+    assert.equal(state.experts.length, 456, '455 seeded − 24 removed + 1 user + 24 re-added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-premium-dev'), 'new agency role added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-game-designer'), 'new game role added')
     for (const id of ['seed-team-lead', 'seed-cio', 'seed-project-manager', 'seed-enterprise-architect', 'seed-solution-architect', 'seed-data-architect', 'seed-integration-architect', 'seed-1c-architect', 'seed-1c-analyst', 'seed-game-producer', 'seed-unity-developer', 'seed-unreal-developer', 'seed-gameplay-programmer', 'seed-mobile-game-developer', 'seed-game-network-engineer', 'seed-game-3d-artist', 'seed-game-technical-artist', 'seed-level-designer', 'seed-game-qa', 'seed-game-audio-designer', 'seed-game-economy-designer']) {
@@ -470,8 +488,8 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
 
     const state = createStore({ file, log: silent }).state()
-    assert.equal(state.seedRevision, 29)
-    assert.equal(state.experts.length, 515, 'retiring a team does not remove its member experts')
+    assert.equal(state.seedRevision, 30)
+    assert.equal(state.experts.length, 455, 'retiring a team does not remove its member experts')
     assert.equal(state.groups.length, 33, '32 shipped groups plus the user group')
     for (const id of retiredGroupIds) {
       assert.equal(state.groups.some((group) => group.id === id), false, `retired group ${id} removed`)
@@ -485,6 +503,47 @@ try {
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
     assert.equal(onDisk.groups.length, 33)
     assert.ok(onDisk.experts.some((expert) => expert.id === memberIds[0]))
+  })
+
+  await test('installed revision 29 catalog drops Tencent experts and duplicates and repairs group rosters', () => {
+    const directory = join(root, 'cleanup-tencent-duplicates')
+    mkdirSync(directory, { recursive: true })
+    const file = join(directory, 'data.json')
+    const legacy = seedData()
+    legacy.seedRevision = 29
+    const software = legacy.groups.find((group) => group.id === 'seed-group-wb-softwarecompany')
+    assert.ok(software !== undefined)
+    assert.ok(software.expertIds.includes('seed-product-manager'), 'the new seed maps the roster to the curated product manager')
+    software.expertIds = software.expertIds.map((id) => id === 'seed-product-manager' ? 'seed-wb-m-software-product-manager' : id)
+    for (const id of ['seed-wb-m-software-product-manager', 'seed-wb-aishifu', 'seed-wb-tencentcharityexpert']) {
+      legacy.experts.push({
+        id,
+        name: `Старый дубль ${id}`,
+        direction: 'Зона Tencent',
+        icon: 'face-1',
+        description: 'Старая запись из ревизии 29.',
+        enabled: true,
+        memoryEnabled: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      })
+    }
+    writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
+
+    const state = createStore({ file, log: silent }).state()
+    assert.equal(state.seedRevision, 30)
+    assert.equal(state.experts.length, 455, 'Tencent experts and duplicate role cards are removed')
+    for (const id of ['seed-wb-m-software-product-manager', 'seed-wb-aishifu', 'seed-wb-tencentcharityexpert']) {
+      assert.equal(state.experts.some((expert) => expert.id === id), false, `removed expert ${id}`)
+    }
+    assert.ok(state.experts.some((expert) => expert.id === 'seed-product-manager'), 'the curated survivor stays')
+    assert.ok(state.experts.every((expert) => !/tencent|тенсент/iu.test(`${expert.name} ${expert.direction} ${expert.description}`)), 'no Tencent expert survives migration')
+    const repaired = state.groups.find((group) => group.id === 'seed-group-wb-softwarecompany')
+    assert.ok(repaired.expertIds.includes('seed-product-manager'), 'the seeded group roster now references the surviving curated expert')
+    assert.equal(repaired.expertIds.includes('seed-wb-m-software-product-manager'), false)
+    const onDisk = JSON.parse(readFileSync(file, 'utf8'))
+    assert.equal(onDisk.experts.length, 455)
+    assert.equal(onDisk.seedRevision, 30)
   })
 
   await test('role selections are stored per session, survive reload, and can be cleared by target', () => {
@@ -705,6 +764,11 @@ try {
     assert.match(groupPrompt, /Run independent pieces in parallel/u, 'pieces run in parallel')
     assert.match(groupPrompt, /action: "work"/u, 'each subagent is reported through work')
     assert.match(groupPrompt, /bold line/u, 'the answer opens with the executor in bold')
+    assert.match(groupPrompt, /team lead opens the turn/u, 'the lead opens the team turn')
+    assert.match(groupPrompt, /`lead: true`/u, 'the lead work call uses lead: true')
+    assert.match(groupPrompt, /Finishing one task NEVER releases the team/u, 'completion does not end the team assignment')
+    assert.match(groupPrompt, /Never answer a new user task as a solo assistant/u, 'new tasks are never answered alone')
+    assert.match(groupPrompt, /Continuation rule: this team assignment is permanent/u, 'the group prompt repeats the rule for later turns')
     assert.equal(hasLoneSurrogate(groupPrompt), false, 'no unpaired surrogate in the group prompt')
 
     const sequentialPrompt = buildRolePrompt({
@@ -727,6 +791,7 @@ try {
     assert.match(summonPrompt, /in parallel/u, 'summon starts pieces in parallel')
     assert.doesNotMatch(summonPrompt, /spawn a subagent/u, 'the model does not spawn agents itself when the plugin can')
     assert.match(summonPrompt, /Turn protocol, mandatory/u, 'the turn protocol stays in place')
+    assert.match(summonPrompt, /First open the turn with the `experts` tool, `action: "work"`, `lead: true`/u, 'summon also opens with the lead')
 
     const childPrompt = buildRolePrompt({
       kind: 'expert',
@@ -754,13 +819,68 @@ try {
     assert.equal(buildRolePrompt({ kind: 'group', group: { name: '' } }), '')
   })
 
+  await test('team turn reminder changes every user turn and always opens with the lead', () => {
+    const fresh = buildTeamTurnReminder({ teamName: 'Группа аналитиков', leadName: 'Алина Гусева', turn: 7, leadStarted: false, memberCount: 3 })
+    assert.match(fresh, /ACTIVE EXPERT TEAM «Группа аналитиков»/u)
+    assert.match(fresh, /team turn 7/u)
+    assert.match(fresh, /NEW USER TASK/u)
+    assert.match(fresh, /MANDATORY FIRST TOOL CALL/u)
+    assert.match(fresh, /lead: true/u)
+    assert.match(fresh, /no `id` and no `agent`/u)
+    assert.match(fresh, /EVERY new user task/u)
+    assert.match(fresh, /never answer it as a solo assistant/u)
+    assert.match(fresh, /3 experts in the roster/u)
+    const next = buildTeamTurnReminder({ teamName: 'Группа аналитиков', leadName: 'Алина Гусева', turn: 8, leadStarted: false, memberCount: 3 })
+    assert.notEqual(fresh, next, 'reminder differs on the next user turn so DSH appends it again')
+    const started = buildTeamTurnReminder({ teamName: 'Группа аналитиков', leadName: 'Алина Гусева', turn: 7, leadStarted: true, memberCount: 3 })
+    assert.match(started, /has already opened this turn/u)
+    assert.match(started, /next user message arrives, it is a new team task/u)
+    assert.match(started, /Finishing a task never releases the team/u)
+    assert.doesNotMatch(started, /MANDATORY FIRST TOOL CALL/u)
+    assert.equal(buildTeamTurnReminder({}), buildTeamTurnReminder({}), 'empty input is deterministic')
+    assert.match(buildTeamTurnReminder({}), /team turn 0/u)
+  })
+
+  await test('team work and summon are rejected until the lead opens the turn', async () => {
+    const dir = join(root, 'lead-first')
+    const file = join(dir, 'data.json')
+    const store = createStore({ file, log: silent })
+    const roles = createRoleStore({ file: join(dir, 'roles.json'), log: silent })
+    const memory = createMemoryStore({ file: join(dir, 'memory.json'), log: silent })
+    let leadPending = true
+    let leadStarted = 0
+    const tool = makeExpertsTool(store, roles, memory, {
+      leadRequired: () => leadPending,
+      leadStarted: () => {
+        leadPending = false
+        leadStarted += 1
+      },
+    })
+    const context = { agent: { id: 'team-session' } }
+    roles.set('team-session', 'group', store.state().groups[0].id)
+    const memberFirst = JSON.parse(await tool.execute({ action: 'work', id: 'seed-frontend', note: 'Вёрстка' }, context))
+    assert.equal(memberFirst.ok, false)
+    assert.equal(memberFirst.error.code, 'lead-first', 'a member piece cannot start before the lead')
+    const summonFirst = JSON.parse(await tool.execute({ action: 'summon', ids: ['seed-frontend'], task: 'Вёрстка' }, context))
+    assert.equal(summonFirst.ok, false)
+    assert.equal(summonFirst.error.code, 'lead-first', 'summon cannot start before the lead')
+    assert.equal(leadStarted, 0)
+    const lead = JSON.parse(await tool.execute({ action: 'work', lead: true, note: 'Распределить вёрстку' }, context))
+    assert.equal(lead.ok, true)
+    assert.equal(leadStarted, 1, 'the lead report opens the turn')
+    assert.ok(lead.workers.some((worker) => worker.lead === true), 'the lead is the first worker in the turn')
+    const member = JSON.parse(await tool.execute({ action: 'work', id: 'seed-frontend', note: 'Вёрстка' }, context))
+    assert.equal(member.ok, true, 'after the lead opens the turn, a member piece is accepted')
+    assert.ok(member.workers.some((worker) => worker.id === 'seed-frontend'), 'the member is recorded after the lead')
+  })
+
   await test('state survives a reload from disk', () => {
     const file = join(root, 'reload', 'data.json')
     const first = createStore({ file, log: silent })
     first.saveExpert({ name: 'Перезапуск', direction: '1С', description: 'Проверяет сохранность.' })
     const second = createStore({ file, log: silent })
     const state = second.state()
-    assert.equal(state.experts.length, 516)
+    assert.equal(state.experts.length, 456)
     assert.ok(state.experts.some((expert) => expert.name === 'Перезапуск'))
   })
 
@@ -772,7 +892,7 @@ try {
     writeFileSync(file, '{ this is not json', 'utf8')
     const recovered = createStore({ file, log: silent })
     const state = recovered.state()
-    assert.equal(state.experts.length, 515)
+    assert.equal(state.experts.length, 455)
     assert.equal(state.groups.length, 32)
     const backups = readdirSync(directory).filter((name) => name.includes('.corrupt-'))
     assert.equal(backups.length, 1)
