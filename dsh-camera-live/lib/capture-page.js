@@ -8,8 +8,8 @@ export const CAPTURE_HTML = `<!doctype html>
 <meta name="color-scheme" content="dark light">
 <title data-i18n="title">Камера для DSH</title>
 <style>
-  :root { color-scheme: dark; --bg:#0c1014; --card:#141b22; --line:#26323d; --text:#eff5f7; --muted:#97a8b4; --accent:#67d3b3; --accent-ink:#06261f; --danger:#ff837c; --warn:#ffca6b; --radius:22px; }
-  @media (prefers-color-scheme: light) { :root { color-scheme: light; --bg:#eef3f1; --card:#ffffff; --line:#d6e1dd; --text:#14201f; --muted:#5b6d6a; --accent:#0d8a70; --accent-ink:#ffffff; --danger:#bc3f38; --warn:#93610b; } }
+  :root { color-scheme: dark; --bg:#0c1014; --card:#141b22; --line:#26323d; --text:#eff5f7; --muted:#97a8b4; --accent:#67d3b3; --accent-ink:#06261f; --danger:#ff837c; --warn:#ffca6b; --radius:22px; --overlay:rgba(13,19,24,.9); --overlay-line:rgba(255,255,255,.15); --overlay-text:#eff5f7; --overlay-accent:#67d3b3; --overlay-btn:rgba(255,255,255,.07); }
+  @media (prefers-color-scheme: light) { :root { color-scheme: light; --bg:#eef3f1; --card:#ffffff; --line:#d6e1dd; --text:#14201f; --muted:#5b6d6a; --accent:#0d8a70; --accent-ink:#ffffff; --danger:#bc3f38; --warn:#93610b; --overlay:rgba(255,255,255,.92); --overlay-line:rgba(20,32,31,.14); --overlay-text:#14201f; --overlay-accent:#0d8a70; --overlay-btn:rgba(20,32,31,.05); } }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -29,7 +29,21 @@ export const CAPTURE_HTML = `<!doctype html>
   @keyframes pulse { 50% { opacity:.45; } }
   @media (prefers-reduced-motion: reduce) { .pill[data-state="live"]::before { animation:none; } }
   .viewport { position:relative; width:100%; aspect-ratio:4/3; max-height:60dvh; border-radius:var(--radius); overflow:hidden; background:#090d11; border:1px solid var(--line); box-shadow:0 18px 50px rgba(0,0,0,.22); }
-  video { width:100%; height:100%; object-fit:contain; display:block; background:#090d11; }
+  .viewport.is-live { touch-action:none; }
+  video { width:100%; height:100%; object-fit:contain; display:block; background:#090d11; transform-origin:center center; }
+  .zoomBar { position:absolute; left:50%; bottom:8px; transform:translateX(-50%); z-index:3; display:grid; grid-template-columns:44px minmax(56px,1fr) 44px auto; align-items:center; gap:6px; width:min(360px, calc(100% - 16px)); padding:4px; border:1px solid var(--overlay-line); border-radius:16px; background:var(--overlay); color:var(--overlay-text); box-shadow:0 8px 24px rgba(0,0,0,.28); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
+  .zoomBar[hidden] { display:none; }
+  .zoomBar button { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; border-radius:12px; border-color:var(--overlay-line); background:var(--overlay-btn); color:var(--overlay-text); font-size:20px; line-height:1; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
+  .zoomBar button.zoomReset { width:auto; min-width:58px; padding:0 10px; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--overlay-accent); }
+  .zoomBar button:focus-visible { outline-color:var(--overlay-accent); }
+  .zoomRange { width:100%; min-width:0; height:44px; margin:0; padding:0; appearance:none; -webkit-appearance:none; background:transparent; accent-color:var(--overlay-accent); cursor:pointer; }
+  .zoomRange:focus-visible { outline:2px solid var(--overlay-accent); outline-offset:-4px; border-radius:10px; }
+  .zoomRange::-webkit-slider-runnable-track { height:4px; border-radius:999px; background:var(--overlay-line); }
+  .zoomRange::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; margin-top:-9px; border-radius:50%; background:var(--overlay-accent); border:2px solid var(--overlay); box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .zoomRange::-moz-range-track { height:4px; border-radius:999px; background:var(--overlay-line); }
+  .zoomRange::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:var(--overlay-accent); border:2px solid var(--overlay); box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .zoomRange:disabled { cursor:default; opacity:.5; }
+  .zoomHint { margin:-6px 4px 0; font-size:12px; line-height:1.4; color:var(--muted); }
   .empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:16px; padding:26px; background:radial-gradient(120% 120% at 50% 0%, #1c2a33 0%, #0b1015 68%); color:#eff5f7; }
   .empty[hidden] { display:none; }
   .viewport:has(> .empty:not([hidden])) { aspect-ratio:auto; max-height:none; height:auto; }
@@ -84,7 +98,14 @@ export const CAPTURE_HTML = `<!doctype html>
       <button class="primary" id="startBtn" type="button" data-i18n="start">Включить камеру</button>
       <span class="hint" id="emptyHint" data-i18n="emptyHint">Нажмите один раз — дальше кадр обновляется сам</span>
     </div>
+    <div class="zoomBar" id="zoomBar" role="group" aria-label="Управление масштабом камеры" aria-describedby="zoomHint" data-i18n-aria="zoomControls" hidden>
+      <button id="zoomOutBtn" type="button" aria-label="Уменьшить масштаб" data-i18n-aria="zoomOut">−</button>
+      <input class="zoomRange" id="zoomRange" type="range" min="1" max="4" step="0.1" value="1" aria-label="Масштаб камеры" aria-valuetext="1.0×" data-i18n-aria="zoomRange">
+      <button id="zoomInBtn" type="button" aria-label="Увеличить масштаб" data-i18n-aria="zoomIn">+</button>
+      <button class="zoomReset" id="zoomResetBtn" type="button" aria-label="Сбросить масштаб" data-i18n-aria="zoomReset">1.0×</button>
+    </div>
   </section>
+  <p class="zoomHint" id="zoomHint" data-i18n="zoomHint" hidden>Щипок по кадру — приблизить</p>
 
   <div class="errorBox" id="errorBox" role="alert"></div>
 
@@ -127,6 +148,12 @@ export const CAPTURE_HTML = `<!doctype html>
       resume: 'Продолжить',
       switchCamera: 'Сменить камеру',
       stop: 'Выключить',
+      zoomControls: 'Управление масштабом камеры',
+      zoomOut: 'Уменьшить масштаб',
+      zoomIn: 'Увеличить масштаб',
+      zoomRange: 'Масштаб камеры',
+      zoomReset: 'Сбросить масштаб',
+      zoomHint: 'Щипок по кадру — приблизить',
       emptyTitle: 'Камера для ассистента',
       emptyText: 'Нажмите кнопку ниже. Браузер спросит разрешение на камеру — без него страница ничего не передаёт.',
       emptyHint: 'Нажмите один раз — дальше кадр обновляется сам',
@@ -183,6 +210,12 @@ export const CAPTURE_HTML = `<!doctype html>
       resume: 'Resume',
       switchCamera: 'Switch camera',
       stop: 'Turn off',
+      zoomControls: 'Camera zoom controls',
+      zoomOut: 'Zoom out',
+      zoomIn: 'Zoom in',
+      zoomRange: 'Camera zoom',
+      zoomReset: 'Reset zoom',
+      zoomHint: 'Pinch the preview to zoom in',
       emptyTitle: 'Camera for the assistant',
       emptyText: 'Press the button below. Your browser will ask for camera permission — without it, this page sends nothing.',
       emptyHint: 'Press once — frames update automatically from then on',
@@ -239,6 +272,12 @@ export const CAPTURE_HTML = `<!doctype html>
       resume: '继续',
       switchCamera: '切换摄像头',
       stop: '关闭',
+      zoomControls: '摄像头缩放控制',
+      zoomOut: '缩小画面',
+      zoomIn: '放大画面',
+      zoomRange: '摄像头缩放',
+      zoomReset: '重置缩放',
+      zoomHint: '在预览画面上双指捏合即可放大',
       emptyTitle: '助手摄像头',
       emptyText: '请按下方按钮。浏览器会请求摄像头权限；未授权时，此页面不会发送任何内容。',
       emptyHint: '按一次即可，之后画面会自动更新',
@@ -337,6 +376,13 @@ export const CAPTURE_HTML = `<!doctype html>
   var switchBtn = $('switchBtn');
   var stopBtn = $('stopBtn');
   var errorBox = $('errorBox');
+  var viewport = document.querySelector('.viewport');
+  var zoomBar = $('zoomBar');
+  var zoomRange = $('zoomRange');
+  var zoomOutBtn = $('zoomOutBtn');
+  var zoomInBtn = $('zoomInBtn');
+  var zoomResetBtn = $('zoomResetBtn');
+  var zoomHint = $('zoomHint');
 
   var FRAME_MS = 650;
   var stream = null;
@@ -354,6 +400,24 @@ export const CAPTURE_HTML = `<!doctype html>
   var startPending = false;
   var startSeq = 0;
   var switchSeq = 0;
+  var ZOOM_SOFT_MAX = 4;
+  var ZOOM_NATIVE_MAX = 8;
+  var ZOOM_BUTTON_STEP = 0.5;
+  var ZOOM_APPLY_GAP_MS = 80;
+  var ZOOM_APPLY_TIMEOUT_MS = 1200;
+  var zoomValue = 1;
+  var zoomMode = 'software';
+  var zoomTrack = null;
+  var zoomNative = { min: 1, max: ZOOM_SOFT_MAX, step: 0.1 };
+  var zoomEpoch = 0;
+  var zoomApplied = 1;
+  var zoomApplyTimer = 0;
+  var zoomApplyWatchdog = 0;
+  var zoomApplyPromise = null;
+  var zoomLastApplyAt = 0;
+  var pinch = null;
+  var gestureActive = false;
+  var gestureBaseZoom = 1;
 
   function setPill(state, text) { pill.dataset.state = state; pill.textContent = text; }
   function showError(message) {
@@ -404,9 +468,179 @@ export const CAPTURE_HTML = `<!doctype html>
       });
     } catch (_e) {}
   }
+  function clearZoomTimers() {
+    if (zoomApplyTimer) { clearTimeout(zoomApplyTimer); zoomApplyTimer = 0; }
+    // Do not cancel a watchdog for an applyConstraints promise that is already
+    // in flight: it must settle even after stop/switch, otherwise a stale tick
+    // could keep inFlight=true and block the next camera session.
+  }
   function clearTimers() {
     if (captureTimer) { clearTimeout(captureTimer); captureTimer = 0; }
     if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = 0; }
+    clearZoomTimers();
+  }
+
+  function formatZoom(value) { return value.toFixed(1) + '×'; }
+  function zoomMax() { return zoomMode === 'native' ? zoomNative.max : ZOOM_SOFT_MAX; }
+  function clampZoom(value) {
+    if (!isFinite(value)) value = 1;
+    return Math.max(1, Math.min(zoomMax(), value));
+  }
+  function quantizeZoom(value) {
+    value = clampZoom(value);
+    if (zoomMode !== 'native') return Math.round(value * 1000) / 1000;
+    var step = zoomNative.step;
+    var q = zoomNative.min + Math.round((value - zoomNative.min) / step) * step;
+    if (value >= zoomNative.max - 1e-9 || q > zoomNative.max) q = zoomNative.max;
+    return Math.round(clampZoom(q) * 1000) / 1000;
+  }
+  function updateZoomControls() {
+    var max = zoomMax();
+    zoomRange.min = '1';
+    zoomRange.max = String(max);
+    zoomRange.step = zoomMode === 'native' ? String(zoomNative.step) : '0.1';
+    zoomRange.value = String(zoomValue);
+    zoomRange.disabled = !started || leaving;
+    zoomRange.setAttribute('aria-valuetext', formatZoom(zoomValue));
+    zoomOutBtn.disabled = !started || leaving || zoomValue <= 1.0005;
+    zoomInBtn.disabled = !started || leaving || zoomValue >= max - 0.0005;
+    zoomResetBtn.textContent = formatZoom(zoomValue);
+    zoomResetBtn.setAttribute('aria-label', t('zoomReset') + ': ' + formatZoom(zoomValue));
+    if (zoomMode === 'software' && zoomValue > 1.0005) video.style.transform = 'scale(' + zoomValue + ')';
+    else video.style.transform = '';
+  }
+  function syncZoomVisibility() {
+    var active = started && !leaving;
+    zoomBar.hidden = !active;
+    zoomHint.hidden = !active;
+    viewport.classList.toggle('is-live', active);
+  }
+  function resetZoom() {
+    zoomEpoch += 1;
+    clearZoomTimers();
+    zoomValue = 1;
+    zoomMode = 'software';
+    zoomTrack = null;
+    zoomNative = { min: 1, max: ZOOM_SOFT_MAX, step: 0.1 };
+    zoomApplied = 1;
+    zoomApplyPromise = null;
+    zoomLastApplyAt = 0;
+    pinch = null;
+    gestureActive = false;
+    gestureBaseZoom = 1;
+    updateZoomControls();
+    syncZoomVisibility();
+  }
+  function failNativeZoom(epoch, track) {
+    if (epoch !== zoomEpoch || zoomMode !== 'native' || zoomTrack !== track) return;
+    // Best effort: undo any hardware zoom before applying the software crop.
+    // Some browsers reject applyConstraints, some ignore it silently; a
+    // rejected or unsupported native path must never break the stream.
+    try {
+      var resetRequest = track.applyConstraints({ advanced: [{ zoom: zoomNative.min }] });
+      if (resetRequest && typeof resetRequest.catch === 'function') resetRequest.catch(function () {});
+    } catch (_e) {}
+    zoomEpoch += 1;
+    clearZoomTimers();
+    zoomMode = 'software';
+    zoomTrack = null;
+    zoomNative = { min: 1, max: ZOOM_SOFT_MAX, step: 0.1 };
+    zoomApplied = 1;
+    zoomApplyPromise = null;
+    zoomValue = clampZoom(zoomValue);
+    updateZoomControls();
+    syncZoomVisibility();
+  }
+  function applyNativeZoom(target, epoch) {
+    var track = zoomTrack;
+    if (!track) return Promise.resolve();
+    zoomLastApplyAt = Date.now();
+    return new Promise(function (resolve) {
+      var settled = false;
+      var watchdog = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (zoomApplyWatchdog === watchdog) zoomApplyWatchdog = 0;
+        if (epoch === zoomEpoch) failNativeZoom(epoch, track);
+        resolve();
+      }, ZOOM_APPLY_TIMEOUT_MS);
+      zoomApplyWatchdog = watchdog;
+      function finish(ok) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(watchdog);
+        if (zoomApplyWatchdog === watchdog) zoomApplyWatchdog = 0;
+        if (epoch === zoomEpoch && zoomMode === 'native' && zoomTrack === track && started && !leaving) {
+          if (ok) zoomApplied = target;
+          else failNativeZoom(epoch, track);
+        }
+        resolve();
+      }
+      try {
+        var request = track.applyConstraints({ advanced: [{ zoom: target }] });
+        if (request && typeof request.then === 'function') request.then(function () { finish(true); }, function () { finish(false); });
+        else finish(true);
+      } catch (_e) { finish(false); }
+    });
+  }
+  async function ensureNativeZoom() {
+    if (zoomMode !== 'native' || !zoomTrack) return;
+    var epoch = zoomEpoch;
+    while (zoomMode === 'native' && epoch === zoomEpoch && started && !leaving) {
+      var target = quantizeZoom(zoomValue);
+      if (zoomApplied === target && !zoomApplyPromise) return;
+      if (zoomApplyPromise) {
+        try { await zoomApplyPromise; } catch (_e) {}
+        continue;
+      }
+      var promise = applyNativeZoom(target, epoch);
+      zoomApplyPromise = promise;
+      await promise;
+      if (zoomApplyPromise === promise) zoomApplyPromise = null;
+    }
+  }
+  function scheduleNativeZoom(delay) {
+    if (zoomMode !== 'native' || !started || leaving || zoomApplyTimer) return;
+    var wait = typeof delay === 'number' ? delay : Math.max(0, ZOOM_APPLY_GAP_MS - (Date.now() - zoomLastApplyAt));
+    zoomApplyTimer = setTimeout(function () {
+      zoomApplyTimer = 0;
+      void ensureNativeZoom();
+    }, wait);
+  }
+  function setZoom(value) {
+    if (!started || leaving) return;
+    var next = quantizeZoom(value);
+    var changed = Math.abs(next - zoomValue) > 0.0005;
+    zoomValue = next;
+    updateZoomControls();
+    if (changed && zoomMode === 'native') scheduleNativeZoom();
+  }
+  function activateZoomFor(media) {
+    resetZoom();
+    var track = null;
+    try {
+      var tracks = media && typeof media.getVideoTracks === 'function' ? media.getVideoTracks() : [];
+      if (tracks && tracks.length) track = tracks[0];
+    } catch (_e) {}
+    if (track && typeof track.applyConstraints === 'function' && typeof track.getCapabilities === 'function') {
+      var caps = null;
+      try { caps = track.getCapabilities(); } catch (_e) {}
+      var z = caps && caps.zoom;
+      var min = z && Number(z.min);
+      var max = z && Number(z.max);
+      var step = z && Number(z.step);
+      if (isFinite(min) && isFinite(max) && min <= 1.05 && max > 1.1) {
+        if (!isFinite(step) || step <= 0) step = 0.1;
+        step = Math.max(0.01, Math.min(1, step));
+        zoomMode = 'native';
+        zoomTrack = track;
+        zoomNative = { min: 1, max: Math.min(ZOOM_NATIVE_MAX, max), step: step };
+        zoomApplied = NaN;
+      }
+    }
+    updateZoomControls();
+    syncZoomVisibility();
+    if (zoomMode === 'native') scheduleNativeZoom(0);
   }
 
   async function post(path, body, keepalive) {
@@ -454,6 +688,7 @@ export const CAPTURE_HTML = `<!doctype html>
     generation += 1;
     clearTimers();
     stopTracks();
+    resetZoom();
     empty.hidden = false;
     actions.hidden = true;
     startBtn.hidden = false;
@@ -473,6 +708,7 @@ export const CAPTURE_HTML = `<!doctype html>
     paused = false;
     clearTimers();
     stopTracks();
+    resetZoom();
     showError('');
     empty.hidden = false;
     actions.hidden = true;
@@ -495,6 +731,7 @@ export const CAPTURE_HTML = `<!doctype html>
     generation += 1;
     clearTimers();
     stopTracks();
+    resetZoom();
     empty.hidden = false;
     actions.hidden = true;
     startBtn.hidden = true;
@@ -533,7 +770,13 @@ export const CAPTURE_HTML = `<!doctype html>
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     var ctx = canvas.getContext('2d', { alpha: false });
-    ctx.drawImage(video, 0, 0, w, h);
+    var factor = zoomMode === 'software' ? Math.max(1, zoomValue) : 1;
+    if (factor > 1.0005) {
+      var sw = vw / factor, sh = vh / factor;
+      ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, w, h);
+    } else {
+      ctx.drawImage(video, 0, 0, w, h);
+    }
     return { image: canvas.toDataURL('image/jpeg', 0.76), width: w, height: h };
   }
 
@@ -557,11 +800,15 @@ export const CAPTURE_HTML = `<!doctype html>
     captureTimer = 0;
     if (!started || paused || leaving) return;
     if (inFlight) { scheduleTick(120); return; }
-    var frame = makeFrame();
-    if (!frame) { scheduleTick(150); return; }
     var gen = generation;
     inFlight = true;
     try {
+      if (zoomMode === 'native') {
+        await ensureNativeZoom();
+        if (!started || paused || leaving || gen !== generation) return;
+      }
+      var frame = makeFrame();
+      if (!frame) { scheduleTick(150); return; }
       var result = await post('/api/frame', { token: token, deviceId: deviceId, image: frame.image, width: frame.width, height: frame.height });
       if (gen !== generation || !started || leaving) return;
       if (!result.ok) {
@@ -650,6 +897,7 @@ export const CAPTURE_HTML = `<!doctype html>
       started = true;
       paused = false;
       startPending = false;
+      activateZoomFor(candidate);
       empty.hidden = true;
       actions.hidden = false;
       startBtn.disabled = false;
@@ -728,6 +976,7 @@ export const CAPTURE_HTML = `<!doctype html>
       switchCandidate = null;
       bindTrackEnded(candidate);
       stopMedia(old);
+      activateZoomFor(stream);
       candidate = null;
       showError('');
     } catch (_error) {
@@ -764,6 +1013,7 @@ export const CAPTURE_HTML = `<!doctype html>
     generation += 1;
     clearTimers();
     stopTracks();
+    resetZoom();
     actions.hidden = true;
     empty.hidden = false;
     switchBtn.disabled = false;
@@ -779,6 +1029,89 @@ export const CAPTURE_HTML = `<!doctype html>
   pauseBtn.addEventListener('click', function () { void togglePause(); });
   switchBtn.addEventListener('click', function () { void switchCamera(); });
   stopBtn.addEventListener('click', function () { void stop(false); });
+  zoomRange.addEventListener('input', function () { setZoom(parseFloat(zoomRange.value)); });
+  zoomOutBtn.addEventListener('click', function () { setZoom(zoomValue - ZOOM_BUTTON_STEP); });
+  zoomInBtn.addEventListener('click', function () { setZoom(zoomValue + ZOOM_BUTTON_STEP); });
+  zoomResetBtn.addEventListener('click', function () { setZoom(1); });
+
+  function touchDistance(touches) {
+    var a = touches[0], b = touches[1];
+    if (!a || !b) return 0;
+    var dx = a.clientX - b.clientX, dy = a.clientY - b.clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function isZoomControl(target) {
+    return !!(target && target.closest && target.closest('button, input'));
+  }
+  viewport.addEventListener('touchstart', function (event) {
+    if (!started || leaving) return;
+    if (pinch) {
+      if (event.touches && event.touches.length >= 2) event.preventDefault();
+      return;
+    }
+    if (event.touches && event.touches.length >= 2) {
+      event.preventDefault();
+      if (gestureActive) return;
+      var distance = touchDistance(event.touches);
+      if (distance > 0) pinch = { distance: distance, zoom: zoomValue };
+      return;
+    }
+    if (isZoomControl(event.target)) return;
+  }, { passive: false });
+  viewport.addEventListener('touchmove', function (event) {
+    if (!started || leaving) { pinch = null; return; }
+    if (gestureActive) {
+      pinch = null;
+      if (event.touches && event.touches.length >= 2) event.preventDefault();
+      return;
+    }
+    if (!pinch) return;
+    event.preventDefault();
+    if (!event.touches || event.touches.length < 2) return;
+    var distance = touchDistance(event.touches);
+    if (distance > 0) setZoom(pinch.zoom * distance / pinch.distance);
+  }, { passive: false });
+  function finishTouchPinch(event) {
+    if (!pinch) return;
+    event.preventDefault();
+    pinch = null;
+  }
+  viewport.addEventListener('touchend', finishTouchPinch, { passive: false });
+  viewport.addEventListener('touchcancel', finishTouchPinch, { passive: false });
+
+  // iOS Safari reports a second, gesture-based stream for pinch. Use it as the
+  // single source of zoom change while active, and suppress touch pinch then.
+  viewport.addEventListener('gesturestart', function (event) {
+    if (!started || leaving) return;
+    event.preventDefault();
+    pinch = null;
+    gestureActive = true;
+    gestureBaseZoom = zoomValue;
+  }, { capture: true, passive: false });
+  viewport.addEventListener('gesturechange', function (event) {
+    if (!started || leaving) return;
+    event.preventDefault();
+    if (!gestureActive) {
+      gestureActive = true;
+      gestureBaseZoom = zoomValue;
+    }
+    var scale = Number(event.scale);
+    if (isFinite(scale) && scale > 0) setZoom(gestureBaseZoom * scale);
+  }, { capture: true, passive: false });
+  viewport.addEventListener('gestureend', function (event) {
+    if (!started || leaving) return;
+    event.preventDefault();
+    gestureActive = false;
+    pinch = null;
+  }, { capture: true, passive: false });
+
+  viewport.addEventListener('wheel', function (event) {
+    if (!started || leaving || !event.ctrlKey) return;
+    event.preventDefault();
+    if (!event.deltaY) return;
+    var delta = Math.max(-240, Math.min(240, event.deltaY));
+    setZoom(zoomValue * Math.exp(-delta * 0.002));
+  }, { passive: false });
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && started) {
@@ -796,6 +1129,7 @@ export const CAPTURE_HTML = `<!doctype html>
     paused = false;
     clearTimers();
     stopTracks();
+    resetZoom();
     if (!wasStarted) return;
     try {
       var blob = new Blob([JSON.stringify({ token: token, deviceId: deviceId })], { type: 'application/json' });
@@ -810,6 +1144,8 @@ export const CAPTURE_HTML = `<!doctype html>
   });
 
   // If the link is already visibly invalid, fail before asking for the camera.
+  updateZoomControls();
+  syncZoomVisibility();
   if (!token) showMissingLink();
 })();
 </script>
