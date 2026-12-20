@@ -144,21 +144,23 @@ window.__ModuleLoader__.load({
         'tool.statusError': 'ошибка',
         'tool.statusTokens': 'исчерпан лимит',
         'tool.statusRefusal': 'отказ',
-        'live.title': 'Исполнители',
-        'live.working': 'работает…',
+        'toast.region': 'Уведомления исполнителей',
+        'toast.checkpoint': 'Промежуточный итог',
+        'toast.close': 'Закрыть уведомление',
         'role.error': 'Не удалось загрузить роли: {message}',
         'role.members': 'Участников: {n}',
         'settings.label': 'Эксперты',
         'settings.title': 'Роли экспертов',
-        'settings.subtitle': 'Включайте и выключайте экспертов и группы для кнопки ролей в окне диалога. Отключённые роли остаются в каталоге и в составе групп. Переключатель «Память» включает и выключает запоминание опыта роли между сессиями.',
+        'settings.subtitle': 'Включайте и выключайте экспертов и группы для кнопки ролей в окне диалога. Отключённые роли остаются в каталоге и в составе групп. Общий переключатель памяти ниже включает или выключает память и самообучение сразу для всех экспертов и команд.',
         'settings.openCatalog': 'Открыть каталог',
         'settings.experts': 'Эксперты',
         'settings.groups': 'Группы',
         'settings.search': 'Поиск по каталогу',
         'settings.enabledOf': 'Включено: {enabled} из {total}',
         'settings.toggleAria': 'Показывать «{name}» в окне диалога',
-        'settings.memory': 'Память',
-        'settings.memoryAria': 'Хранить память «{name}» между сессиями',
+        'settings.memoryGlobal': 'Память экспертов между сессиями',
+        'settings.memoryGlobalHint': 'Один переключатель на весь плагин: включён — все эксперты и команды запоминают и самообучаются после хода, выключен — не запоминает никто. Уже накопленные заметки сохраняются.',
+        'settings.memoryGlobalAria': 'Хранить память экспертов и самообучаться между сессиями',
         'settings.empty': 'Пока нет записей',
         'settings.loading': 'Загружаем каталог…',
         'settings.error': 'Не удалось сохранить настройку: {message}',
@@ -171,6 +173,21 @@ window.__ModuleLoader__.load({
         'card.enableGroup': 'Включить команду и её экспертов',
         'card.disableGroup': 'Выключить команду в выборе роли',
         'card.memoryOff': 'Память выключена',
+        'card.new': 'Новый',
+        'card.newHint': 'Создан после стартового каталога',
+        'card.levelHint': 'Уровень растёт от заметок, самообучения, взаимодействий и времени в каталоге',
+        'card.collaboration': 'Связи: {n}',
+        'card.collaborationHint': 'Приглашения коллег и передачи задач; чаще всего с: {name}',
+        'card.topPartner': 'Чаще с: {name}',
+        'suggestions.title': 'Предложения по итогам сессий',
+        'suggestions.subtitle': 'Чего не хватило в каталоге — можно создать или отклонить',
+        'suggestions.expert': 'Не хватает эксперта',
+        'suggestions.team': 'Не хватает команды',
+        'suggestions.create': 'Создать',
+        'suggestions.dismiss': 'Отклонить',
+        'suggestions.createdExpert': 'Эксперт создан',
+        'suggestions.createdTeam': 'Команда создана',
+        'suggestions.dismissed': 'Предложение отклонено',
         'tab.experts': 'Эксперты',
         'tab.groups': 'Группы',
         'count.experts': '{n} эксперт|{n} эксперта|{n} экспертов',
@@ -310,21 +327,23 @@ window.__ModuleLoader__.load({
         'tool.statusError': 'error',
         'tool.statusTokens': 'token limit',
         'tool.statusRefusal': 'refusal',
-        'live.title': 'Executors',
-        'live.working': 'working…',
+        'toast.region': 'Executor notifications',
+        'toast.checkpoint': 'Intermediate result',
+        'toast.close': 'Dismiss notification',
         'role.error': 'Could not load roles: {message}',
         'role.members': 'Members: {n}',
         'settings.label': 'Experts',
         'settings.title': 'Expert roles',
-        'settings.subtitle': 'Enable or disable experts and groups for the role button in the conversation window. Disabled roles stay in the catalog and in their groups. The Memory switch enables or disables keeping the role\'s experience between sessions.',
+        'settings.subtitle': 'Enable or disable experts and groups for the role button in the conversation window. Disabled roles stay in the catalog and in their groups. The global memory switch below turns memory and self-learning on or off for all experts and teams at once.',
         'settings.openCatalog': 'Open catalog',
         'settings.experts': 'Experts',
         'settings.groups': 'Groups',
         'settings.search': 'Search the catalog',
         'settings.enabledOf': 'Enabled: {enabled} of {total}',
         'settings.toggleAria': 'Offer “{name}” in the conversation window',
-        'settings.memory': 'Memory',
-        'settings.memoryAria': 'Keep memory of “{name}” across sessions',
+        'settings.memoryGlobal': 'Expert memory across sessions',
+        'settings.memoryGlobalHint': 'One switch for the whole plugin: on — every expert and team remembers and self-learns after a turn; off — nobody does. Existing notes are kept.',
+        'settings.memoryGlobalAria': 'Keep expert memory and self-learning across sessions',
         'settings.empty': 'No entries yet',
         'settings.loading': 'Loading the catalog…',
         'settings.error': 'Could not save the setting: {message}',
@@ -337,6 +356,21 @@ window.__ModuleLoader__.load({
         'card.enableGroup': 'Enable the team and its experts',
         'card.disableGroup': 'Disable the team in the role picker',
         'card.memoryOff': 'Memory is off',
+        'card.new': 'New',
+        'card.newHint': 'Created after the initial catalog',
+        'card.levelHint': 'The level grows with notes, self-learning, collaboration and time in the catalog',
+        'card.collaboration': 'Links: {n}',
+        'card.collaborationHint': 'Invitations and handoffs; most often with: {name}',
+        'card.topPartner': 'Most often with: {name}',
+        'suggestions.title': 'Proposals from finished sessions',
+        'suggestions.subtitle': 'What the catalog lacked — create or dismiss',
+        'suggestions.expert': 'Missing expert',
+        'suggestions.team': 'Missing team',
+        'suggestions.create': 'Create',
+        'suggestions.dismiss': 'Dismiss',
+        'suggestions.createdExpert': 'Expert created',
+        'suggestions.createdTeam': 'Team created',
+        'suggestions.dismissed': 'Proposal dismissed',
         'tab.experts': 'Experts',
         'tab.groups': 'Groups',
         'count.experts': '{n} expert|{n} experts',
@@ -1493,73 +1527,78 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * One live executor row in the composer dock. A running expert shows the
-     * work in progress; a returned one turns into the plate «эксперт … закончил
-     * работу» as soon as the Host sees `subagent/end`. The intermediate result
-     * (`artifact`) is rendered right in the row, not hidden in a tool call.
-     * @param {{ worker: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string }} input
-     */
-    function LiveWorkerRow({ worker, t }) {
-      const returned = typeof worker.status === 'string'
-      const tone = returned ? statusTone(worker.status) : 'busy'
-      const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
-      const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
-      const agent = typeof worker.agentName === 'string' ? worker.agentName : ''
-      return h(
-        'div',
-        { className: 'dx-live-item', 'data-state': returned ? 'returned' : 'running', 'data-tone': tone },
-        h(
-          'div',
-          { className: 'dx-live-row' },
-          h(RoleIcon, {
-            kind: 'expert',
-            icon: worker.icon,
-            name: worker.name,
-            direction: typeof worker.direction === 'string' ? worker.direction : '',
-            size: 20,
-          }),
-          h('span', { className: 'dx-live-name' }, String(worker.name ?? '')),
-          worker.lead === true ? h('span', { className: 'dx-live-role-tag' }, t('tool.lead')) : null,
-          h('span', { className: 'dx-live-status' }, returned ? statusLabel(t, worker.status) : t('live.working')),
-          agent === '' ? null : h('span', { className: 'dx-live-agent' }, `${t('tool.subagent')} · ${agent}`),
-        ),
-        note === '' ? null : h('div', { className: 'dx-live-note' }, note),
-        artifact === ''
-          ? null
-          : h(
-              'div',
-              { className: 'dx-live-artifact' },
-              h('span', { className: 'dx-live-artifact-label' }, t('tool.checkpoint')),
-              h('pre', { className: 'dx-live-artifact-text' }, artifact),
-            ),
-      )
-    }
-
-    /**
-     * Ambient executor dock below the composer. It polls the lightweight
-     * `role.current` endpoint quickly, so the completion plate and the latest
-     * intermediate result appear without waiting for the lead's next tool call.
+     * Transient notifications for executor events. Nothing is rendered in the
+     * composer layout: toasts are portalled to document.body and disappear by
+     * themselves. The tool cards in the conversation remain the persistent
+     * history of who worked; this only informs in time when a helper finishes
+     * or publishes a new intermediate result.
      * @param {{ sessionId?: string, api: ReturnType<typeof createApi>, t: (key: string, vars?: Record<string, string | number>) => string }} props
      */
-    function ExecutorsDock({ sessionId, api, t }) {
+    function ExecutorsToast({ sessionId, api, t }) {
       const usable = typeof sessionId === 'string' && sessionId !== ''
-      const [selection, setSelection] = React.useState(null)
+      const [toasts, setToasts] = React.useState([])
+      const previousRef = React.useRef(new Map())
+      const initializedRef = React.useRef(false)
+      const seqRef = React.useRef(0)
+      const timersRef = React.useRef(new Map())
+
+      const dismiss = React.useCallback((id) => {
+        setToasts((current) => current.filter((toast) => toast.id !== id))
+        const timer = timersRef.current.get(id)
+        if (timer !== undefined) {
+          clearTimeout(timer)
+          timersRef.current.delete(id)
+        }
+      }, [])
 
       React.useEffect(() => {
-        if (!usable) {
-          setSelection(null)
-          return undefined
-        }
+        // A different session has its own executor history; drop old toasts.
+        previousRef.current = new Map()
+        initializedRef.current = false
+        setToasts([])
+        for (const timer of timersRef.current.values()) clearTimeout(timer)
+        timersRef.current.clear()
+        if (!usable) return undefined
         let alive = true
         let timer = null
+
+        const announce = (event) => {
+          const worker = event.worker
+          const id = `${Date.now()}-${seqRef.current++}`
+          setToasts((current) => [...current.slice(-3), { id, ...event }])
+          const ttl = event.kind === 'checkpoint' ? 8000 : 6000
+          const handle = setTimeout(() => {
+            setToasts((current) => current.filter((toast) => toast.id !== id))
+            timersRef.current.delete(id)
+          }, ttl)
+          timersRef.current.set(id, handle)
+        }
+
         const poll = async () => {
           try {
             const value = await api.call('role.current', { sessionId })
             if (!alive) return
-            const next = value?.selection ?? null
-            setSelection((previous) => (sameRoleSelection(previous, next) ? previous : next))
+            const workers = Array.isArray(value?.selection?.workers) ? value.selection.workers : []
+            const previous = previousRef.current
+            const next = new Map()
+            const events = []
+            for (const worker of workers) {
+              const key = `${worker.agentId ?? worker.id ?? ''}:${worker.since ?? ''}`
+              const returned = typeof worker.status === 'string'
+              const old = previous.get(key)
+              next.set(key, { returned, artifact: typeof worker.artifact === 'string' ? worker.artifact : '' })
+              if (!initializedRef.current) continue
+              if (returned && (old === undefined || !old.returned)) {
+                events.push({ kind: 'finished', worker })
+              } else if (!returned && old !== undefined && typeof worker.artifact === 'string' && worker.artifact.trim() !== '' && worker.artifact !== old.artifact) {
+                events.push({ kind: 'checkpoint', worker })
+              }
+            }
+            previousRef.current = next
+            initializedRef.current = true
+            for (const event of events) announce(event)
           } catch {
-            // The next tick retries; the dock simply keeps the previous state.
+            // The next tick retries; notifications must never disturb the page.
           }
         }
         void poll()
@@ -1569,39 +1608,58 @@ window.__ModuleLoader__.load({
         return () => {
           alive = false
           clearInterval(timer)
+          for (const handle of timersRef.current.values()) clearTimeout(handle)
+          timersRef.current.clear()
         }
       }, [api, sessionId, usable])
 
-      if (!usable || selection === null || selection === undefined) return null
-      const workers = Array.isArray(selection.workers) ? selection.workers : []
-      if (workers.length === 0) return null
-      return h(
+      if (toasts.length === 0 || createPortal === null) return null
+      const content = h(
         'div',
-        {
-          className: 'dx-live',
-          role: 'status',
-          'aria-live': 'polite',
-          'aria-label': t('live.title'),
-          'data-session': sessionId,
-        },
-        h(
-          'div',
-          { className: 'dx-live-head' },
-          h('span', { className: 'dx-live-title' }, t('live.title')),
-          h('span', { className: 'dx-live-selection' }, String(selection.name ?? '')),
-        ),
-        h(
-          'div',
-          { className: 'dx-live-list' },
-          workers.map((worker) =>
-            h(LiveWorkerRow, {
-              key: `${worker.agentId ?? worker.id ?? ''}:${worker.since ?? ''}:${worker.status ?? 'running'}`,
-              worker,
-              t,
+        { className: 'dx-toasts', role: 'region', 'aria-label': t('toast.region'), 'aria-live': 'polite' },
+        toasts.map((toast) => {
+          const worker = toast.worker
+          const finished = toast.kind === 'finished'
+          const tone = finished ? statusTone(worker.status) : 'info'
+          const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
+          const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
+          return h(
+            'div',
+            { className: 'dx-toast', key: toast.id, 'data-kind': toast.kind, 'data-tone': tone },
+            h(RoleIcon, {
+              kind: 'expert',
+              icon: worker.icon,
+              name: worker.name,
+              direction: typeof worker.direction === 'string' ? worker.direction : '',
+              size: 22,
             }),
-          ),
-        ),
+            h(
+              'div',
+              { className: 'dx-toast-body' },
+              h(
+                'div',
+                { className: 'dx-toast-title' },
+                finished
+                  ? `${String(worker.name ?? '')} — ${statusLabel(t, worker.status)}`
+                  : `${t('toast.checkpoint')} · ${String(worker.name ?? '')}`,
+              ),
+              note === '' ? null : h('div', { className: 'dx-toast-note' }, note),
+              artifact === '' ? null : h('pre', { className: 'dx-toast-artifact' }, artifact),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dx-toast-close',
+                'aria-label': t('toast.close'),
+                onClick: () => dismiss(toast.id),
+              },
+              '×',
+            ),
+          )
+        }),
       )
+      return createPortal(content, document.body)
     }
 
     // ---- settings page: which roles are offered -----------------------------
@@ -1669,16 +1727,12 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function toggleMemory(kind, entry) {
+      async function toggleGlobalMemory(enabled) {
         if (busyId !== null) return
-        setBusyId(entry.id)
+        setBusyId('global:memory')
         setNotice(null)
         try {
-          const data = await api.call('memory.set', {
-            kind,
-            id: entry.id,
-            memoryEnabled: entry.memoryEnabled === false,
-          })
+          const data = await api.call('memory.global.set', { enabled })
           setState({ status: 'ready', data, error: null })
           catalogBus.bump()
         } catch (failure) {
@@ -1719,17 +1773,6 @@ window.__ModuleLoader__.load({
             label: t('settings.toggleAria', { name: entry.name }),
             onChange: () => { void toggle(kind, entry) },
           }),
-          h(
-            'span',
-            { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', marginLeft: '10px' } },
-            h('span', { className: 'dx-settings-row-meta' }, t('settings.memory')),
-            h(SettingsSwitch, {
-              checked: entry.memoryEnabled !== false,
-              disabled: busyId === entry.id,
-              label: t('settings.memoryAria', { name: entry.name }),
-              onChange: () => { void toggleMemory(kind, entry) },
-            }),
-          ),
         )
       }
 
@@ -1748,6 +1791,22 @@ window.__ModuleLoader__.load({
           React.Fragment,
           null,
           notice === null ? null : h(Banner, { kind: notice.kind, t, onDismiss: () => { setNotice(null) } }, notice.text),
+          h(
+            'div',
+            { className: 'dx-memory-global' },
+            h(
+              'div',
+              { className: 'dx-memory-global-main' },
+              h('div', { className: 'dx-memory-global-title' }, t('settings.memoryGlobal')),
+              h('div', { className: 'dx-memory-global-hint' }, t('settings.memoryGlobalHint')),
+            ),
+            h(SettingsSwitch, {
+              checked: data.memoryEnabled !== false,
+              disabled: busyId === 'global:memory',
+              label: t('settings.memoryGlobalAria'),
+              onChange: (next) => { void toggleGlobalMemory(next) },
+            }),
+          ),
           h(
             'div',
             { className: 'dx-settings-toolbar' },
@@ -1961,6 +2020,23 @@ window.__ModuleLoader__.load({
 .dx-card-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l1); min-height: 26px; }
 .dx-card-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; flex: 1; }
 .dx-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary); font-size: 10px; line-height: 16px; }
+.dx-tag-level { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); font-weight: 700; letter-spacing: 0.02em; }
+.dx-tag-level[data-level='middle'] { background: var(--dsw-alias-state-success-tertiary); color: var(--dsw-alias-state-success-primary); }
+.dx-tag-level[data-level='senior'] { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
+.dx-tag-level[data-level='tech-lead'] { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary); }
+.dx-tag-level[data-level='team-lead'] { background: var(--dsw-alias-state-success-tertiary); color: var(--dsw-alias-label-primary); }
+.dx-tag-new { background: var(--dsw-alias-state-success-tertiary); color: var(--dsw-alias-state-success-primary); font-weight: 650; }
+.dx-tag-collab { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
+.dx-suggestions { display: flex; flex-direction: column; gap: 8px; flex: none; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 11px; background: var(--dsw-alias-bg-layer-1); }
+.dx-suggestions-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.dx-suggestions-title { margin: 0; font-size: 12px; font-weight: 700; color: var(--dsw-alias-label-primary); }
+.dx-suggestions-subtitle { margin: 0; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.dx-suggestion { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 8px 9px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); }
+.dx-suggestion-main { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: 1 1 260px; min-width: 0; }
+.dx-suggestion-name { margin: 0; font-size: 12.5px; line-height: 17px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+.dx-suggestion-meta { font-size: 10.5px; color: var(--dsw-alias-label-tertiary); }
+.dx-suggestion-reason { margin: 0; font-size: 11.5px; line-height: 16px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.dx-suggestion-actions { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
 .dx-card-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 .dx-card-switch { display: inline-flex; align-items: center; flex: none; margin-left: 2px; }
 .dx-card-switch .dx-switch { width: 30px; height: 16px; }
@@ -2106,29 +2182,23 @@ window.__ModuleLoader__.load({
 .dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); }
 .dx-exec-status[data-tone='warn'] { color: var(--dsw-alias-label-secondary); }
 .dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
-.dx-live { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 100%; box-sizing: border-box; margin: 4px 0 2px; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); font-size: 12px; line-height: 17px; max-height: 220px; overflow-y: auto; }
-.dx-live-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.dx-live-title { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.dx-live-selection { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
-.dx-live-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.dx-live-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 6px 8px; border-left: 2px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-layer-2); }
-.dx-live-item[data-state='running'] { border-left-color: var(--dsw-alias-state-business-primary); }
-.dx-live-item[data-state='returned'][data-tone='done'] { border-left-color: var(--dsw-alias-state-success-primary); }
-.dx-live-item[data-state='returned'][data-tone='warn'] { border-left-color: var(--dsw-alias-label-tertiary); }
-.dx-live-item[data-state='returned'][data-tone='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
-.dx-live-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.dx-live-name { min-width: 0; color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
-.dx-live-role-tag { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 10px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
-.dx-live-status { flex: none; margin-left: auto; font-size: 11.5px; font-weight: 650; color: var(--dsw-alias-state-business-primary); white-space: nowrap; }
-.dx-live-item[data-state='returned'][data-tone='done'] .dx-live-status { color: var(--dsw-alias-state-success-primary); }
-.dx-live-item[data-state='returned'][data-tone='warn'] .dx-live-status { color: var(--dsw-alias-label-secondary); }
-.dx-live-item[data-state='returned'][data-tone='error'] .dx-live-status { color: var(--dsw-alias-state-error-primary); }
-.dx-live-agent { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 10.5px; }
-.dx-live-note { min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; }
-.dx-live-artifact { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; padding: 6px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1); }
-.dx-live-artifact-label { color: var(--dsw-alias-state-business-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.dx-live-artifact-text { margin: 0; color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11.5px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dx-toasts { position: fixed; right: 18px; bottom: 96px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+.dx-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px 9px 11px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 17px; }
+.dx-toast[data-tone='done'] { border-left-color: var(--dsw-alias-state-success-primary); }
+.dx-toast[data-tone='warn'] { border-left-color: var(--dsw-alias-label-tertiary); }
+.dx-toast[data-tone='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
+.dx-toast-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dx-toast-title { color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.dx-toast-note { color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; }
+.dx-toast-artifact { margin: 2px 0 0; padding: 5px 7px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11.5px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 110px; overflow-y: auto; }
+.dx-toast-close { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: none; border-radius: 6px; background: none; color: var(--dsw-alias-label-tertiary); font-size: 16px; line-height: 20px; cursor: pointer; }
+.dx-toast-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dx-toast-close:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
 .dx-settings { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; padding: 2px 0 24px; color: var(--dsw-alias-label-primary); font-size: 13px; }
+.dx-memory-global { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); }
+.dx-memory-global-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dx-memory-global-title { font-size: 12.5px; line-height: 17px; font-weight: 700; color: var(--dsw-alias-label-primary); }
+.dx-memory-global-hint { font-size: 11.5px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
 .dx-settings-head { display: flex; align-items: flex-start; gap: 12px; }
 .dx-settings-head-main { min-width: 0; flex: 1; }
 .dx-settings-title { margin: 0; font-size: 17px; line-height: 23px; font-weight: 700; letter-spacing: -0.01em; }
@@ -2723,7 +2793,7 @@ window.__ModuleLoader__.load({
     }
 
     /** One expert card. */
-    function ExpertCard({ expert, groups, t, onEdit, onDelete, onToggle, onToggleMemory, busy, selected = false, onSelect }) {
+    function ExpertCard({ expert, groups, t, onEdit, onDelete, onToggle, busy, selected = false, onSelect }) {
       const [expanded, setExpanded] = React.useState(false)
       const preview = plainPreview(expert.description)
       const long = preview.length > 260
@@ -2770,8 +2840,29 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dx-card-tags', title: groups.map((group) => group.name).join(', ') },
+            h(
+              'span',
+              {
+                className: 'dx-tag dx-tag-level',
+                'data-level': expert.level?.id ?? 'junior',
+                title: `${expert.level?.label ?? 'Junior'} · ${expert.experience?.points ?? 0} · ${t('card.levelHint')}`,
+              },
+              expert.level?.label ?? 'Junior',
+            ),
+            expert.origin !== undefined && expert.origin !== 'seed'
+              ? h('span', { className: 'dx-tag dx-tag-new', title: t('card.newHint') }, t('card.new'))
+              : null,
+            (expert.collaboration?.total ?? 0) > 0
+              ? h(
+                  'span',
+                  {
+                    className: 'dx-tag dx-tag-collab',
+                    title: t('card.collaborationHint', { name: expert.collaboration?.topPartners?.[0]?.name ?? '—' }),
+                  },
+                  t('card.collaboration', { n: expert.collaboration.total }),
+                )
+              : null,
             expert.enabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.hiddenInDialog')) : null,
-            expert.memoryEnabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.memoryOff')) : null,
             groups.length === 0
               ? null
               : h('span', { className: 'dx-tag' }, countLabel(groups.length, t('count.groups'))),
@@ -2785,12 +2876,6 @@ window.__ModuleLoader__.load({
               label: expert.enabled === false ? t('card.enableExpert') : t('card.disableExpert'),
               onChange: (next) => { onToggle(expert, next) },
             }),
-            h(SettingsSwitch, {
-              checked: expert.memoryEnabled !== false,
-              disabled: busy === true,
-              label: t('settings.memoryAria', { name: expert.name }),
-              onChange: () => { onToggleMemory(expert) },
-            }),
           ),
           h(
             'div',
@@ -2803,7 +2888,7 @@ window.__ModuleLoader__.load({
     }
 
     /** One group card with an expandable member list. */
-    function GroupCard({ group, members, t, onEdit, onDelete, onToggle, onToggleMemory, busy }) {
+    function GroupCard({ group, members, t, onEdit, onDelete, onToggle, busy }) {
       const [expanded, setExpanded] = React.useState(false)
       const [descExpanded, setDescExpanded] = React.useState(false)
       const preview = plainPreview(group.description)
@@ -2891,7 +2976,6 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dx-card-tags' },
             group.enabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.hiddenGroupInDialog')) : null,
-            group.memoryEnabled === false ? h('span', { className: 'dx-tag dx-tag-muted' }, t('card.memoryOff')) : null,
           ),
           h(
             'div',
@@ -2901,12 +2985,6 @@ window.__ModuleLoader__.load({
               disabled: busy === true,
               label: group.enabled === false ? t('card.enableGroup') : t('card.disableGroup'),
               onChange: (next) => { onToggle(group, next) },
-            }),
-            h(SettingsSwitch, {
-              checked: group.memoryEnabled !== false,
-              disabled: busy === true,
-              label: t('settings.memoryAria', { name: group.name }),
-              onChange: () => { onToggleMemory(group) },
             }),
           ),
           h(
@@ -2931,6 +3009,7 @@ window.__ModuleLoader__.load({
       const [dialog, setDialog] = React.useState(null)
       const [deleteBusy, setDeleteBusy] = React.useState(false)
       const [toggleBusy, setToggleBusy] = React.useState(null)
+      const [suggestionBusy, setSuggestionBusy] = React.useState(null)
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
 
       const load = React.useCallback(async () => {
@@ -2970,20 +3049,25 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function toggleMemoryEntry(kind, entry) {
-        const token = `${kind}:${entry.id}`
-        if (toggleBusy !== null) return
-        setToggleBusy(token)
+      async function handleSuggestion(action, suggestion) {
+        if (suggestionBusy !== null) return
+        setSuggestionBusy(suggestion.id)
         setNotice(null)
         try {
-          const next = await api.call('memory.set', { kind, id: entry.id, memoryEnabled: entry.memoryEnabled === false })
+          const next = await api.call(action === 'accept' ? 'suggestion.accept' : 'suggestion.dismiss', { id: suggestion.id })
           setData(next)
           setStatus('ready')
+          setNotice({
+            kind: 'success',
+            text: t(action === 'accept'
+              ? (suggestion.kind === 'team' ? 'suggestions.createdTeam' : 'suggestions.createdExpert')
+              : 'suggestions.dismissed'),
+          })
           catalogBus.bump()
         } catch (failure) {
           setNotice({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) })
         } finally {
-          setToggleBusy(null)
+          setSuggestionBusy(null)
         }
       }
 
@@ -2995,6 +3079,7 @@ window.__ModuleLoader__.load({
 
       const experts = data?.experts ?? []
       const groups = data?.groups ?? []
+      const suggestions = data?.suggestions ?? []
       const directions = data?.directions ?? []
       const groupsByExpert = React.useMemo(() => {
         const map = new Map()
@@ -3261,7 +3346,6 @@ window.__ModuleLoader__.load({
                 selected: selectedIds.has(expert.id),
                 onSelect: toggleSelect,
                 onToggle: (entry, enabled) => { void toggleEntry('expert', entry, enabled) },
-                onToggleMemory: (entry) => { void toggleMemoryEntry('expert', entry) },
                 onEdit: (entry) => { setDialog({ kind: 'expert', mode: 'edit', target: entry }) },
                 onDelete: (entry) => { setDialog({ kind: 'confirm-expert', target: entry }) },
               }),
@@ -3303,7 +3387,6 @@ window.__ModuleLoader__.load({
               t,
               busy: toggleBusy === `group:${group.id}`,
               onToggle: (entry, enabled) => { void toggleEntry('group', entry, enabled) },
-              onToggleMemory: (entry) => { void toggleMemoryEntry('group', entry) },
               onEdit: (entry) => { setDialog({ kind: 'group', mode: 'edit', target: entry }) },
               onDelete: (entry) => { setDialog({ kind: 'confirm-group', target: entry }) },
             }),
@@ -3349,6 +3432,56 @@ window.__ModuleLoader__.load({
               addButton,
             ),
           ),
+          suggestions.length === 0
+            ? null
+            : h(
+                'section',
+                { className: 'dx-suggestions', 'aria-label': t('suggestions.title') },
+                h(
+                  'div',
+                  { className: 'dx-suggestions-head' },
+                  h('h2', { className: 'dx-suggestions-title' }, t('suggestions.title')),
+                  h('p', { className: 'dx-suggestions-subtitle' }, t('suggestions.subtitle')),
+                ),
+                ...suggestions.map((suggestion) =>
+                  h(
+                    'article',
+                    { className: 'dx-suggestion', key: suggestion.id, 'data-kind': suggestion.kind },
+                    h(
+                      'div',
+                      { className: 'dx-suggestion-main' },
+                      h('span', { className: 'dx-tag dx-tag-new' }, t(suggestion.kind === 'team' ? 'suggestions.team' : 'suggestions.expert')),
+                      h('h3', { className: 'dx-suggestion-name' }, suggestion.name),
+                      suggestion.direction ? h('span', { className: 'dx-suggestion-meta' }, suggestion.direction) : null,
+                      suggestion.reason ? h('p', { className: 'dx-suggestion-reason' }, suggestion.reason) : null,
+                    ),
+                    h(
+                      'div',
+                      { className: 'dx-suggestion-actions' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dx-btn dx-btn-primary',
+                          disabled: suggestionBusy !== null,
+                          onClick: () => { void handleSuggestion('accept', suggestion) },
+                        },
+                        t('suggestions.create'),
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dx-link',
+                          disabled: suggestionBusy !== null,
+                          onClick: () => { void handleSuggestion('dismiss', suggestion) },
+                        },
+                        t('suggestions.dismiss'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           notice === null
             ? null
             : h(
@@ -3520,17 +3653,17 @@ window.__ModuleLoader__.load({
 
         )
 
-        // Live executor dock below the composer: running experts, timely
-        // completion plates and the latest intermediate result of each piece.
+        // Transient executor notifications, portalled out of the composer:
+        // nothing persistent is added to the layout below the input.
         ctx.effect(
           () =>
-            ctx.slots.inject('conversation.composer.dock', () =>
+            ctx.slots.inject('conversation.input.overlay', () =>
               ctx.slots.register(
-                { name: 'conversation.composer.dock', id: 'experts-live-executors', order: 5 },
-                (props) => h(ExecutorsDock, { sessionId: props?.sessionId, api, t }),
+                { name: 'conversation.input.overlay', id: 'experts-notices', order: 5 },
+                (props) => h(ExecutorsToast, { sessionId: props?.sessionId, api, t }),
               ),
             ),
-          'dsh_experts_plgn: live executors dock',
+          'dsh_experts_plgn: executor notifications',
         )
 
         // Attribution inside the conversation: every experts call that moves

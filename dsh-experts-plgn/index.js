@@ -35,6 +35,9 @@ import { routeDelegation } from './delegation.js'
 import { createMemoryStore, experienceFromReport, normalizeProject } from './memory.js'
 import { REFLECT_MIN_REPORT_CHARS, reflectWithModel } from './reflect.js'
 import { checkpointInstruction, cleanArtifact } from './checkpoints.js'
+import { computeGrowth } from './growth.js'
+import { createCollaborationStore } from './collaboration.js'
+import { createSuggestionStore, analyzeGapsWithModel, buildAutoRoleBrief, buildAutoTeamBrief, resolveTeamMembers } from './suggestions.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -811,8 +814,8 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           if (target === undefined || targetKind === '') {
             return JSON.stringify({ ok: false, error: { code: 'not-found', message: 'Эксперт или команда не найдены.' } })
           }
-          if (target.memoryEnabled === false) {
-            return JSON.stringify({ ok: false, error: { code: 'memory-disabled', message: 'Память этой роли выключена в настройках.' } })
+          if (data.memoryEnabled === false) {
+            return JSON.stringify({ ok: false, error: { code: 'memory-disabled', message: 'Память экспертов выключена в настройках плагина.' } })
           }
           const project = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
           const view = { kind: targetKind, id: target.id, name: target.name }
@@ -907,9 +910,36 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             })
             const sessionId = toolSessionId(context)
             const teamId = sessionTeamId(roles, sessionId)
+            const previous = resolveRole(store, roles, sessionId)
+            const actor = previous?.kind === 'expert'
+              ? previous.expert
+              : (previous?.kind === 'group' ? sessionHead(store, roles, sessionId) : undefined)
+            if (handoff.kind === 'proposal' && handoff.proposal && typeof hooks.addSuggestion === 'function') {
+              hooks.addSuggestion({
+                kind: 'expert',
+                name: handoff.proposal.name,
+                direction: handoff.proposal.direction,
+                role: handoff.proposal.role,
+                gender: handoff.proposal.gender,
+                icon: handoff.proposal.icon,
+                reason: handoff.proposal.reason,
+                task,
+                source: 'delegate',
+              })
+            }
             let selection = null
             if (handoff.kind === 'expert' && handoff.specialist !== undefined) {
               selection = selectSessionRole(store, roles, sessionId, 'expert', handoff.specialist.id, teamId)
+              if (actor !== undefined && actor !== null && typeof hooks.recordCollaboration === 'function') {
+                hooks.recordCollaboration({
+                  fromId: actor.id,
+                  fromName: actor.name,
+                  toId: handoff.specialist.id,
+                  toName: handoff.specialist.name,
+                  kind: 'delegate',
+                  teamId: teamId ?? '',
+                })
+              }
             } else if (handoff.kind === 'group' && handoff.team !== undefined) {
               selection = selectSessionRole(store, roles, sessionId, 'group', handoff.team.id, null)
             }
@@ -1125,7 +1155,7 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           next.push(entry)
           roles.setWorkers(sessionId, next)
           try {
-            if (memory !== null && memory !== undefined && expert.memoryEnabled !== false) {
+            if (memory !== null && memory !== undefined && data.memoryEnabled !== false) {
               const project = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
               memory.logParticipation('expert', expert.id, {
                 sessionId: typeof agentId === 'string' && agentId !== '' ? agentId : sessionId,
@@ -1176,6 +1206,11 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           const data = state()
           const teamId = sessionTeamId(roles, sessionId)
           const existing = roles.workers(sessionId)
+          const callerSelection = resolveRole(store, roles, sessionId)
+          const callerActor = callerSelection?.kind === 'expert'
+            ? callerSelection.expert
+            : (callerSelection?.kind === 'group' ? sessionHead(store, roles, sessionId) : undefined)
+          const callerTeamName = callerSelection?.kind === 'group' ? callerSelection.group.name : ''
           const signal = context?.signal ?? new AbortController().signal
           const started = []
           const failed = []
@@ -1218,7 +1253,7 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             summonedParents.set(childId, sessionId)
             summonedExperts.set(childId, { id: expert.id, name: expert.name, direction: expert.direction })
             try {
-              if (memory !== null && memory !== undefined && expert.memoryEnabled !== false) {
+              if (memory !== null && memory !== undefined && data.memoryEnabled !== false) {
                 const parentProject = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
                 const block = memory.renderBlock({
                   targetKind: 'expert',
@@ -1260,8 +1295,19 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
                   note: cleanTask(task).slice(0, 240),
                   assignedBy: assignerName(store, roles, sessionId),
                 })
+                if (callerActor !== undefined && callerActor !== null && typeof hooks.recordCollaboration === 'function') {
+                  hooks.recordCollaboration({
+                    fromId: callerActor.id,
+                    fromName: callerActor.name,
+                    toId: expert.id,
+                    toName: expert.name,
+                    kind: 'summon',
+                    teamId: teamId ?? '',
+                    teamName: callerTeamName,
+                  })
+                }
                 try {
-                  if (memory !== null && memory !== undefined && expert.memoryEnabled !== false) {
+                  if (memory !== null && memory !== undefined && data.memoryEnabled !== false) {
                     const parentProject = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
                     memory.logParticipation('expert', expert.id, {
                       sessionId: childId,
@@ -1434,14 +1480,50 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
  * @param {ReturnType<typeof createStore>} store
  * @returns {Record<string, unknown>}
  */
-function catalogView(store) {
+function catalogView(store, memory, collaboration, suggestions) {
   const data = store.state()
+  const collab = collaboration?.byExpert?.() ?? {}
+  const groupsByExpert = new Map()
+  for (const group of data.groups) {
+    for (const id of group.expertIds) {
+      const list = groupsByExpert.get(id) ?? []
+      list.push(group.name)
+      groupsByExpert.set(id, list)
+    }
+  }
+  const nowMs = Date.now()
+  const experts = data.experts.map((expert) => {
+    const counts = memory?.counts ? memory.counts('expert', expert.id) : {}
+    const links = collab[expert.id] ?? { outgoing: 0, incoming: 0, total: 0, topPartners: [], teams: [] }
+    const growth = computeGrowth(expert, {
+      notes: counts?.notes ?? 0,
+      reflections: counts?.reflections ?? 0,
+      logs: counts?.logs ?? 0,
+      collaborations: links.total ?? 0,
+    }, nowMs)
+    const origin = expert.origin ?? (String(expert.id).startsWith('seed-') ? 'seed' : 'user')
+    return {
+      ...expert,
+      origin,
+      level: growth.level,
+      experience: growth,
+      collaboration: {
+        outgoing: links.outgoing ?? 0,
+        incoming: links.incoming ?? 0,
+        total: links.total ?? 0,
+        topPartners: Array.isArray(links.topPartners) ? links.topPartners : [],
+        teams: groupsByExpert.get(expert.id) ?? [],
+      },
+    }
+  })
   return {
     version: data.version,
-    experts: data.experts,
+    memoryEnabled: data.memoryEnabled !== false,
+    experts,
     groups: data.groups,
     directions: DIRECTIONS,
     limits: LIMITS,
+    suggestions: suggestions?.list?.() ?? [],
   }
 }
 
@@ -1454,14 +1536,15 @@ function catalogView(store) {
  * @param {unknown} payload
  * @returns {Promise<unknown>}
  */
-async function dispatch(ctx, store, roles, memory, op, payload) {
+async function dispatch(ctx, store, roles, memory, collaboration, suggestions, op, payload) {
   const body = payload !== null && typeof payload === 'object' ? /** @type {Record<string, unknown>} */ (payload) : {}
+  const view = () => catalogView(store, memory, collaboration, suggestions)
   switch (op) {
     case 'state':
-      return catalogView(store)
+      return view()
     case 'expert.save':
       store.saveExpert(body)
-      return catalogView(store)
+      return view()
     case 'expert.delete': {
       const id = text(body.id)
       store.deleteExpert(id)
@@ -1471,11 +1554,11 @@ async function dispatch(ctx, store, roles, memory, op, payload) {
       } catch {
         // Memory cleanup must never block catalog deletion.
       }
-      return catalogView(store)
+      return view()
     }
     case 'group.save':
       store.saveGroup(body)
-      return catalogView(store)
+      return view()
     case 'group.delete': {
       const id = text(body.id)
       store.deleteGroup(id)
@@ -1485,7 +1568,7 @@ async function dispatch(ctx, store, roles, memory, op, payload) {
       } catch {
         // Memory cleanup must never block catalog deletion.
       }
-      return catalogView(store)
+      return view()
     }
     case 'selectable.set': {
       const kind = body.kind === 'expert' || body.kind === 'group' ? body.kind : ''
@@ -1494,15 +1577,11 @@ async function dispatch(ctx, store, roles, memory, op, payload) {
       const enabled = body.enabled !== false
       store.setSelectable(kind, id, enabled)
       if (!enabled) roles.clearByTarget(kind, id)
-      return catalogView(store)
+      return view()
     }
-    case 'memory.set': {
-      const kind = body.kind === 'expert' || body.kind === 'group' ? body.kind : ''
-      if (kind === '') throw new CatalogError('bad-kind', 'Неизвестный тип записи.')
-      const id = text(body.id)
-      const enabled = body.memoryEnabled !== false
-      store.setMemoryEnabled(kind, id, enabled)
-      return catalogView(store)
+    case 'memory.global.set': {
+      store.setMemoryEnabled(body.enabled !== false)
+      return view()
     }
     case 'role.view': {
       const sessionId = requireSessionId(body.sessionId)
@@ -1544,6 +1623,37 @@ async function dispatch(ctx, store, roles, memory, op, payload) {
       roles.clear(sessionId)
       return { selection: null }
     }
+    case 'suggestion.accept': {
+      const item = suggestions?.get?.(text(body.id))
+      if (item === undefined || item === null) throw new CatalogError('not-found', 'Предложение не найдено — возможно, оно уже обработано.')
+      if (item.kind === 'team') {
+        const data = store.state()
+        store.saveGroup({
+          name: item.name,
+          direction: item.direction,
+          icon: item.icon,
+          description: item.description?.trim() ? item.description : buildAutoTeamBrief(item),
+          expertIds: resolveTeamMembers(item, data.experts),
+          origin: 'auto',
+        })
+      } else {
+        store.saveExpert({
+          name: item.name,
+          direction: item.direction || 'Новое направление',
+          icon: item.icon,
+          gender: item.gender,
+          description: item.description?.trim() ? item.description : buildAutoRoleBrief(item),
+          origin: 'auto',
+        })
+      }
+      suggestions.remove(item.id)
+      return view()
+    }
+    case 'suggestion.dismiss': {
+      const id = text(body.id)
+      if (!suggestions?.remove?.(id)) throw new CatalogError('not-found', 'Предложение не найдено — возможно, оно уже обработано.')
+      return view()
+    }
     case 'improve':
       return improveDescription(ctx, body)
     default:
@@ -1578,6 +1688,35 @@ export function apply(ctx) {
   const store = createStore({ file: dataFile, log: logger })
   const roles = createRoleStore({ file: join(dirname(dataFile), 'roles.json'), log: logger })
   const memory = createMemoryStore({ file: join(dirname(dataFile), 'memory.json'), log: logger })
+  const collaboration = createCollaborationStore({ file: join(dirname(dataFile), 'collaboration.json'), log: logger })
+  const suggestions = createSuggestionStore({ file: join(dirname(dataFile), 'suggestions.json'), log: logger })
+
+  /** Remember a missing-role proposal unless the catalog already has it. */
+  const addSuggestion = (input) => {
+    try {
+      const name = text(input?.name)
+      if (name === '') return null
+      const data = store.state()
+      const lower = name.toLocaleLowerCase('ru')
+      if (input.kind === 'team') {
+        if (data.groups.some((group) => group.name.trim().toLocaleLowerCase('ru') === lower)) return null
+      } else {
+        const role = text(input.role) || name.split(' — ').slice(1).join(' — ').trim() || name
+        const roleLower = role.toLocaleLowerCase('ru')
+        if (data.experts.some((expert) => {
+          const expertName = expert.name.trim().toLocaleLowerCase('ru')
+          const expertRole = expertName.split(' — ').slice(1).join(' — ').trim() || expertName
+          return expertName === lower || expertRole === roleLower
+        })) return null
+      }
+      const result = suggestions.add(input)
+      if (result?.added === true) logger.info(`[dsh_experts_plgn] saved missing-role proposal: ${result.suggestion.kind} ${result.suggestion.name}`)
+      return result
+    } catch (error) {
+      logger.warn(`[dsh_experts_plgn] proposal skipped: ${error instanceof Error ? error.message : String(error)}`)
+      return null
+    }
+  }
 
   /** Working directory of one session, or '' when it cannot be resolved. */
   const projectOf = (sessionId) => {
@@ -1655,6 +1794,64 @@ export function apply(ctx) {
   /** Pending background reflections, keyed by the session that owns them. */
   const reflectionControllers = new Set()
   const reflectionInFlight = new Set()
+  /** Pending post-turn gap analyses, kept separate from memory reflection. */
+  const gapControllers = new Set()
+  const gapInFlight = new Set()
+  const gapSignatures = new Map()
+
+  /**
+   * After a substantial turn ask the configured model whether the task exposed
+   * a reusable missing expert or team. Proposals are stored for the user to
+   * accept in the Experts panel; nothing is created silently.
+   */
+  const analyzeMissingRoles = (agentId, selection) => {
+    try {
+      const target = selection.kind === 'expert' ? selection.expert : selection.group
+      if (target === undefined || target === null) return
+      const raw = lastAssistantReport(agentId)
+      const taskText = lastUserTask(agentId)
+      if (raw.length < REFLECT_MIN_REPORT_CHARS || taskText.trim() === '') return
+      const signature = `${target.id}|${taskText.slice(0, 160)}|${raw.length}|${raw.slice(0, 160)}`
+      if (gapSignatures.get(agentId) === signature || gapInFlight.has(agentId)) return
+      const llm = ctx.get('llm')
+      if (llm === undefined || llm === null || typeof llm.stream !== 'function') return
+      gapSignatures.set(agentId, signature)
+      gapInFlight.add(agentId)
+      const controller = new AbortController()
+      gapControllers.add(controller)
+      void (async () => {
+        try {
+          const route = await resolveImproveRoute(ctx, llm)
+          const items = await analyzeGapsWithModel({
+            llm,
+            route,
+            signal: controller.signal,
+            input: {
+              roleKind: selection.kind,
+              roleName: target.name,
+              task: taskText,
+              report: raw,
+            },
+          })
+          if (controller.signal.aborted) return
+          for (const item of items) {
+            addSuggestion({
+              ...item,
+              source: 'gap',
+              task: taskText.replace(/\s+/gu, ' ').trim().slice(0, 160),
+            })
+          }
+        } catch (error) {
+          logger.info(`[dsh_experts_plgn] gap analysis unavailable: ${error instanceof Error ? error.message : String(error)}`)
+        } finally {
+          gapControllers.delete(controller)
+          gapInFlight.delete(agentId)
+        }
+      })()
+    } catch (error) {
+      logger.warn(`[dsh_experts_plgn] gap analysis skipped: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
 
   /**
    * Self-learning: when an expert or team finishes a substantial piece of work
@@ -1665,12 +1862,15 @@ export function apply(ctx) {
    */
   const learnFromFinishedTurn = (agentId, fallbackProject = '') => {
     try {
-      if (agentId === '' || rememberedSessions.has(agentId) || reflectionInFlight.has(agentId)) return
+      if (agentId === '') return
       const selection = resolveRole(store, roles, agentId)
       if (selection === null) return
+      if (store.state().memoryEnabled === false) return
+      analyzeMissingRoles(agentId, selection)
+      if (rememberedSessions.has(agentId) || reflectionInFlight.has(agentId)) return
       const isExpert = selection.kind === 'expert'
       const target = isExpert ? selection.expert : selection.group
-      if (target === undefined || target === null || target.memoryEnabled === false) return
+      if (target === undefined || target === null) return
       const project = projectOf(agentId) || fallbackProject
       if (project === '') return
       const raw = lastAssistantReport(agentId)
@@ -1714,6 +1914,7 @@ export function apply(ctx) {
           } catch (error) {
             logger.info(`[dsh_experts_plgn] reflection unavailable: ${error instanceof Error ? error.message : String(error)}`)
           }
+          if (store.state().memoryEnabled === false) return
           if (notes.length === 0) {
             if (controller.signal.aborted) return
             memory.captureExperience(targetKind, target.id, { text: summary, project, sessionId: agentId, mode })
@@ -1725,7 +1926,7 @@ export function apply(ctx) {
           const current = targetKind === 'expert'
             ? data.experts.find((entry) => entry.id === target.id)
             : data.groups.find((entry) => entry.id === target.id)
-          if (current === undefined || current.memoryEnabled === false) return
+          if (current === undefined || data.memoryEnabled === false) return
           for (const note of notes) {
             try {
               memory.remember(targetKind, target.id, {
@@ -1824,6 +2025,14 @@ export function apply(ctx) {
     },
     leadRequired: teamLeadRequired,
     leadStarted: markTeamLeadStarted,
+    addSuggestion,
+    recordCollaboration: (entry) => {
+      try {
+        collaboration.record(entry)
+      } catch (error) {
+        logger.warn(`[dsh_experts_plgn] collaboration link skipped: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    },
   }
 
   ctx.effect(
@@ -1861,7 +2070,7 @@ export function apply(ctx) {
             return
           }
           try {
-            const value = await dispatch(ctx, store, roles, memory, op, envelope.payload)
+            const value = await dispatch(ctx, store, roles, memory, collaboration, suggestions, op, envelope.payload)
             sendJson(response, 200, { ok: true, value })
           } catch (error) {
             if (error instanceof CatalogError) {
@@ -1912,7 +2121,7 @@ export function apply(ctx) {
                 if (selection !== null) {
                   const targetKind = selection.kind === 'expert' ? 'expert' : 'group'
                   const target = selection.kind === 'expert' ? selection.expert : selection.group
-                  if (target !== undefined && target !== null && target.memoryEnabled !== false) {
+                  if (target !== undefined && target !== null && store.state().memoryEnabled !== false) {
                     memoryAvailable = true
                     memoryText = memory.renderBlock({
                       targetKind,
@@ -2088,6 +2297,15 @@ export function apply(ctx) {
         }
       }
       reflectionControllers.clear()
+      for (const controller of gapControllers) {
+        try {
+          controller.abort()
+        } catch {
+          // already settled
+        }
+      }
+      gapControllers.clear()
+      gapSignatures.clear()
       for (const [id, dispose] of roleAttachments) {
         try {
           dispose()

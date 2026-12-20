@@ -44,7 +44,7 @@ const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_E
 const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS, ...WORKBUDDY_SEED_GROUPS]
 
 /** Envelope version of the persisted document. */
-export const DATA_VERSION = 11
+export const DATA_VERSION = 13
 
 /** Suggested directions shown in the expert form (free-form text is allowed). */
 export const DIRECTIONS = [
@@ -86,7 +86,7 @@ export const LIMITS = {
   checkpoint: 400,
 }
 
-const EMPTY = Object.freeze({ version: DATA_VERSION, seedRevision: SEED_REVISION, experts: [], groups: [] })
+const EMPTY = Object.freeze({ version: DATA_VERSION, seedRevision: SEED_REVISION, experts: [], groups: [], memoryEnabled: true })
 
 /** @returns {string} ISO timestamp. */
 function now() {
@@ -102,8 +102,8 @@ function now() {
  * @property {'male' | 'female' | ''} gender portrait gender, empty for legacy records
  * @property {string} description
  * @property {boolean} enabled whether the composer role picker offers this expert
- * @property {boolean} memoryEnabled whether this expert keeps a memory notebook
  * @property {string} checkpoint optional custom intermediate-result instruction; empty means derive from the role
+ * @property {'seed'|'user'|'auto'} origin where the record came from: shipped seed, created by the user or auto-created from a missing-expert proposal
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -116,8 +116,8 @@ function now() {
  * @property {string} description
  * @property {string[]} expertIds
  * @property {boolean} enabled whether the composer role picker offers this group
- * @property {boolean} memoryEnabled whether this team keeps a memory notebook
  * @property {string} checkpoint optional custom intermediate-result instruction; empty means derive from the team
+ * @property {'seed'|'user'|'auto'} origin where the group came from
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -126,6 +126,7 @@ function now() {
  * @typedef {object} CatalogData
  * @property {number} version
  * @property {number} seedRevision revision of the shipped catalog text
+ * @property {boolean} memoryEnabled global memory switch for every expert and team
  * @property {Expert[]} experts
  * @property {Group[]} groups
  */
@@ -148,6 +149,13 @@ export class CatalogError extends Error {
 /** @param {unknown} value @returns {string} */
 function text(value) {
   return typeof value === 'string' ? value.trim() : ''
+}
+
+/** @param {unknown} value @param {string} id @param {'user'|'auto'} fallback @returns {'seed'|'user'|'auto'} */
+function normalizeOrigin(value, id, fallback) {
+  const origin = text(value)
+  if (origin === 'seed' || origin === 'user' || origin === 'auto') return origin
+  return id.startsWith('seed-') ? 'seed' : fallback
 }
 
 /**
@@ -215,8 +223,9 @@ export function seedData() {
   return {
     version: DATA_VERSION,
     seedRevision: SEED_REVISION,
-    experts: ALL_SEED_EXPERTS.map((expert) => ({ ...expert, enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp })),
-    groups: ALL_SEED_GROUPS.map((group) => ({ ...group, expertIds: [...group.expertIds], enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp })),
+    memoryEnabled: true,
+    experts: ALL_SEED_EXPERTS.map((expert) => ({ ...expert, origin: 'seed', enabled: true, createdAt: stamp, updatedAt: stamp })),
+    groups: ALL_SEED_GROUPS.map((group) => ({ ...group, expertIds: [...group.expertIds], origin: 'seed', enabled: true, createdAt: stamp, updatedAt: stamp })),
   }
 }
 
@@ -259,8 +268,8 @@ export function sanitizeData(value) {
         gender,
         icon,
         enabled: item.enabled !== false,
-        memoryEnabled: item.memoryEnabled !== false,
         checkpoint: typeof item.checkpoint === 'string' ? item.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
+        origin: normalizeOrigin(item.origin, id, 'user'),
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
       })
@@ -286,8 +295,8 @@ export function sanitizeData(value) {
         description: normalized.description,
         expertIds: normalized.expertIds.filter((expertId) => seenExperts.has(expertId)),
         enabled: item.enabled !== false,
-        memoryEnabled: item.memoryEnabled !== false,
         checkpoint: typeof item.checkpoint === 'string' ? item.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
+        origin: normalizeOrigin(item.origin, id, 'user'),
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
       })
@@ -298,6 +307,7 @@ export function sanitizeData(value) {
   return {
     version: DATA_VERSION,
     seedRevision: Number.isInteger(source.seedRevision) && source.seedRevision >= 0 ? source.seedRevision : 0,
+    memoryEnabled: source.memoryEnabled !== false,
     experts,
     groups,
   }
@@ -345,13 +355,14 @@ export function upgradeSeedContent(data) {
       existing.icon = normalizeIcon('expert', seed.icon, seed.id)
       existing.gender = normalizeGender(seed.gender)
       existing.description = seed.description
+      existing.origin = 'seed'
       existing.updatedAt = stamp
       continue
     }
     // Only a role newer than the document is added. A seed the user deleted
     // after its introduction is left deleted.
     if (previousRevision >= (seed.introduced ?? 0)) continue
-    const created = { ...seed, gender: normalizeGender(seed.gender), enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp }
+    const created = { ...seed, origin: 'seed', gender: normalizeGender(seed.gender), enabled: true, createdAt: stamp, updatedAt: stamp }
     data.experts.push(created)
     existingExperts.set(created.id, created)
   }
@@ -363,6 +374,7 @@ export function upgradeSeedContent(data) {
       group.name = seed.name
       group.icon = normalizeIcon('group', seed.icon, seed.id)
       group.description = seed.description
+      group.origin = 'seed'
       group.expertIds = seed.expertIds.filter((expertId) => existingExperts.has(expertId))
       group.updatedAt = stamp
       continue
@@ -371,8 +383,8 @@ export function upgradeSeedContent(data) {
     const created = {
       ...seed,
       expertIds: seed.expertIds.filter((expertId) => existingExperts.has(expertId)),
+      origin: 'seed',
       enabled: true,
-      memoryEnabled: true,
       createdAt: stamp,
       updatedAt: stamp,
     }
@@ -388,7 +400,7 @@ export function upgradeSeedContent(data) {
       if (existingExperts.has(expertId)) continue
       const expertSeed = ALL_SEED_EXPERTS.find((entry) => entry.id === expertId)
       if (expertSeed === undefined) continue
-      const created = { ...expertSeed, gender: normalizeGender(expertSeed.gender), enabled: true, memoryEnabled: true, createdAt: stamp, updatedAt: stamp }
+      const created = { ...expertSeed, origin: 'seed', gender: normalizeGender(expertSeed.gender), enabled: true, createdAt: stamp, updatedAt: stamp }
       data.experts.push(created)
       existingExperts.set(created.id, created)
     }
@@ -422,7 +434,7 @@ export function createStore({ file, log }) {
       if (sanitized === null) throw new Error('unexpected document shape')
       const upgraded = upgradeSeedContent(sanitized)
       data = upgraded.data
-      if (upgraded.changed) {
+      if (upgraded.changed || parsed?.version !== sanitized.version) {
         persist(data)
         sink.info?.(`[dsh_experts_plgn] upgraded built-in role briefs to revision ${SEED_REVISION}`)
       }
@@ -527,7 +539,7 @@ export function createStore({ file, log }) {
           icon,
           gender,
           enabled: true,
-          memoryEnabled: true,
+          origin: text(source.origin) === 'auto' ? 'auto' : 'user',
           checkpoint: typeof source.checkpoint === 'string' ? source.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
           createdAt: stamp,
           updatedAt: stamp,
@@ -587,7 +599,7 @@ export function createStore({ file, log }) {
           description: normalized.description,
           expertIds,
           enabled: true,
-          memoryEnabled: true,
+          origin: text(source.origin) === 'auto' ? 'auto' : 'user',
           checkpoint: typeof source.checkpoint === 'string' ? source.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
           createdAt: stamp,
           updatedAt: stamp,
@@ -649,27 +661,16 @@ export function createStore({ file, log }) {
     },
 
     /**
-     * Turn the memory notebook of one expert or team on or off. Disabling keeps
-     * every recorded entry: it only stops reading and writing until re-enabled.
-     * @param {'expert' | 'group'} kind
-     * @param {string} id
+     * Turn memory on or off for the whole plugin. Disabling keeps every
+     * recorded entry: it only stops reading, self-learning and writing until
+     * the global switch is enabled again.
      * @param {boolean} enabled
      * @returns {CatalogData}
      */
-    setMemoryEnabled(kind, id, enabled) {
-      const which = kind === 'expert' || kind === 'group' ? kind : ''
-      if (which === '') throw new CatalogError('bad-kind', 'Неизвестный тип записи.')
-      const target = text(id)
-      if (target === '') throw new CatalogError('id-required', 'Не указана запись.')
+    setMemoryEnabled(enabled) {
       const nextEnabled = enabled !== false
       return commit((draft) => {
-        const list = which === 'expert' ? draft.experts : draft.groups
-        const entry = list.find((item) => item.id === target)
-        if (entry === undefined) {
-          throw new CatalogError('not-found', which === 'expert' ? 'Эксперт не найден.' : 'Группа не найдена.')
-        }
-        entry.memoryEnabled = nextEnabled
-        entry.updatedAt = now()
+        draft.memoryEnabled = nextEnabled
       })
     },
 

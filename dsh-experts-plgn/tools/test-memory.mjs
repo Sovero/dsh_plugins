@@ -170,27 +170,34 @@ try {
     assert.match(teamPrompt, /with `remember`, id `g1`/u)
   })
 
-  await test('catalog memoryEnabled defaults to true, toggles, persists and survives seed upgrade', () => {
+  await test('catalog memory is one global switch, defaults on, persists and ignores legacy per-role flags', () => {
     const seeded = seedData()
-    assert.ok(seeded.experts.every((entry) => entry.memoryEnabled === true))
-    assert.ok(seeded.groups.every((entry) => entry.memoryEnabled === true))
-    const sanitized = sanitizeData({ experts: [{ id: 'x', name: 'X', direction: 'QA', description: '', enabled: false, memoryEnabled: false }], groups: [] })
-    assert.equal(sanitized.experts[0].memoryEnabled, false)
-    assert.equal(sanitizeData({ experts: [{ id: 'y', name: 'Y', direction: 'QA', description: '' }], groups: [{ id: 'g', name: 'G', description: '', expertIds: [] }] }).groups[0].memoryEnabled, true)
+    assert.equal(seeded.memoryEnabled, true)
+    assert.ok(seeded.experts.every((entry) => !('memoryEnabled' in entry)), 'per-expert switches are gone')
+    assert.ok(seeded.groups.every((entry) => !('memoryEnabled' in entry)), 'per-team switches are gone')
+    const sanitized = sanitizeData({
+      experts: [{ id: 'x', name: 'X', direction: 'QA', description: '', enabled: false, memoryEnabled: false }],
+      groups: [{ id: 'g', name: 'G', description: '', expertIds: [], memoryEnabled: false }],
+      memoryEnabled: false,
+    })
+    assert.equal(sanitized.memoryEnabled, false)
+    assert.equal('memoryEnabled' in sanitized.experts[0], false)
+    assert.equal(sanitizeData({ experts: [{ id: 'y', name: 'Y', direction: 'QA', description: '' }], groups: [] }).memoryEnabled, true)
+    assert.equal(sanitizeData({
+      experts: [{ id: 'z', name: 'Z', direction: 'QA', description: '', memoryEnabled: false }],
+      groups: [],
+    }).memoryEnabled, true, 'legacy per-role flags do not disable the global switch')
     const file = join(root, 'store', 'data.json')
     const store = createStore({ file, log: silent })
     const first = store.state().experts[0]
-    const off = store.setMemoryEnabled('expert', first.id, false)
-    assert.equal(off.experts.find((entry) => entry.id === first.id).memoryEnabled, false)
+    const off = store.setMemoryEnabled(false)
+    assert.equal(off.memoryEnabled, false)
     assert.equal(off.experts.find((entry) => entry.id === first.id).enabled, true, 'availability switch is untouched')
     const reopened = createStore({ file, log: silent })
-    assert.equal(reopened.state().experts.find((entry) => entry.id === first.id).memoryEnabled, false)
-    const groupId = reopened.state().groups[0].id
-    assert.equal(reopened.setMemoryEnabled('group', groupId, false).groups[0].memoryEnabled, false)
-    assert.equal(reopened.setMemoryEnabled('expert', first.id, true).experts.find((entry) => entry.id === first.id).memoryEnabled, true)
-    assert.throws(() => reopened.setMemoryEnabled('expert', 'missing', false), (error) => error.code === 'not-found')
+    assert.equal(reopened.state().memoryEnabled, false)
+    assert.equal(reopened.setMemoryEnabled(true).memoryEnabled, true)
     const saved = reopened.saveExpert({ id: first.id, name: 'Новое имя', direction: 'QA', description: 'Описание' })
-    assert.equal(saved.experts.find((entry) => entry.id === first.id).memoryEnabled, true, 'editing the expert keeps its memory switch')
+    assert.equal(saved.memoryEnabled, true, 'editing an expert keeps the global memory switch')
   })
 } finally {
   const failed = checks.filter((entry) => !entry.ok)

@@ -88,6 +88,7 @@ export const DELEGATION_RULES = [
  * The user confirms creation; the agent writes the full role brief.
  */
 export const SPECIALTY_HINTS = [
+  { keywords: ['docker', 'докер', 'контейнер', 'kubernetes', 'k8s', 'dockerfile', 'helm', 'деплой', 'deploy', 'разворачив'], direction: 'DevOps / инфраструктура', role: 'Инженер по контейнеризации', gender: 'male', icon: 'face-8', strictRole: true },
   { keywords: ['юрист', 'юридич', 'право', 'договор', 'суд'], direction: 'Право', role: 'Юрист', gender: 'male', icon: 'face-1' },
   { keywords: ['бухгал', 'налог', 'аудит', 'счетовод'], direction: 'Бухгалтерия', role: 'Бухгалтер', gender: 'female', icon: 'face-2' },
   { keywords: ['врач', 'медицин', 'клиник', 'пациент'], direction: 'Медицина', role: 'Врач', gender: 'male', icon: 'face-25' },
@@ -160,6 +161,7 @@ function hintedSpecialist(task, experts, hint) {
   const role = hint.role.toLocaleLowerCase('ru')
   const candidates = experts.filter((entry) => entry.direction.toLocaleLowerCase('ru').includes(direction)
     || entry.name.toLocaleLowerCase('ru').includes(role))
+  if (hint.strictRole === true && !candidates.some((entry) => entry.name.toLocaleLowerCase('ru').includes(role))) return undefined
   if (candidates.length === 0) return undefined
   const words = String(task ?? '').toLocaleLowerCase('ru').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3)
   const score = (entry) => {

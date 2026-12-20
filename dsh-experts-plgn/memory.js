@@ -437,9 +437,14 @@ export function createMemoryStore({ file, log, limits }) {
 
     /** Count active notes and logs for one target. */
     counts(kind, id) {
-      const list = this.list(kind, id)
+      const key = keyOf(kind, id)
+      load()
+      const list = entries[key] ?? []
+      const active = list.filter((entry) => entry.type === 'note' && entry.archived !== true)
       return {
-        notes: list.filter((entry) => entry.type === 'note' && entry.archived !== true).length,
+        notes: active.length,
+        reflections: active.filter((entry) => entry.origin === 'reflection').length,
+        experiences: active.filter((entry) => entry.kind === 'experience').length,
         archived: list.filter((entry) => entry.type === 'note' && entry.archived === true).length,
         logs: list.filter((entry) => entry.type === 'log').length,
       }
