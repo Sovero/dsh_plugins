@@ -1,0 +1,18 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Camera live">
+  <defs>
+    <linearGradient id="camBody" x1="5" y1="9" x2="31" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2F9D8B"/>
+      <stop offset="1" stop-color="#3568C8"/>
+    </linearGradient>
+    <mask id="lensCut">
+      <rect width="36" height="36" fill="#fff"/>
+      <circle cx="14.5" cy="19.5" r="5.6" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#lensCut)">
+    <rect x="4.5" y="9" width="20" height="16.5" rx="4.5" fill="url(#camBody)"/>
+    <path d="M22.7 15.8 30.5 11.2v15.4l-7.8-4.4z" fill="url(#camBody)"/>
+  </g>
+  <circle cx="14.5" cy="19.5" r="5.4" stroke="url(#camBody)" stroke-width="2.3"/>
+  <circle cx="26.8" cy="10.4" r="3.3" fill="#4ED4A4"/>
+</svg>

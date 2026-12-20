@@ -1,0 +1,10 @@
+# Артефакты сборки и локальной проверки: плагин не несёт их в репозиторий.
+node_modules/
+dist/
+artifacts/
+# Временные профили headless Chrome и снимки прогонов живого GUI.
+.shots/
+# Данные плагина памяти, если проект открыт им как workspace.
+.dsh-project-memory/
+*.log
+.DS_Store

@@ -1,0 +1,5 @@
+# DSH bundle patch: installed profiles merge this layer automatically.
+- insert:
+    - id: dsh-camera-live
+      name: dsh-camera-live
+      config: {}

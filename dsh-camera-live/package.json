@@ -1,0 +1,59 @@
+{
+  "name": "dsh-camera-live",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Camera live feed for DeepSeek Harness: stream frames from a PC or phone camera into the current session, ask the assistant about a frame, and run interval auto analysis.",
+  "license": "MIT",
+  "author": "Sovero",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "camera",
+    "vision",
+    "webcam",
+    "smartphone"
+  ],
+  "type": "module",
+  "main": "./lib/index.js",
+  "icon": "./icon.svg",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0"
+  },
+  "files": [
+    "lib",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check lib/index.js && node --check lib/client.js && node --test tests/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

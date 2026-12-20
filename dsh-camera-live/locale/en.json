@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Camera live",
+    "description": "Streams frames from a PC or phone camera into the current DSH session. The Camera button in the composer opens a panel: Turn on PC camera opens the capture page in your regular browser (the DSH Desktop window does not request camera access), and Connect phone shows a QR code for the same Wi‑Fi. Ask about frame saves the frame to session history and sends it to the selected model; Auto analysis periodically sends fresh frames while enabled. The preview stays in memory; only sent frames enter history. The phone flow uses local HTTPS with a self-signed certificate. Requires a model that accepts images."
+  }
+}
