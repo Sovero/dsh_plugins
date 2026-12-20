@@ -701,15 +701,29 @@ async function main() {
         return {
           title: root?.querySelector('.dx-settings-title')?.innerText ?? null,
           rows: root?.querySelectorAll('.dx-settings-row').length ?? 0,
-          switches: root?.querySelectorAll('.dx-switch').length ?? 0,
+          switches: root?.querySelectorAll('.dx-settings-row .dx-switch').length ?? 0,
+          tabs: [...(root?.querySelectorAll('.dx-tabs .dx-tab') ?? [])].map((element) => (element.innerText || '').trim().replace(/\\s+/gu, ' ')),
           groups: [...(root?.querySelectorAll('.dx-settings-group-head') ?? [])].map((element) => (element.innerText || '').trim().replace(/\\n+/gu, ' | ')),
         }
       })()`)
       assert.match(page.title, /Роли экспертов/u)
-      assert.equal(page.rows, 487, '455 experts and 32 groups are listed')
-      assert.equal(page.switches, 487, '455 experts and 32 groups, one switch each')
-      assert.ok(page.groups.some((line) => line.includes('Эксперты')) && page.groups.some((line) => line.includes('Группы')))
+      assert.equal(page.rows, 455, 'the default Experts tab lists only the 455 experts')
+      assert.equal(page.switches, 455, 'one availability switch per expert row')
+      assert.match(page.tabs[0], /Эксперты\s+455/u)
+      assert.match(page.tabs[1], /Группы\s+32/u)
+      assert.ok(page.groups.some((line) => line.includes('Эксперты')))
       await shot('settings-roles')
+
+      const groupsTab = await evaluate(`(() => {
+        document.querySelector('#dx-settings-tab-groups')?.click()
+        return true
+      })()`)
+      assert.equal(groupsTab, true)
+      await waitFor(`document.querySelectorAll('.dx-settings-row').length === 32`, 'Groups tab lists 32 groups')
+      assert.equal(await evaluate(`document.querySelectorAll('.dx-settings-row .dx-switch').length`), 32, 'one switch per group row')
+      await shot('settings-roles-groups')
+      await evaluate(`document.querySelector('#dx-settings-tab-experts')?.click()`)
+      await waitFor(`document.querySelectorAll('.dx-settings-row').length === 455`, 'Experts tab comes back')
 
       await setSettingsRole(ANNA, false)
       const disabledRow = await evaluate(`(() => {

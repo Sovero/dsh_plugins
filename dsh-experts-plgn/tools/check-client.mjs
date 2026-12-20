@@ -342,6 +342,17 @@ check('every expert can bring helpers up to four delegation levels with upward n
   assert.match(prompt, /const colleagues = Array\.isArray\(selection\.colleagues\)/u)
 })
 
+check('settings page splits experts and groups into two tabs with search above', () => {
+  assert.match(client, /id: 'dx-settings-tab-experts'/u)
+  assert.match(client, /id: 'dx-settings-tab-groups'/u)
+  assert.match(client, /onClick: \(\) => \{ switchTab\('groups'\) \}/u)
+  assert.match(client, /id: 'dx-settings-tabpanel'/u)
+  assert.match(client, /'aria-labelledby': tab === 'experts' \? 'dx-settings-tab-experts' : 'dx-settings-tab-groups'/u)
+  assert.match(client, /className: 'dx-settings-toolbar'[\s\S]{0,500}setQuery\(event\.target\.value\)/u)
+  assert.match(client, /tab === 'experts'[\s\S]{0,500}visibleExperts\.map\(\(entry\) => row\('expert', entry\)\)/u)
+  assert.match(client, /visibleGroups\.map\(\(entry\) => row\('group', entry\)\)/u)
+})
+
 check('experts grow by learning and collaboration, and missing roles become proposals', () => {
   const growth = read('growth.js')
   const collaboration = read('collaboration.js')

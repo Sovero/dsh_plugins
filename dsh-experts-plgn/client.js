@@ -1693,6 +1693,7 @@ window.__ModuleLoader__.load({
     function SettingsRolesPage({ t, api, openCatalog }) {
       const [state, setState] = React.useState({ status: 'loading', data: null, error: null })
       const [query, setQuery] = React.useState('')
+      const [tab, setTab] = React.useState('experts')
       const [busyId, setBusyId] = React.useState(null)
       const [notice, setNotice] = React.useState(null)
 
@@ -1707,6 +1708,11 @@ window.__ModuleLoader__.load({
       }, [api])
 
       React.useEffect(() => { void load() }, [load])
+
+      function switchTab(next) {
+        setTab(next)
+        setQuery('')
+      }
 
       async function toggle(kind, entry) {
         if (busyId !== null) return
@@ -1825,31 +1831,67 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
-            { className: 'dx-settings-group' },
+            { className: 'dx-tabs', role: 'tablist', 'aria-label': t('settings.title') },
             h(
-              'div',
-              { className: 'dx-settings-group-head' },
-              Glyph('users', 14),
-              t('settings.experts'),
-              h('span', { className: 'dx-settings-count' }, t('settings.enabledOf', { enabled: expertsEnabled, total: experts.length })),
+              'button',
+              {
+                type: 'button',
+                role: 'tab',
+                id: 'dx-settings-tab-experts',
+                className: 'dx-tab',
+                'data-active': tab === 'experts' ? 'true' : 'false',
+                'aria-selected': tab === 'experts',
+                'aria-controls': 'dx-settings-tabpanel',
+                onClick: () => { switchTab('experts') },
+              },
+              t('tab.experts'),
+              h('span', { className: 'dx-tab-count' }, experts.length),
             ),
-            visibleExperts.length === 0
-              ? h('div', { className: 'dx-settings-empty' }, experts.length === 0 ? t('settings.empty') : t('empty.search.body'))
-              : visibleExperts.map((entry) => row('expert', entry)),
+            h(
+              'button',
+              {
+                type: 'button',
+                role: 'tab',
+                id: 'dx-settings-tab-groups',
+                className: 'dx-tab',
+                'data-active': tab === 'groups' ? 'true' : 'false',
+                'aria-selected': tab === 'groups',
+                'aria-controls': 'dx-settings-tabpanel',
+                onClick: () => { switchTab('groups') },
+              },
+              t('tab.groups'),
+              h('span', { className: 'dx-tab-count' }, groups.length),
+            ),
           ),
           h(
             'div',
-            { className: 'dx-settings-group' },
+            {
+              className: 'dx-settings-group',
+              role: 'tabpanel',
+              id: 'dx-settings-tabpanel',
+              'aria-labelledby': tab === 'experts' ? 'dx-settings-tab-experts' : 'dx-settings-tab-groups',
+            },
             h(
               'div',
               { className: 'dx-settings-group-head' },
               Glyph('users', 14),
-              t('settings.groups'),
-              h('span', { className: 'dx-settings-count' }, t('settings.enabledOf', { enabled: groupsEnabled, total: groups.length })),
+              t(tab === 'experts' ? 'settings.experts' : 'settings.groups'),
+              h(
+                'span',
+                { className: 'dx-settings-count' },
+                t('settings.enabledOf', {
+                  enabled: tab === 'experts' ? expertsEnabled : groupsEnabled,
+                  total: tab === 'experts' ? experts.length : groups.length,
+                }),
+              ),
             ),
-            visibleGroups.length === 0
-              ? h('div', { className: 'dx-settings-empty' }, groups.length === 0 ? t('settings.empty') : t('empty.search.body'))
-              : visibleGroups.map((entry) => row('group', entry)),
+            tab === 'experts'
+              ? (visibleExperts.length === 0
+                  ? h('div', { className: 'dx-settings-empty' }, experts.length === 0 ? t('settings.empty') : t('empty.search.body'))
+                  : visibleExperts.map((entry) => row('expert', entry)))
+              : (visibleGroups.length === 0
+                  ? h('div', { className: 'dx-settings-empty' }, groups.length === 0 ? t('settings.empty') : t('empty.search.body'))
+                  : visibleGroups.map((entry) => row('group', entry))),
           ),
         )
       }
