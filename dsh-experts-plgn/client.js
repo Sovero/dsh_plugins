@@ -144,6 +144,8 @@ window.__ModuleLoader__.load({
         'tool.statusError': 'ошибка',
         'tool.statusTokens': 'исчерпан лимит',
         'tool.statusRefusal': 'отказ',
+        'live.title': 'Исполнители',
+        'live.working': 'работает…',
         'role.error': 'Не удалось загрузить роли: {message}',
         'role.members': 'Участников: {n}',
         'settings.label': 'Эксперты',
@@ -308,6 +310,8 @@ window.__ModuleLoader__.load({
         'tool.statusError': 'error',
         'tool.statusTokens': 'token limit',
         'tool.statusRefusal': 'refusal',
+        'live.title': 'Executors',
+        'live.working': 'working…',
         'role.error': 'Could not load roles: {message}',
         'role.members': 'Members: {n}',
         'settings.label': 'Experts',
@@ -927,7 +931,15 @@ window.__ModuleLoader__.load({
     function workerSignature(workers) {
       if (!Array.isArray(workers)) return ''
       return workers
-        .map((worker) => `${worker?.id ?? ''}@${worker?.agentId ?? ''}:${worker?.note ?? ''}`)
+        .map((worker) => [
+          worker?.id ?? '',
+          worker?.agentId ?? '',
+          worker?.agentName ?? '',
+          worker?.status ?? '',
+          worker?.returnedAt ?? '',
+          worker?.note ?? '',
+          worker?.artifact ?? '',
+        ].join('@'))
         .join('|')
     }
 
@@ -1425,34 +1437,26 @@ window.__ModuleLoader__.load({
 
       if (action === 'work') {
         const finished = Array.isArray(data.retiredWorkers) ? data.retiredWorkers : []
-        if (finished.length > 0) {
-          return h(
-            'div',
-            { className: 'dx-exec' },
-            finished.map((worker) =>
-              h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true }),
-            ),
-          )
-        }
         const all = Array.isArray(data.workers) ? data.workers : []
-        const returned = all.filter((worker) => typeof worker.status === 'string')
-        if (returned.length > 0) {
-          return h(
-            'div',
-            { className: 'dx-exec' },
-            returned.map((worker) =>
-              h(ExecRow, { key: `returned:${worker.agentId ?? ''}:${worker.id}`, worker, t, returned: true }),
-            ),
-          )
+        const rows = []
+        for (const worker of finished) {
+          rows.push(h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true }))
         }
-        const workers = all.filter((worker) => typeof worker.status !== 'string')
-        if (workers.length === 0) return null
+        for (const worker of all) {
+          const returned = typeof worker.status === 'string'
+          rows.push(h(ExecRow, {
+            key: `${returned ? 'returned' : 'live'}:${worker.agentId ?? ''}:${worker.id}:${worker.since ?? ''}`,
+            worker,
+            t,
+            returned,
+            assigner: returned ? null : (data.assigner ?? null),
+          }))
+        }
+        if (rows.length === 0) return null
         return h(
           'div',
           { className: 'dx-exec' },
-          workers.map((worker) =>
-            h(ExecRow, { key: `${worker.agentId ?? 'here'}:${worker.id}`, worker, t, assigner: data.assigner ?? null }),
-          ),
+          rows,
         )
       }
 
@@ -1483,6 +1487,118 @@ window.__ModuleLoader__.load({
               : team === null
                 ? t('tool.works')
                 : `${t('tool.team')} · ${team.name}`,
+          ),
+        ),
+      )
+    }
+
+    /**
+     * One live executor row in the composer dock. A running expert shows the
+     * work in progress; a returned one turns into the plate «эксперт … закончил
+     * работу» as soon as the Host sees `subagent/end`. The intermediate result
+     * (`artifact`) is rendered right in the row, not hidden in a tool call.
+     * @param {{ worker: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string }} input
+     */
+    function LiveWorkerRow({ worker, t }) {
+      const returned = typeof worker.status === 'string'
+      const tone = returned ? statusTone(worker.status) : 'busy'
+      const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
+      const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
+      const agent = typeof worker.agentName === 'string' ? worker.agentName : ''
+      return h(
+        'div',
+        { className: 'dx-live-item', 'data-state': returned ? 'returned' : 'running', 'data-tone': tone },
+        h(
+          'div',
+          { className: 'dx-live-row' },
+          h(RoleIcon, {
+            kind: 'expert',
+            icon: worker.icon,
+            name: worker.name,
+            direction: typeof worker.direction === 'string' ? worker.direction : '',
+            size: 20,
+          }),
+          h('span', { className: 'dx-live-name' }, String(worker.name ?? '')),
+          worker.lead === true ? h('span', { className: 'dx-live-role-tag' }, t('tool.lead')) : null,
+          h('span', { className: 'dx-live-status' }, returned ? statusLabel(t, worker.status) : t('live.working')),
+          agent === '' ? null : h('span', { className: 'dx-live-agent' }, `${t('tool.subagent')} · ${agent}`),
+        ),
+        note === '' ? null : h('div', { className: 'dx-live-note' }, note),
+        artifact === ''
+          ? null
+          : h(
+              'div',
+              { className: 'dx-live-artifact' },
+              h('span', { className: 'dx-live-artifact-label' }, t('tool.checkpoint')),
+              h('pre', { className: 'dx-live-artifact-text' }, artifact),
+            ),
+      )
+    }
+
+    /**
+     * Ambient executor dock below the composer. It polls the lightweight
+     * `role.current` endpoint quickly, so the completion plate and the latest
+     * intermediate result appear without waiting for the lead's next tool call.
+     * @param {{ sessionId?: string, api: ReturnType<typeof createApi>, t: (key: string, vars?: Record<string, string | number>) => string }} props
+     */
+    function ExecutorsDock({ sessionId, api, t }) {
+      const usable = typeof sessionId === 'string' && sessionId !== ''
+      const [selection, setSelection] = React.useState(null)
+
+      React.useEffect(() => {
+        if (!usable) {
+          setSelection(null)
+          return undefined
+        }
+        let alive = true
+        let timer = null
+        const poll = async () => {
+          try {
+            const value = await api.call('role.current', { sessionId })
+            if (!alive) return
+            const next = value?.selection ?? null
+            setSelection((previous) => (sameRoleSelection(previous, next) ? previous : next))
+          } catch {
+            // The next tick retries; the dock simply keeps the previous state.
+          }
+        }
+        void poll()
+        timer = setInterval(() => {
+          if (document.visibilityState !== 'hidden') void poll()
+        }, 700)
+        return () => {
+          alive = false
+          clearInterval(timer)
+        }
+      }, [api, sessionId, usable])
+
+      if (!usable || selection === null || selection === undefined) return null
+      const workers = Array.isArray(selection.workers) ? selection.workers : []
+      if (workers.length === 0) return null
+      return h(
+        'div',
+        {
+          className: 'dx-live',
+          role: 'status',
+          'aria-live': 'polite',
+          'aria-label': t('live.title'),
+          'data-session': sessionId,
+        },
+        h(
+          'div',
+          { className: 'dx-live-head' },
+          h('span', { className: 'dx-live-title' }, t('live.title')),
+          h('span', { className: 'dx-live-selection' }, String(selection.name ?? '')),
+        ),
+        h(
+          'div',
+          { className: 'dx-live-list' },
+          workers.map((worker) =>
+            h(LiveWorkerRow, {
+              key: `${worker.agentId ?? worker.id ?? ''}:${worker.since ?? ''}:${worker.status ?? 'running'}`,
+              worker,
+              t,
+            }),
           ),
         ),
       )
@@ -1990,6 +2106,28 @@ window.__ModuleLoader__.load({
 .dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); }
 .dx-exec-status[data-tone='warn'] { color: var(--dsw-alias-label-secondary); }
 .dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
+.dx-live { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 100%; box-sizing: border-box; margin: 4px 0 2px; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); font-size: 12px; line-height: 17px; max-height: 220px; overflow-y: auto; }
+.dx-live-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.dx-live-title { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.dx-live-selection { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
+.dx-live-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dx-live-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 6px 8px; border-left: 2px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-layer-2); }
+.dx-live-item[data-state='running'] { border-left-color: var(--dsw-alias-state-business-primary); }
+.dx-live-item[data-state='returned'][data-tone='done'] { border-left-color: var(--dsw-alias-state-success-primary); }
+.dx-live-item[data-state='returned'][data-tone='warn'] { border-left-color: var(--dsw-alias-label-tertiary); }
+.dx-live-item[data-state='returned'][data-tone='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
+.dx-live-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.dx-live-name { min-width: 0; color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.dx-live-role-tag { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 10px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.dx-live-status { flex: none; margin-left: auto; font-size: 11.5px; font-weight: 650; color: var(--dsw-alias-state-business-primary); white-space: nowrap; }
+.dx-live-item[data-state='returned'][data-tone='done'] .dx-live-status { color: var(--dsw-alias-state-success-primary); }
+.dx-live-item[data-state='returned'][data-tone='warn'] .dx-live-status { color: var(--dsw-alias-label-secondary); }
+.dx-live-item[data-state='returned'][data-tone='error'] .dx-live-status { color: var(--dsw-alias-state-error-primary); }
+.dx-live-agent { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 10.5px; }
+.dx-live-note { min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; }
+.dx-live-artifact { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; padding: 6px 8px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1); }
+.dx-live-artifact-label { color: var(--dsw-alias-state-business-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.dx-live-artifact-text { margin: 0; color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11.5px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dx-settings { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; padding: 2px 0 24px; color: var(--dsw-alias-label-primary); font-size: 13px; }
 .dx-settings-head { display: flex; align-items: flex-start; gap: 12px; }
 .dx-settings-head-main { min-width: 0; flex: 1; }
@@ -3380,6 +3518,19 @@ window.__ModuleLoader__.load({
             ),
           'dsh_experts_plgn: composer role button',
 
+        )
+
+        // Live executor dock below the composer: running experts, timely
+        // completion plates and the latest intermediate result of each piece.
+        ctx.effect(
+          () =>
+            ctx.slots.inject('conversation.composer.dock', () =>
+              ctx.slots.register(
+                { name: 'conversation.composer.dock', id: 'experts-live-executors', order: 5 },
+                (props) => h(ExecutorsDock, { sessionId: props?.sessionId, api, t }),
+              ),
+            ),
+          'dsh_experts_plgn: live executors dock',
         )
 
         // Attribution inside the conversation: every experts call that moves

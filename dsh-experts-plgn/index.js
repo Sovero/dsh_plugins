@@ -79,13 +79,28 @@ function resolveRole(store, roles, sessionId) {
   if (selection.kind === 'expert') {
     const expert = data.experts.find((entry) => entry.id === selection.id && entry.enabled !== false)
     if (expert === undefined) return null
+    // Team colleagues are resolved from every enabled team that contains this
+    // expert, even when the expert was selected individually (without teamId).
+    const byId = new Map(data.experts.map((entry) => [entry.id, entry]))
+    const colleagueMap = new Map()
+    for (const entry of data.groups) {
+      if (entry.enabled === false || !entry.expertIds.includes(expert.id)) continue
+      for (const memberId of entry.expertIds) {
+        if (memberId === expert.id) continue
+        const member = byId.get(memberId)
+        if (member === undefined || member.enabled === false) continue
+        const colleague = colleagueMap.get(memberId) ?? { id: member.id, name: member.name, direction: member.direction, teams: [] }
+        if (!colleague.teams.includes(entry.name)) colleague.teams.push(entry.name)
+        colleagueMap.set(memberId, colleague)
+      }
+    }
+    const colleagues = [...colleagueMap.values()]
     const group = typeof selection.teamId === 'string'
       ? data.groups.find((entry) => entry.id === selection.teamId && entry.enabled !== false)
       : undefined
-    if (group === undefined) return { kind: 'expert', expert }
-    const teamById = new Map(data.experts.map((entry) => [entry.id, entry]))
-    const teamMembers = group.expertIds.map((id) => teamById.get(id)).filter((entry) => entry !== undefined)
-    return { kind: 'expert', expert, team: { group, memberCount: teamMembers.length } }
+    if (group === undefined) return { kind: 'expert', expert, colleagues }
+    const teamMembers = group.expertIds.map((id) => byId.get(id)).filter((entry) => entry !== undefined)
+    return { kind: 'expert', expert, team: { group, memberCount: teamMembers.length }, colleagues }
   }
   const group = data.groups.find((entry) => entry.id === selection.id && entry.enabled !== false)
   if (group === undefined) return null
@@ -327,11 +342,25 @@ function cleanTask(value) {
 const summonedSessions = new Set()
 /** Prompt memory block prepared for one summoned child, keyed by child session id. */
 const summonedMemory = new Map()
+/** Delegation depth of a summoned child (a direct child of the root is level 1). */
+const summonedDepths = new Map()
+/** Direct caller session id of a summoned child, for upward progress notices. */
+const summonedParents = new Map()
+/** Expert identity of a summoned child, for upward progress notices. */
+const summonedExperts = new Map()
+/** Maximum delegation nesting: root → level 1 → level 2 → level 3 → level 4. */
+const MAX_SUMMON_DEPTH = 4
 
 function rolePromptForSession(store, roles, sessionId, options = {}) {
   const summoned = summonedSessions.has(sessionId)
   const memoryText = summoned ? (summonedMemory.get(sessionId) ?? '') : (typeof options.memoryText === 'string' ? options.memoryText : '')
-  return buildRolePrompt(resolveRole(store, roles, sessionId), { ...options, summoned, memoryText })
+  return buildRolePrompt(resolveRole(store, roles, sessionId), {
+    ...options,
+    summoned,
+    memoryText,
+    delegationLevel: summonedDepths.get(sessionId) ?? 0,
+    maxDelegationLevel: MAX_SUMMON_DEPTH,
+  })
 }
 
 /**
@@ -618,6 +647,49 @@ function leadFirstError() {
 }
 
 /**
+ * Extract bounded plain text from a message or content-block array.
+ * @param {unknown} value
+ * @param {number} [limit]
+ * @returns {string}
+ */
+function contentAsText(value, limit = 1600) {
+  const content = value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value.content ?? value.blocks ?? value)
+    : value
+  let body = ''
+  if (typeof content === 'string') body = content
+  else if (Array.isArray(content)) {
+    body = content
+      .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+      .map((block) => block.text)
+      .join('\n')
+  }
+  const flat = body.trim()
+  return flat.length > limit ? `${flat.slice(0, limit - 1).trimEnd()}…` : flat
+}
+
+/**
+ * Send one progress message from a live agent to an ancestor in its subagent
+ * tree. Delivery failures are swallowed: a notice must never break the work.
+ * @param {any} runtime subagents service
+ * @param {any} sender live Agent of the reporter
+ * @param {string} targetId ancestor session id
+ * @param {string} text
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<boolean>}
+ */
+async function sendProgressMessage(runtime, sender, targetId, text, signal) {
+  if (runtime === null || runtime === undefined || typeof runtime.sendMessage !== 'function') return false
+  if (sender === undefined || sender === null || typeof targetId !== 'string' || targetId === '' || text.trim() === '') return false
+  try {
+    await runtime.sendMessage(sender, targetId, [{ type: 'text', text }], { signal: signal ?? new AbortController().signal })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * Build the `experts` agent tool definition.
  * @param {ReturnType<typeof createStore>} store
  * @param {ReturnType<typeof createRoleStore>} roles
@@ -627,7 +699,7 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
   return {
     name: 'experts',
     description:
-      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: for a selected team, make `work` with `lead: true` (no `id`, no `agent`) the first tool call of EVERY user task — including every new task after a previous task has finished — before `run_code`, `pwsh`, `read` or any other tool; the team lead must open the turn, then distribute pieces with `summon`/`work`. For an individual expert make `work` with the expert id (no `agent`) the first tool call of every turn. While working, publish the intermediate result of the role\'s specialty through `work` with `artifact`: a compact wireframe sketch, drawing/palette, diffstat with files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Close the piece with `done: true`.',
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: for a selected team, make `work` with `lead: true` (no `id`, no `agent`) the first tool call of EVERY user task — including every new task after a previous task has finished — before `run_code`, `pwsh`, `read` or any other tool; the team lead must open the turn, then distribute pieces with `summon`/`work`. For an individual expert make `work` with the expert id (no `agent`) the first tool call of every turn. EVERY expert — a direct role as well as a summoned team member — may bring in colleagues from their teams or external catalog experts with `summon` (find external ids with action `list` and a `query`) when the piece is outside their expertise, too large for one role, or benefits from parallel speed; helpers report to their caller, progress notices travel up the chain at start and completion, and nesting is capped at four levels. While working, publish the intermediate result of the role\'s specialty through `work` with `artifact`: a compact wireframe sketch, drawing/palette, diffstat with files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Close the piece with `done: true`.',
     parameters: {
       type: 'object',
       properties: {
@@ -912,6 +984,24 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             const assigner = assignerView(store, roles, sessionId)
             return JSON.stringify({ ok: true, ...extra, assigner, workers, selection })
           }
+          // A summoned expert publishes its intermediate result upward: the
+          // artifact lands on the worker row of its caller's session, where the
+          // live executor plate shows it immediately.
+          const checkpointInput = cleanArtifact(args?.artifact)
+          if (args?.done !== true && agentRef === '' && summonedSessions.has(sessionId) && checkpointInput !== '') {
+            const parentId = summonedParents.get(sessionId)
+            if (parentId !== undefined) {
+              const parentWorkers = roles.workers(parentId)
+              let changed = false
+              const updated = parentWorkers.map((worker) => {
+                if (worker.agentId !== sessionId) return worker
+                changed = true
+                return { ...worker, artifact: checkpointInput }
+              })
+              if (changed) roles.setWorkers(parentId, updated)
+            }
+            return JSON.stringify({ ok: true, action: 'work', checkpoint: true, artifact: checkpointInput })
+          }
           if (args?.done === true) {
             const isDone = (worker) => agentRef === ''
               ? worker.agentId === undefined && worker.agentName === undefined
@@ -1057,6 +1147,16 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           if (typeof hooks.leadRequired === 'function' && hooks.leadRequired(sessionId)) {
             return leadFirstError()
           }
+          const callerDepth = summonedDepths.get(sessionId) ?? 0
+          if (callerDepth >= MAX_SUMMON_DEPTH) {
+            return JSON.stringify({
+              ok: false,
+              error: {
+                code: 'delegation-depth',
+                message: `Достигнут предел вложенности делегирования (${MAX_SUMMON_DEPTH} уровня). Завершите свою часть сами и опишите пробелы в отчёте.`,
+              },
+            })
+          }
           const task = text(args?.task)
           if (task === '') {
             return JSON.stringify({ ok: false, error: { code: 'task-required', message: 'Опишите куски работы для запускаемых экспертов.' } })
@@ -1114,6 +1214,9 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             takenNames.add(agentName)
             roles.set(childId, 'expert', expert.id, teamId)
             summonedSessions.add(childId)
+            summonedDepths.set(childId, callerDepth + 1)
+            summonedParents.set(childId, sessionId)
+            summonedExperts.set(childId, { id: expert.id, name: expert.name, direction: expert.direction })
             try {
               if (memory !== null && memory !== undefined && expert.memoryEnabled !== false) {
                 const parentProject = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
@@ -1132,7 +1235,7 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             const promptText = [
               `Ты — ${expert.name}. Твоя роль, границы и права заданы в системном промпте; работай строго в них.`,
               task,
-              'Твой ответ начинается с жирной строки со своим именем — так, как оно записано в каталоге. Дальше — краткий отчёт: что сделано, что проверено, что осталось открытым. Инструмент experts тебе недоступен, субагентов не создавай.',
+              'Твой ответ начинается с жирной строки со своим именем — так, как оно записано в каталоге. Дальше — краткий отчёт: что сделано, что проверено, что осталось открытым. Если для твоей части нужна помощь другой специализации, коллега из команды или внешний эксперт, ты можешь привлечь их через инструмент experts действием summon в пределах лимита вложенности; не выдумывай ids.',
             ].join('\n\n')
             launches.push((async () => {
               try {
@@ -1145,7 +1248,7 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
                   prompt: [{ type: 'text', text: promptText }],
                   signal,
                   delivery: 'parent',
-                  maxDepth: 1,
+                  maxDepth: MAX_SUMMON_DEPTH,
                 })
                 started.push({
                   id: expert.id,
@@ -1173,6 +1276,10 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
               } catch (error) {
                 roles.clear(childId)
                 summonedMemory.delete(childId)
+                summonedSessions.delete(childId)
+                summonedDepths.delete(childId)
+                summonedParents.delete(childId)
+                summonedExperts.delete(childId)
                 failed.push({ id: expert.id, message: error instanceof Error ? error.message : String(error) })
               }
             })())
@@ -1196,6 +1303,22 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
               next.push(worker)
             }
             roles.setWorkers(sessionId, next)
+          }
+          // A summoned expert reports its own helpers upward at the start of
+          // their work: the caller above sees who was invited and for what.
+          const callerParent = summonedParents.get(sessionId)
+          if (started.length > 0 && callerParent !== undefined) {
+            try {
+              const callerHead = sessionHead(store, roles, sessionId)
+              const callerName = callerHead === null ? 'Исполнитель' : callerHead.name
+              const helpers = started
+                .map((entry) => `${entry.name}${entry.direction === '' ? '' : ` (${entry.direction})`}`)
+                .join('; ')
+              const notice = `[dsh-experts-plgn] ${callerName} привлёк помощников при начале работы: ${helpers}. Задача: ${cleanTask(task) || 'см. описание в сессии'}.`
+              await sendProgressMessage(runtime, context?.agent, callerParent, notice, signal)
+            } catch {
+              // A progress notice must never break the summon.
+            }
           }
           const workers = roleWorkersView(store, roles, sessionId)
           const selection = roleSelectionView(resolveRole(store, roles, sessionId), workers)
@@ -1852,6 +1975,10 @@ export function apply(ctx) {
       if (typeof id === 'string') {
         roleAttachments.delete(id)
         summonedMemory.delete(id)
+        summonedSessions.delete(id)
+        summonedDepths.delete(id)
+        summonedParents.delete(id)
+        summonedExperts.delete(id)
         teamTurns.delete(id)
       }
     })
@@ -1906,6 +2033,9 @@ export function apply(ctx) {
         teamTurns.delete(child)
         const workers = roles.workers(parent)
         const status = typeof info?.stopReason === 'string' ? info.stopReason : 'completed'
+        const helper = summonedExperts.get(child)
+        const helperName = helper !== undefined && typeof helper.name === 'string' ? helper.name : 'Помощник'
+        const callerParent = summonedParents.get(parent)
         const returnedAt = new Date().toISOString()
         // Keep the piece as a return record, so the conversation can name it
         // with its status instead of silently dropping the line.
@@ -1915,9 +2045,24 @@ export function apply(ctx) {
           changed = true
           return { ...worker, status, returnedAt, note: worker.note }
         })
-        if (!changed) return
-        roles.setWorkers(parent, updated)
+        if (changed) roles.setWorkers(parent, updated)
+        // A summoned caller reports its helper's completion one level up, so
+        // the chain sees both the start and the end of every nested piece.
+        if (callerParent !== undefined) {
+          const runtime = ctx.get('subagents')
+          const sender = typeof agents?.get === 'function' ? agents.get(parent) : undefined
+          const callerHead = sessionHead(store, roles, parent)
+          const callerName = callerHead === null ? 'Исполнитель' : callerHead.name
+          const report = contentAsText(info?.lastAssistantMessage)
+          const notice = `[dsh-experts-plgn] ${callerName} сообщает при завершении работы: помощник ${helperName} завершил задачу со статусом ${status}.${report === '' ? '' : ` Итог помощника: ${report}`}`
+          if (sender !== undefined && sender !== null) {
+            void sendProgressMessage(runtime, sender, callerParent, notice)
+          }
+        }
         summonedSessions.delete(child)
+        summonedDepths.delete(child)
+        summonedParents.delete(child)
+        summonedExperts.delete(child)
       } catch {
         // A settling record must never break the event dispatch.
       }
@@ -1932,6 +2077,9 @@ export function apply(ctx) {
       onStatus()
       onSubagentEnd()
       teamTurns.clear()
+      summonedDepths.clear()
+      summonedParents.clear()
+      summonedExperts.clear()
       for (const controller of reflectionControllers) {
         try {
           controller.abort()

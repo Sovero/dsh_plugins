@@ -159,7 +159,7 @@ try {
     assert.match(withMemory, /id `e1`/u)
     const summoned = buildRolePrompt({ kind: 'expert', expert }, { memoryText: '## Memory of this expert — Анна\n- [lesson] X', memoryAvailable: true, summoned: true })
     assert.match(summoned, /## Memory of this expert/u)
-    assert.ok(!/Self-learning/u.test(summoned), 'summoned subagent has no experts tool and is not told to remember')
+    assert.ok(!/Self-learning/u.test(summoned), 'summoned child keeps memory context but is not told to self-learn')
     const disabled = buildRolePrompt({ kind: 'expert', expert }, { memoryAvailable: false })
     assert.ok(!/Memory of this expert/u.test(disabled))
     assert.ok(!/Self-learning/u.test(disabled))

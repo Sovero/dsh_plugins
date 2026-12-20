@@ -141,13 +141,31 @@ export function buildRolePrompt(selection, options = {}) {
     const team = selection.team !== null && selection.team !== undefined && selection.team.group !== null && selection.team.group !== undefined
       ? oneLine(selection.team.group.name)
       : ''
+    const colleagues = Array.isArray(selection.colleagues) ? selection.colleagues : []
+    const colleagueLines = []
+    for (const colleague of colleagues) {
+      const colleagueName = oneLine(colleague?.name)
+      if (colleagueName === '') continue
+      const colleagueId = oneLine(colleague?.id)
+      const colleagueDirection = oneLine(colleague?.direction)
+      const teamNames = Array.isArray(colleague?.teams) ? colleague.teams.map((entry) => oneLine(entry)).filter((entry) => entry !== '').join('; ') : ''
+      const meta = [
+        colleagueDirection,
+        colleagueId === '' ? '' : `id: ${colleagueId}`,
+        teamNames === '' ? '' : `team: ${teamNames}`,
+      ].filter((part) => part !== '').join(' · ')
+      colleagueLines.push(`- ${colleagueName}${meta === '' ? '' : ` (${meta})`}`)
+    }
+    const delegationLevel = Number.isInteger(options?.delegationLevel) && options.delegationLevel >= 0 ? options.delegationLevel : 0
+    const maxDelegationLevel = Number.isInteger(options?.maxDelegationLevel) && options.maxDelegationLevel >= 0 ? options.maxDelegationLevel : 4
+    const canBringHelpers = delegationLevel < maxDelegationLevel
     return [
       '## Selected expert role',
       '',
       `The user assigned this conversation the role «${name}»${direction === '' ? '' : ` (${direction})`} from the Experts catalog. The role brief below is authoritative for this conversation.`,
       '',
       summoned
-        ? 'You are running as a summoned subagent of the lead: the lead already reported your piece, and you have no `experts` tool, so never try to call it and never start agents of your own. Your reply starts with one bold line with your own name exactly as the catalog writes it — `**Имя — Направление**` — then a blank line and your report for the lead.'
+        ? 'You are running as a summoned subagent of the expert above you: your caller already reported your piece, so do not call `work` to report yourself as a worker; use `work` with your id and `artifact` only to publish an intermediate result upward. You may bring in helpers for your piece as described below while the delegation depth limit allows. Your reply starts with one bold line with your own name exactly as the catalog writes it — `**Имя — Направление**` — then a blank line and your report upward.'
         : 'Turn protocol, mandatory and first: before `run_code`, before `pwsh`, before `read` and before any other tool of the turn, call the `experts` tool with `action: "work"` and your expert id (no `agent`). That report is what puts your name into the conversation; a turn whose first tool call is anything else is a protocol violation. When the piece ends, call `work` again with `done: true`.',
       ...(team === '' ? [] : ['', `This expert works as a member of the team «${team}»; the user sees that team and this member as the one doing the work.`]),
       '',
@@ -160,19 +178,24 @@ export function buildRolePrompt(selection, options = {}) {
       checkpointInstruction(checkpointFor(expert), { summoned }),
       '',
       summoned
-        ? 'Line of duty: stay inside this role\'s responsibilities and inside the piece the lead gave you. Do not hand work to other experts and do not create agents; if the piece needs a decision outside your role, report the gap to the lead in your answer.'
-        : 'Line of duty: stay inside this role\'s responsibilities. If a request clearly falls outside them, do not improvise as another specialty. Call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs, and switches the conversation role to that specialist. If the result has `needsConfirmation`, no suitable specialist exists: ask the user with `ask_user_question` whether to create the proposed expert. If the user agrees, write a complete Russian role brief from `proposal.briefHint`, call `experts create_expert` with the proposal fields, then `experts assign` with the new id. If the user declines, use the returned coordinator or ask for an existing role; never create silently. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
+        ? 'Line of duty: stay inside this role\'s responsibilities and inside the piece the caller gave you. If your piece needs another specialty, extra hands or parallel speed, you may bring helpers in as described below while the delegation depth limit allows; never change the conversation role yourself. Report every helper you invited, what each contributed, and what stayed open to the caller.'
+        : 'Line of duty: stay inside your specialty and never bluff. If a request needs another specialty, extra hands or parallel speed, bring helpers in as described below; do not silently do their work as your own. If the whole task clearly belongs to another specialist and should be handed over rather than assisted, you may call the `experts` tool with action `delegate` and a short task summary. It returns a coordinator (architect or product manager) and a narrow specialist, both with full role briefs, and switches the conversation role to that specialist. If the result has `needsConfirmation`, no suitable specialist exists: ask the user with `ask_user_question` whether to create the proposed expert. If the user agrees, write a complete Russian role brief from `proposal.briefHint`, call `experts create_expert` with the proposal fields, then `experts assign` with the new id. If the user declines, use the returned coordinator or ask for an existing role; never create silently. Announce the handoff, follow the coordinator brief to frame the assignment, then use the specialist brief for the actual work.',
       '',
       'Every reply starts with one bold line that names who is doing the work, exactly as the catalog names the role: `**Имя — Направление**`. Never add a prefix, a label or a colon before it, and never repeat the role name anywhere else in the reply. Then a blank line and the answer itself.',
-      ...(parallelAvailable ? ['', 'When a subagent does the piece, append ` · субагент <имя смены>` to that bold line.'] : []),
+      ...(parallelAvailable ? ['', 'When a subagent does the piece, append ` · субагент <имя смены>` to that bold line. When helpers took part, list the main expert and every helper who actually worked in the one bold line, separated by commas.'] : []),
       '',
-      summoned
-        ? ''
+      ...(parallelAvailable && canBringHelpers
+        ? [
+            ...(colleagueLines.length > 0
+              ? ['Your team colleagues — use their exact ids when one fits:', ...colleagueLines, '']
+              : ['You have no pre-listed team colleagues; search the whole catalog when you need another specialty.', '']),
+            ...(summonAvailable
+              ? ['Bringing in colleagues and helpers is allowed for EVERY expert — not only for a team lead. Bring help in when (a) the request needs knowledge or a specialty outside your own, (b) the task is too large or multi-part for one expert, or (c) parallel work will clearly speed up delivery. Do not bluff outside your role and do not quietly do everything alone when help applies.', '', 'How to bring helpers: 1) Choose the right expert ids — take a colleague from the list above when one fits; otherwise search the whole catalog with the `experts` tool, action `list`, a short `query` for the specialty (for example "дизайнер", "безопасность", "1С") and pick exact ids from the returned experts. 2) Call the `experts` tool with action `summon`: `ids` lists one expert id per piece, and `task` says what each helper owns and what to return. The plugin starts every helper as a subagent in parallel, in its own session with its full role brief; you remain the responsible expert. 3) Read their completion notices, retire each with the `experts` tool action `work`, `done: true` and the `agent` name the summon returned, then synthesize the result under your own name. Never invent an expert id; every helper you list must have actually worked.']
+              : ['Bringing in colleagues and helpers is allowed for EVERY expert — not only for a team lead. Bring help in when (a) the request needs knowledge or a specialty outside your own, (b) the task is too large or multi-part for one expert, or (c) parallel work will clearly speed up delivery. Do not bluff outside your role and do not quietly do everything alone when help applies.', '', 'How to bring helpers: 1) Choose the right expert ids — take a colleague from the list above when one fits; otherwise search the whole catalog with the `experts` tool, action `list`, a short `query` for the specialty and pick exact ids from the returned experts. 2) For each piece spawn a subagent with the subagent tool this environment offers (`spawn_teammate`, `subagent`, `subagent_fork` or a team task), name it after the helper\'s specialty and give it the piece, boundaries and expected return. 3) Immediately report it with `experts` tool action `work`, `id` = the helper\'s expert id and `agent` = the subagent name; this writes the helper\'s full role brief into that subagent\'s session and names the helper in the conversation. 4) Run independent pieces in parallel, retire each with `work` and `done: true` plus the same `agent`, and synthesize under your own name. Load the helper\'s full role brief with `experts` action `get` before handing over a substantial piece; never invent an id.']),
+          ]
         : parallelAvailable
-        ? (summonAvailable
-            ? 'When a piece deserves help from another expert, call the `experts` tool with action `summon`, the `ids` of those experts and one `task` text: the plugin starts them as subagents in parallel, each with its own role brief, and their names appear in the conversation; read their completion notices yourself and retire the reports with `done: true`.'
-            : 'When you hand part of the work to a subagent, call the `experts` tool action `work` with your expert id and `agent` set to the subagent name the spawn tool reported, so the conversation shows which expert runs in that subagent; retire the report with `done: true` when that piece ends.')
-        : 'This environment gives you no subagent tool: work sequentially, and report the piece you are actually doing right now with the `experts` tool action `work` and your expert id (no `agent`) before you start it; retire it with `done: true` when it is finished. Never claim parallel work or a subagent you did not start.',
+        ? [`You are at the deepest allowed delegation level (${delegationLevel} of ${maxDelegationLevel}). You cannot start more subagents from this session: finish your piece yourself, state the gaps and limitations in your report, and let the expert above you decide whether more help is needed.`]
+        : ['Bringing in colleagues and helpers is allowed for EVERY expert in principle, but this environment gives you no subagent tool, so you cannot start helpers in separate sessions. Do not claim a helper is working when nobody is. Use the catalog as reference if useful and handle what you can yourself; when the whole task belongs to another specialty, use `delegate` for the handoff or say plainly which specialist is needed.']),
       '',
       deftContext(),
     ]

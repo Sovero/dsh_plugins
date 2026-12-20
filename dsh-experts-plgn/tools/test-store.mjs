@@ -741,8 +741,44 @@ try {
     assert.match(expertPrompt, /Turn protocol, mandatory/u, 'the expert must report before any other tool')
     assert.match(expertPrompt, /mcp__deft__search_skills/u)
     assert.match(expertPrompt, /mcp__deft__get_skill/u)
+    assert.match(expertPrompt, /Bringing in colleagues and helpers is allowed for EVERY expert/u, 'an individual expert may bring in help too')
+    assert.match(expertPrompt, /too large or multi-part for one expert/u, 'large tasks trigger bringing in helpers')
+    assert.match(expertPrompt, /parallel work will clearly speed up delivery/u, 'speed is a reason to bring helpers')
+    assert.match(expertPrompt, /no pre-listed team colleagues/u, 'an expert without a team is pointed to the catalog search')
     assert.ok(expertPrompt.length > longBrief.length, 'the full role brief is preserved')
     assert.ok(expertPrompt.includes('Правило. '.repeat(20)), 'the repeated rules are present')
+
+    const expertWithHelpers = buildRolePrompt({
+      kind: 'expert',
+      expert: { id: 'seed-backend-python', name: 'Анна — Backend (Python)', direction: 'Backend', description: 'Backend-разработчик.' },
+      colleagues: [
+        { id: 'seed-frontend', name: 'Илья — Frontend (React)', direction: 'Frontend', teams: ['Компания по разработке ПО'] },
+        { id: 'seed-qa-auto', name: 'Роман — Автоматизатор тестов', direction: 'QA / тестирование', teams: ['Компания по разработке ПО'] },
+      ],
+    }, { summonAvailable: true })
+    assert.match(expertWithHelpers, /Your team colleagues/u)
+    assert.match(expertWithHelpers, /Илья — Frontend \(React\).*id: seed-frontend.*Компания по разработке ПО/u)
+    assert.match(expertWithHelpers, /Роман — Автоматизатор тестов.*id: seed-qa-auto/u)
+    assert.match(expertWithHelpers, /action `summon`/u, 'a simple expert uses summon to bring colleagues in')
+    assert.match(expertWithHelpers, /search the whole catalog with the `experts` tool, action `list`/u, 'external experts are found through the catalog')
+    assert.match(expertWithHelpers, /you remain the responsible expert/u, 'the invoking expert keeps ownership of the result')
+    assert.match(expertWithHelpers, /Read their completion notices/u)
+    assert.match(expertWithHelpers, /Never invent an expert id/u)
+
+    const deepestExpert = buildRolePrompt({
+      kind: 'expert',
+      expert: { id: 'deep-expert', name: 'Глубокий — Аналитик', direction: 'Аналитика', description: 'Аналитик.' },
+    }, { summonAvailable: true, delegationLevel: 4, maxDelegationLevel: 4 })
+    assert.match(deepestExpert, /deepest allowed delegation level \(4 of 4\)/u)
+    assert.doesNotMatch(deepestExpert, /action `summon`/u, 'the fourth level cannot start another level')
+    assert.doesNotMatch(deepestExpert, /How to bring helpers/u)
+
+    const noHelpersPrompt = buildRolePrompt({
+      kind: 'expert',
+      expert: { id: 'solo', name: 'Соло — Аналитик', direction: 'Аналитика', description: 'Аналитик.' },
+    }, { subagentsAvailable: false, summonAvailable: false })
+    assert.match(noHelpersPrompt, /no subagent tool, so you cannot start helpers/u)
+    assert.match(noHelpersPrompt, /Do not claim a helper is working/u)
 
     const groupPrompt = buildRolePrompt({
       kind: 'group',
@@ -795,12 +831,22 @@ try {
 
     const childPrompt = buildRolePrompt({
       kind: 'expert',
-      expert: { name: 'София — Продуктовый дизайнер', direction: 'Дизайн', description: 'Дизайн.' },
-    }, { summoned: true })
-    assert.match(childPrompt, /summoned subagent of the lead/u, 'a summoned child knows it is a subagent')
+      expert: { id: 'designer-1', name: 'София — Продуктовый дизайнер', direction: 'Дизайн', description: 'Дизайн.' },
+      colleagues: [{ id: 'seed-frontend', name: 'Илья — Frontend (React)', direction: 'Frontend', teams: ['Компания по разработке ПО'] }],
+    }, { summoned: true, summonAvailable: true, delegationLevel: 1, maxDelegationLevel: 4 })
+    assert.match(childPrompt, /summoned subagent of the expert above you/u, 'a summoned child knows it is a subagent')
     assert.doesNotMatch(childPrompt, /Turn protocol, mandatory/u, 'a child is not asked for a report it cannot make')
-    assert.doesNotMatch(childPrompt, /action `summon`/u, 'a child never starts its own agents')
+    assert.match(childPrompt, /action `summon`/u, 'a summoned expert can bring helpers in below the depth limit')
+    assert.match(childPrompt, /Your team colleagues/u)
+    assert.match(childPrompt, /id: seed-frontend/u)
     assert.match(childPrompt, /\*\*Имя — Направление\*\*/u, 'the child opens its answer with its own bold name')
+
+    const deepestChild = buildRolePrompt({
+      kind: 'expert',
+      expert: { id: 'deep-child', name: 'Глубокий — Дизайнер', direction: 'Дизайн', description: 'Дизайн.' },
+    }, { summoned: true, summonAvailable: true, delegationLevel: 4, maxDelegationLevel: 4 })
+    assert.match(deepestChild, /deepest allowed delegation level \(4 of 4\)/u)
+    assert.doesNotMatch(deepestChild, /action `summon`/u)
 
     const emojiGroupPrompt = buildRolePrompt({
       kind: 'group',
@@ -872,6 +918,66 @@ try {
     const member = JSON.parse(await tool.execute({ action: 'work', id: 'seed-frontend', note: 'Вёрстка' }, context))
     assert.equal(member.ok, true, 'after the lead opens the turn, a member piece is accepted')
     assert.ok(member.workers.some((worker) => worker.id === 'seed-frontend'), 'the member is recorded after the lead')
+  })
+
+  await test('any expert can chain helpers four levels deep and reports helper starts upward', async () => {
+    const dir = join(root, 'nested-delegation')
+    const file = join(dir, 'data.json')
+    const store = createStore({ file, log: silent })
+    const roles = createRoleStore({ file: join(dir, 'roles.json'), log: silent })
+    const memory = createMemoryStore({ file: join(dir, 'memory.json'), log: silent })
+    const sent = []
+    const runtime = {
+      getProvider: () => ({ name: 'fake-spawn' }),
+      startActivation: async (spec) => ({ childId: spec.childId }),
+      listDescendants: async () => [],
+      rootOf: () => ({ id: 'nested-root-test' }),
+      sendMessage: async (sender, targetId, content) => {
+        sent.push({ senderId: sender?.id, targetId, text: content?.[0]?.text ?? '' })
+        return 'message-id'
+      },
+    }
+    const contextFor = (id) => ({
+      agent: { id, ctx: { get: (name) => name === 'subagents' ? runtime : undefined } },
+      signal: new AbortController().signal,
+    })
+    const tool = makeExpertsTool(store, roles, memory, {})
+    const rootId = 'nested-root-session'
+    roles.set(rootId, 'expert', 'seed-backend-python')
+    const first = JSON.parse(await tool.execute({ action: 'summon', ids: ['seed-frontend'], task: 'Собрать интерфейс' }, contextFor(rootId)))
+    assert.equal(first.ok, true)
+    let currentChild = first.started[0].childId
+    const chain = [currentChild]
+    for (const nextExpert of ['seed-qa-auto', 'seed-designer', 'seed-data-engineer']) {
+      const result = JSON.parse(await tool.execute({ action: 'summon', ids: [nextExpert], task: `Кусок ${nextExpert}` }, contextFor(currentChild)))
+      assert.equal(result.ok, true, `a summoned expert at depth ${chain.length} can bring the next helper`)
+      currentChild = result.started[0].childId
+      chain.push(currentChild)
+    }
+    assert.equal(chain.length, 4, 'four delegation levels are open below the root')
+    const blocked = JSON.parse(await tool.execute({ action: 'summon', ids: ['seed-devops'], task: 'Ещё кусок' }, contextFor(currentChild)))
+    assert.equal(blocked.ok, false)
+    assert.equal(blocked.error.code, 'delegation-depth', 'the fifth level is rejected')
+    assert.equal(sent.length, 3, 'each nested caller notifies its parent at helper start')
+    assert.ok(sent.every((message) => message.text.includes('привлёк помощников при начале работы')))
+    assert.equal(sent[0].targetId, rootId, 'the first nested caller reports to the root')
+    assert.match(sent[0].text, /Илья — Frontend \(React\)/u, 'the summoning expert is named')
+    assert.match(sent[0].text, /Роман — Автоматизатор тестов/u, 'the invited helper is named')
+    assert.match(sent[0].text, /Кусок seed-qa-auto/u, 'the start notice carries the nested task')
+    assert.equal(sent[1].targetId, chain[0], 'the next level reports to its own caller')
+    assert.equal(sent[2].targetId, chain[1])
+    // A summoned expert publishes an intermediate result upward: it lands on
+    // the caller's worker row, where the live plate shows it immediately.
+    const checkpoint = JSON.parse(await tool.execute({
+      action: 'work',
+      id: 'seed-frontend',
+      artifact: 'ASCII-набросок: [Шапка] [Карточка] [Кнопка]',
+    }, contextFor(chain[0])))
+    assert.equal(checkpoint.ok, true)
+    assert.equal(checkpoint.checkpoint, true)
+    const rootWorker = roles.workers(rootId).find((worker) => worker.agentId === chain[0])
+    assert.match(rootWorker.artifact, /ASCII-набросок/u, 'the artifact reaches the caller worker row')
+    assert.equal(roles.workers(chain[0]).some((worker) => worker.agentId === undefined), false, 'the checkpoint does not add a self-worker to the child session')
   })
 
   await test('state survives a reload from disk', () => {

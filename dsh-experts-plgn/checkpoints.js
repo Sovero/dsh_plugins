@@ -122,7 +122,7 @@ export function cleanArtifact(value) {
 export function checkpointInstruction(spec, options = {}) {
   const body = clean(spec, CHECKPOINT_SPEC_MAX_CHARS) || FALLBACK
   if (options.summoned === true) {
-    return `Intermediate result of your specialty: ${body} Start your final report with a compact block headed "Промежуточный итог:" carrying that artifact (up to ${CHECKPOINT_MAX_CHARS} characters); do not paste full code or long documents.`
+    return `Intermediate result of your specialty: ${body} While working, publish the compact artifact upward through the \`experts\` tool action \`work\` with your own expert id and \`artifact\` (up to ${CHECKPOINT_MAX_CHARS} characters), no \`agent\`: do it right after the first meaningful step and update it when the picture changes, so the caller's executor plate shows your progress. Start your final report with a compact block headed "Промежуточный итог:" carrying the same artifact; do not paste full code or long documents.`
   }
   if (options.group === true) {
     return `Intermediate result of the team: ${body} While working, publish your own compact checkpoint through the \`experts\` tool action \`work\` (your member id, \`artifact\` up to ${CHECKPOINT_MAX_CHARS} characters) after the first meaningful step and when the picture changes; for a summoned member ask for the same small artifact in the brief and fold it into your summary.`
