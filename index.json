@@ -371,13 +371,16 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1791293060,
+          "version": "1.1.0",
+          "publishTimestamp": 1797846312,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "b7d95b741fbfef760bfdcdb26001cf4c5738c28b",
+            "commit": "075c083439e8b43f4daa4917cbd8c96d3426e88c",
             "path": "dsh-restart-buttons"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
           }
         }
       ],
