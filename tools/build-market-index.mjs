@@ -26,7 +26,7 @@ const OUT = join(ROOT, 'index.json')
 const CATEGORIES = {
   experts: { title: { en: 'Experts', ru: 'Эксперты' } },
   themes: { title: { en: 'Themes', ru: 'Темы' } },
-  media: { title: { en: 'Camera & Voice', ru: 'Камера и голос' } },
+  media: { title: { en: 'Camera', ru: 'Камера' } },
   language: { title: { en: 'Language', ru: 'Язык' } },
   interface: { title: { en: 'Interface', ru: 'Интерфейс' } },
   tools: { title: { en: 'Tools', ru: 'Инструменты' } },
@@ -107,24 +107,6 @@ const PLUGINS = [
     },
   },
   {
-    dir: 'dsh-client-voice-eternia',
-    category: 'media',
-    title: { en: 'Eternia Voice Input', ru: 'Голосовой ввод Eternia' },
-    description: {
-      en: 'Voice input for DSH: microphone button, Russian speech recognition, text inserted at the caret, conversation mode with spoken replies.',
-      ru: 'Голосовой ввод для DSH: кнопка микрофона, распознавание русской речи, вставка текста в позицию курсора, режим разговора с озвучиванием ответов.',
-    },
-  },
-  {
-    dir: 'dsh-russian-locale',
-    category: 'language',
-    title: { en: 'Russian Locale', ru: 'Русский язык' },
-    description: {
-      en: 'Russian language pack for DSH: adds the Russian language and Russian dictionaries for installed plugins.',
-      ru: 'Русский языковой пакет DSH: добавляет язык «Русский» и русские словари для установленных плагинов.',
-    },
-  },
-  {
     dir: 'dsh-restart-buttons',
     category: 'interface',
     title: { en: 'Restart Buttons', ru: 'Кнопки перезапуска' },
@@ -167,7 +149,8 @@ function git(args) {
 }
 
 function iconDataUrl(dir) {
-  const path = join(ROOT, dir, 'icon.svg')
+  const own = join(ROOT, dir, 'icon.svg')
+  const path = existsSync(own) ? own : join(ROOT, 'tools', 'market-icons', `${dir}.svg`)
   if (!existsSync(path)) return undefined
   const bytes = readFileSync(path)
   if (bytes.length === 0 || bytes.length > 32 * 1024) return undefined
@@ -232,8 +215,8 @@ function build() {
     format: 1,
     title: { en: 'Sovero DSH Plugins', ru: 'Плагины Sovero для DSH' },
     description: {
-      en: 'Plugins by Sovero: experts, themes, camera and voice, Russian locale and developer tools for DeepSeek Harness.',
-      ru: 'Плагины Sovero: эксперты, темы, камера и голос, русский язык и инструменты разработчика для DeepSeek Harness.',
+      en: 'Plugins by Sovero: experts, themes, live camera, tools and developer utilities for DeepSeek Harness.',
+      ru: 'Плагины Sovero: эксперты, темы, живая камера, инструменты и утилиты разработчика для DeepSeek Harness.',
     },
     metadata: { categories: Object.fromEntries(Object.entries(CATEGORIES).map(([id, value]) => [id, { title: value.title }])) },
     plugins,

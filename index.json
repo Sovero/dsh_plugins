@@ -5,8 +5,8 @@
     "ru": "Плагины Sovero для DSH"
   },
   "description": {
-    "en": "Plugins by Sovero: experts, themes, camera and voice, Russian locale and developer tools for DeepSeek Harness.",
-    "ru": "Плагины Sovero: эксперты, темы, камера и голос, русский язык и инструменты разработчика для DeepSeek Harness."
+    "en": "Plugins by Sovero: experts, themes, live camera, tools and developer utilities for DeepSeek Harness.",
+    "ru": "Плагины Sovero: эксперты, темы, живая камера, инструменты и утилиты разработчика для DeepSeek Harness."
   },
   "metadata": {
     "categories": {
@@ -24,8 +24,8 @@
       },
       "media": {
         "title": {
-          "en": "Camera & Voice",
-          "ru": "Камера и голос"
+          "en": "Camera",
+          "ru": "Камера"
         }
       },
       "language": {
@@ -217,7 +217,8 @@
             "path": "dsh-ocean-theme"
           }
         }
-      ]
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik9jZWFuIHRoZW1lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ib2NlYW4tc2VhIiB4MT0iNiIgeTE9IjYiIHgyPSIzMCIgeTI9IjMxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMwRTc0OTAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUQ0RUQ4Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHJ4PSI4IiBmaWxsPSJ1cmwoI29jZWFuLXNlYSkiLz4KICA8cGF0aCBkPSJNMyAyM2MzLjItMyA2LjQtMyA5LjYgMHM2LjQgMyA5LjYgMCA2LjQtMyA5LjYgMHY0YTYgNiAwIDAgMS02IDZoLTE4YTUgNSAwIDAgMS01LTV6IiBmaWxsPSIjMDgyRjQ5IiBmaWxsLW9wYWNpdHk9IjAuNTUiLz4KICA8cGF0aCBkPSJNNCAyMi41YzMuMi0zIDYuNC0zIDkuNiAwczYuNCAzIDkuNiAwIDYuNC0zIDkuNiAwIiBzdHJva2U9IiNBNUU4RjciIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTE0LjUgMTUuNGMyLjUtMi4zIDYuNi0yLjMgOS4xIDAtMi41IDIuMy02LjYgMi4zLTkuMSAweiIgZmlsbD0iI0ZGRDM3QSIvPgogIDxwYXRoIGQ9Ik0yMy41IDE1LjQgMjcgMTIuNnY1LjZ6IiBmaWxsPSIjRkZEMzdBIi8+CiAgPGNpcmNsZSBjeD0iMTcuMiIgY3k9IjE0LjUiIHI9IjAuOTUiIGZpbGw9IiMwQjNCNTIiLz4KICA8Y2lyY2xlIGN4PSIxMS41IiBjeT0iMTEuNiIgcj0iMSIgZmlsbD0iI0E1RThGNyIgZmlsbC1vcGFjaXR5PSIwLjgiLz4KPC9zdmc+Cg=="
     },
     {
       "name": "dsh-veil-of-ulgard",
@@ -256,7 +257,8 @@
             "path": "dsh-veil-of-ulgard"
           }
         }
-      ]
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlZlaWwgb2YgVWxnYXJkIHRoZW1lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0idWxnYXJkLXNreSIgeDE9IjE4IiB5MT0iMyIgeDI9IjE4IiB5Mj0iMzMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzI0MUMzQSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwRDBCMTYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIzMCIgaGVpZ2h0PSIzMCIgcng9IjgiIGZpbGw9InVybCgjdWxnYXJkLXNreSkiLz4KICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjE1IiByPSI2LjYiIGZpbGw9IiNFOUUyQzQiLz4KICA8Y2lyY2xlIGN4PSIyMS4yIiBjeT0iMTMuMiIgcj0iNS44IiBmaWxsPSIjMUIxNTMwIi8+CiAgPGNpcmNsZSBjeD0iMTAiIGN5PSI5IiByPSIwLjgiIGZpbGw9IiNFOUM0NkEiLz4KICA8Y2lyY2xlIGN4PSIyOCIgY3k9IjEyLjUiIHI9IjAuNyIgZmlsbD0iI0U5RTJDNCIgZmlsbC1vcGFjaXR5PSIwLjgiLz4KICA8cGF0aCBkPSJNNiAzMVYyMmwyLjUgMi4yVjE5bDIgMi40IDEtMyAxLjIgMyAyLjItMi4ydjZsMi40LTMuNHY1bDIuNC0yLjZWMzF6IiBmaWxsPSIjMDkwNzExIi8+CiAgPHBhdGggZD0iTTIxIDMxdi01LjZsMi0xLjh2M2wxLjgtMi40djRsMi0yLjJWMzF6IiBmaWxsPSIjMDkwNzExIi8+CiAgPGNpcmNsZSBjeD0iMTYuNCIgY3k9IjI1IiByPSIwLjgiIGZpbGw9IiNFOUM0NkEiLz4KICA8Y2lyY2xlIGN4PSIxMC4yIiBjeT0iMjQiIHI9IjAuNjUiIGZpbGw9IiNFOUM0NkEiLz4KICA8Y2lyY2xlIGN4PSIyNC41IiBjeT0iMjciIHI9IjAuNjUiIGZpbGw9IiNFOUM0NkEiLz4KPC9zdmc+Cg=="
     },
     {
       "name": "dsh-poslanik-deep-space",
@@ -295,7 +297,8 @@
             "path": "dsh-poslanik-deep-space"
           }
         }
-      ]
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkRlZXAgc3BhY2UgdGhlbWUiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJzcGFjZS1iZyIgeDE9IjQiIHkxPSI0IiB4Mj0iMzIiIHkyPSIzMiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMUIxRjRCIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3MDgxNiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic3BhY2UtcGxhbmV0IiB4MT0iMTIiIHkxPSIxMiIgeDI9IjI2IiB5Mj0iMjciIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iI0I2QTZGRiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1QjRCREIiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIzMCIgaGVpZ2h0PSIzMCIgcng9IjgiIGZpbGw9InVybCgjc3BhY2UtYmcpIi8+CiAgPGNpcmNsZSBjeD0iOC41IiBjeT0iMTAiIHI9IjAuOSIgZmlsbD0iI0ZGRkZGRiIvPgogIDxjaXJjbGUgY3g9IjEzIiBjeT0iNi43IiByPSIwLjY1IiBmaWxsPSIjQzRCNUZEIi8+CiAgPGNpcmNsZSBjeD0iMjciIGN5PSI4LjgiIHI9IjEiIGZpbGw9IiNGREU2OEEiLz4KICA8Y2lyY2xlIGN4PSIyOS41IiBjeT0iMTQiIHI9IjAuNiIgZmlsbD0iI0ZGRkZGRiIvPgogIDxjaXJjbGUgY3g9IjgiIGN5PSIyMSIgcj0iMC43IiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuOCIvPgogIDxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjciIGZpbGw9InVybCgjc3BhY2UtcGxhbmV0KSIvPgogIDxlbGxpcHNlIGN4PSIyMCIgY3k9IjIwIiByeD0iMTEuMiIgcnk9IjMuMiIgdHJhbnNmb3JtPSJyb3RhdGUoLTIyIDIwIDIwKSIgc3Ryb2tlPSIjRkRFNjhBIiBzdHJva2Utd2lkdGg9IjEuNSIvPgogIDxwYXRoIGQ9Ik0xNyAxNy44YzEuNiAxLjUgNC40IDEuOSA2LjQuOCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utb3BhY2l0eT0iMC4zNSIgc3Ryb2tlLXdpZHRoPSIxLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K"
     },
     {
       "name": "dsh-theme-claude-code",
@@ -383,88 +386,6 @@
       "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkNhbWVyYSBsaXZlIj4NCiAgPGRlZnM+DQogICAgPGxpbmVhckdyYWRpZW50IGlkPSJjYW1Cb2R5IiB4MT0iNSIgeTE9IjkiIHgyPSIzMSIgeTI9IjI5IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+DQogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMkY5RDhCIi8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzNTY4QzgiLz4NCiAgICA8L2xpbmVhckdyYWRpZW50Pg0KICAgIDxtYXNrIGlkPSJsZW5zQ3V0Ij4NCiAgICAgIDxyZWN0IHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgZmlsbD0iI2ZmZiIvPg0KICAgICAgPGNpcmNsZSBjeD0iMTQuNSIgY3k9IjE5LjUiIHI9IjUuNiIgZmlsbD0iIzAwMCIvPg0KICAgIDwvbWFzaz4NCiAgPC9kZWZzPg0KICA8ZyBtYXNrPSJ1cmwoI2xlbnNDdXQpIj4NCiAgICA8cmVjdCB4PSI0LjUiIHk9IjkiIHdpZHRoPSIyMCIgaGVpZ2h0PSIxNi41IiByeD0iNC41IiBmaWxsPSJ1cmwoI2NhbUJvZHkpIi8+DQogICAgPHBhdGggZD0iTTIyLjcgMTUuOCAzMC41IDExLjJ2MTUuNGwtNy44LTQuNHoiIGZpbGw9InVybCgjY2FtQm9keSkiLz4NCiAgPC9nPg0KICA8Y2lyY2xlIGN4PSIxNC41IiBjeT0iMTkuNSIgcj0iNS40IiBzdHJva2U9InVybCgjY2FtQm9keSkiIHN0cm9rZS13aWR0aD0iMi4zIi8+DQogIDxjaXJjbGUgY3g9IjI2LjgiIGN5PSIxMC40IiByPSIzLjMiIGZpbGw9IiM0RUQ0QTQiLz4NCjwvc3ZnPg0K"
     },
     {
-      "name": "dsh-client-voice-eternia",
-      "title": {
-        "en": "Eternia Voice Input",
-        "ru": "Голосовой ввод Eternia"
-      },
-      "description": {
-        "en": "Voice input for DSH: microphone button, Russian speech recognition, text inserted at the caret, conversation mode with spoken replies.",
-        "ru": "Голосовой ввод для DSH: кнопка микрофона, распознавание русской речи, вставка текста в позицию курсора, режим разговора с озвучиванием ответов."
-      },
-      "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-client-voice-eternia",
-      "repository": {
-        "url": "https://github.com/Sovero/dsh_plugins",
-        "directory": "dsh-client-voice-eternia"
-      },
-      "metadata": {
-        "category": "media",
-        "keywords": [
-          "dsh",
-          "deepseek-harness",
-          "dsh-plugin",
-          "voice",
-          "speech-to-text",
-          "asr",
-          "tts",
-          "russian",
-          "heman"
-        ]
-      },
-      "versions": [
-        {
-          "version": "0.2.1",
-          "publishTimestamp": 1791215021,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "bbfa26ba91d90a193255190a8f50e63a25498978",
-            "path": "dsh-client-voice-eternia"
-          }
-        }
-      ]
-    },
-    {
-      "name": "dsh-russian-locale",
-      "title": {
-        "en": "Russian Locale",
-        "ru": "Русский язык"
-      },
-      "description": {
-        "en": "Russian language pack for DSH: adds the Russian language and Russian dictionaries for installed plugins.",
-        "ru": "Русский языковой пакет DSH: добавляет язык «Русский» и русские словари для установленных плагинов."
-      },
-      "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-russian-locale",
-      "repository": {
-        "url": "https://github.com/Sovero/dsh_plugins",
-        "directory": "dsh-russian-locale"
-      },
-      "metadata": {
-        "category": "language",
-        "keywords": [
-          "dsh",
-          "dsh-plugin",
-          "locale",
-          "i18n",
-          "russian"
-        ]
-      },
-      "versions": [
-        {
-          "version": "1.0.0",
-          "publishTimestamp": 1796673932,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "10ce3c0bf55806b0de85b457d6375566345e6f69",
-            "path": "dsh-russian-locale"
-          }
-        }
-      ]
-    },
-    {
       "name": "dsh-restart-buttons",
       "title": {
         "en": "Restart Buttons",
@@ -502,7 +423,8 @@
             "path": "dsh-restart-buttons"
           }
         }
-      ]
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJlc3RhcnQgYnV0dG9ucyI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJlc3RhcnQtYmciIHgxPSI0IiB5MT0iNCIgeDI9IjMyIiB5Mj0iMzIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzI2MzI0RCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxMzFBMkIiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIzMCIgaGVpZ2h0PSIzMCIgcng9IjgiIGZpbGw9InVybCgjcmVzdGFydC1iZykiLz4KICA8cGF0aCBkPSJNMTAuNSAxNi4yYTcuOCA3LjggMCAwIDEgMTIuOC00LjQiIHN0cm9rZT0iIzVFRUFENCIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0yMy44IDguMXY0LjZoLTQuNiIgc3Ryb2tlPSIjNUVFQUQ0IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIi8+CiAgPHBhdGggZD0iTTI1LjUgMTkuOGE3LjggNy44IDAgMCAxLTEyLjggNC40IiBzdHJva2U9IiM5M0M1RkQiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNMTIuMiAyNy45di00LjZoNC42IiBzdHJva2U9IiM5M0M1RkQiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiLz4KICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjE4IiByPSIyLjEiIGZpbGw9IiNFMkU4RjAiLz4KPC9zdmc+Cg=="
     },
     {
       "name": "dsh-token-economizer",
@@ -541,7 +463,8 @@
             "path": "dsh-token-economizer"
           }
         }
-      ]
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlRva2VuIGVjb25vbWl6ZXIiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ0b2tlbi1iZyIgeDE9IjQiIHkxPSI0IiB4Mj0iMzIiIHkyPSIzMiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMUYzQjJGIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBGMUYxQSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjMwIiBoZWlnaHQ9IjMwIiByeD0iOCIgZmlsbD0idXJsKCN0b2tlbi1iZykiLz4KICA8ZWxsaXBzZSBjeD0iMTcuNSIgY3k9IjIzIiByeD0iMTAuMiIgcnk9IjMuNCIgZmlsbD0iI0I3NzkxRiIvPgogIDxlbGxpcHNlIGN4PSIxNy41IiBjeT0iMjEuMiIgcng9IjEwLjIiIHJ5PSIzLjQiIGZpbGw9IiNGNkM0NTMiLz4KICA8ZWxsaXBzZSBjeD0iMTcuNSIgY3k9IjE4IiByeD0iMTAuMiIgcnk9IjMuNCIgZmlsbD0iI0I3NzkxRiIvPgogIDxlbGxpcHNlIGN4PSIxNy41IiBjeT0iMTYuMiIgcng9IjEwLjIiIHJ5PSIzLjQiIGZpbGw9IiNGRkUwOEEiLz4KICA8cGF0aCBkPSJNMTcuNSAxMS44YzIuMy0uMiA0IDEgNC4yIDIuNCIgc3Ryb2tlPSIjODZFRkFDIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTIyLjcgMTIuMWwtMS4xIDIuNS0yLjQtMS4yIiBzdHJva2U9IiM4NkVGQUMiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiLz4KICA8cGF0aCBkPSJNMjYuMiAyMS41IDI5IDE4Ljd2Ni4xaC02LjF6IiBmaWxsPSIjODZFRkFDIiBmaWxsLW9wYWNpdHk9IjAuOSIvPgo8L3N2Zz4K"
     },
     {
       "name": "dsh-deft-mcp",
@@ -581,7 +504,8 @@
             "path": "dsh-deft-mcp"
           }
         }
-      ]
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkRlZnQgVUkgc2tpbGxzIE1DUCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImRlZnQtYmciIHgxPSI0IiB5MT0iNCIgeDI9IjMyIiB5Mj0iMzIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzdDM0FFRCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNEQjI3NzciLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIzMCIgaGVpZ2h0PSIzMCIgcng9IjgiIGZpbGw9InVybCgjZGVmdC1iZykiLz4KICA8cmVjdCB4PSI4IiB5PSI4LjUiIHdpZHRoPSIxNyIgaGVpZ2h0PSIxMyIgcng9IjIuNCIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjk0Ii8+CiAgPHJlY3QgeD0iMTAuMyIgeT0iMTAuOCIgd2lkdGg9IjEyLjQiIGhlaWdodD0iOC40IiByeD0iMS4yIiBmaWxsPSIjRURFOUZFIi8+CiAgPGNpcmNsZSBjeD0iMTMuOCIgY3k9IjE0IiByPSIxLjIiIGZpbGw9IiNGNDcyQjYiLz4KICA8cGF0aCBkPSJtMTIgMTcuNyAzLjItMi43IDIuMiAxLjkgMi40LTIuMiAyLjcgM3oiIGZpbGw9IiM4QjVDRjYiLz4KICA8cGF0aCBkPSJtMTguOCAxNy4yIDYuMiA1LjcuOC00LjEgNC4xIDEuMS00LjItNS4yeiIgZmlsbD0iI0ZGRTA4QSIgc3Ryb2tlPSIjNUIyMUI2IiBzdHJva2Utd2lkdGg9IjAuOSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K"
     },
     {
       "name": "dsh_devbench",
@@ -622,7 +546,8 @@
             "path": "dsh-devbench"
           }
         }
-      ]
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkRldmVsb3BlciBiZW5jaCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJlbmNoLWJnIiB4MT0iNCIgeTE9IjQiIHgyPSIzMiIgeTI9IjMyIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMxNjMyNEEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEIxNjIyIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHJ4PSI4IiBmaWxsPSJ1cmwoI2JlbmNoLWJnKSIvPgogIDxwYXRoIGQ9Ik0xMi41IDExLjIgNi42IDE4bDUuOSA2LjgiIHN0cm9rZT0iIzVFRUFENCIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0yMy41IDExLjIgMjkuNCAxOGwtNS45IDYuOCIgc3Ryb2tlPSIjNUVFQUQ0IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHBhdGggZD0ibTIwLjQgOS44LTQuOCAxNi40IiBzdHJva2U9IiNGQUNDMTUiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSI3LjIiIGN5PSI3IiByPSIxLjEiIGZpbGw9IiNGNDcyQjYiLz4KICA8Y2lyY2xlIGN4PSIxMC42IiBjeT0iNyIgcj0iMS4xIiBmaWxsPSIjRkFDQzE1Ii8+CiAgPGNpcmNsZSBjeD0iMTQiIGN5PSI3IiByPSIxLjEiIGZpbGw9IiM1RUVBRDQiLz4KPC9zdmc+Cg=="
     }
   ]
 }

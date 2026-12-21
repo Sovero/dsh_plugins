@@ -1,0 +1,14 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Restart buttons">
+  <defs>
+    <linearGradient id="restart-bg" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#26324D"/>
+      <stop offset="1" stop-color="#131A2B"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="30" height="30" rx="8" fill="url(#restart-bg)"/>
+  <path d="M10.5 16.2a7.8 7.8 0 0 1 12.8-4.4" stroke="#5EEAD4" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M23.8 8.1v4.6h-4.6" stroke="#5EEAD4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M25.5 19.8a7.8 7.8 0 0 1-12.8 4.4" stroke="#93C5FD" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M12.2 27.9v-4.6h4.6" stroke="#93C5FD" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="18" cy="18" r="2.1" fill="#E2E8F0"/>
+</svg>

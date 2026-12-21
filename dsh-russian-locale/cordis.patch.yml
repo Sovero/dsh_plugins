@@ -1,5 +1,0 @@
-# Вставка бандла: плагин подключается штатной установкой (dsh plugin add / plugin_manager).
-- insert:
-    - id: dsh-russian-locale
-      name: dsh-russian-locale
-      config: {}

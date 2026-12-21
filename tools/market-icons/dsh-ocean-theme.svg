@@ -1,0 +1,15 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ocean theme">
+  <defs>
+    <linearGradient id="ocean-sea" x1="6" y1="6" x2="30" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0E7490"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="30" height="30" rx="8" fill="url(#ocean-sea)"/>
+  <path d="M3 23c3.2-3 6.4-3 9.6 0s6.4 3 9.6 0 6.4-3 9.6 0v4a6 6 0 0 1-6 6h-18a5 5 0 0 1-5-5z" fill="#082F49" fill-opacity="0.55"/>
+  <path d="M4 22.5c3.2-3 6.4-3 9.6 0s6.4 3 9.6 0 6.4-3 9.6 0" stroke="#A5E8F7" stroke-width="2" stroke-linecap="round"/>
+  <path d="M14.5 15.4c2.5-2.3 6.6-2.3 9.1 0-2.5 2.3-6.6 2.3-9.1 0z" fill="#FFD37A"/>
+  <path d="M23.5 15.4 27 12.6v5.6z" fill="#FFD37A"/>
+  <circle cx="17.2" cy="14.5" r="0.95" fill="#0B3B52"/>
+  <circle cx="11.5" cy="11.6" r="1" fill="#A5E8F7" fill-opacity="0.8"/>
+</svg>

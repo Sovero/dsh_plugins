@@ -8,14 +8,12 @@
 | --- | --- | --- |
 | [`dsh-poslanik-deep-space`](dsh-poslanik-deep-space) | Тема «Глубокий космос»: звёзды, туманности, карлики, солнца, чёрные дыры, планеты, корабли со шлейфами, кометы, метеоры. Движение мыши вносит электромагнитное возмущение пространства. Панель настроек двуязычная. | 1.4.0 |
 | [`dsh-ocean-theme`](dsh-ocean-theme) | Тема «Океан»: косяки мелкой рыбы, киты, акулы, медузы, кельп, кораллы и затонувший корабль на дне. Движение мыши расходится по воде рябью. Тёмная и светлая схемы. | 1.0.1 |
-| [`dsh-client-voice-eternia`](dsh-client-voice-eternia) | Голосовой ввод «Голос Этернии»: две кнопки на панели ввода — микрофон для диктовки и кнопка разговора для беседы голосом. Распознавание русской речи, отправка фраз без Enter, озвучка ответа локальным голосом, гистограмма голоса. Три языка интерфейса. | 0.2.1 |
 | [`dsh-restart-buttons`](dsh-restart-buttons) | Кнопки «перезагрузка» в подвале боковой панели: перезагрузка интерфейса и полный перезапуск DSH Desktop на Windows через отвязанный воркер. Двухшаговое подтверждение, четырёхсторонний забор безопасности, двуязычные подписи. | 1.0.0 |
 | [`dsh-veil-of-ulgard`](dsh-veil-of-ulgard) | Тема «Покров Ульгарда»: ночь над мёртвым городом — башни в три плана, луна за покровом, мгла, вороны и пепел. Живой фонарь искателя идёт за курсором, разгоняет тьму, и пепел в его свету разгорается. Выразительная луна с кратерами, свет в окнах, слои мрака. Своя панель настроек в левой колонке, русский и английский. Тёмная и светлая схемы. | 1.3.0 |
 | [`dsh-theme-claude-code`](dsh-theme-claude-code) | Тема «Claude Code»: тёплый графит вместо синевато-серого, коралловый акцент `#d97757`, светлая схема цвета слоновой кости и код-блоки в палитре терминала Claude Dark. Слой токенов — следует настройке «Светлая / Тёмная / Системная», переключатель в «Настройках → Общие», русский и английский. Показывает активную схему и системную. | 1.0.2 |
 | [`dsh-sovero-themes`](dsh-sovero-themes) | Панель «Темы от Sovero» в левом меню: все темы Sovero в одном месте — строка «Сейчас: <тема>» отвечает, что включено, переключатель на карточке применяет выбранную тему и гасит остальные, недостающие темы ставятся из репозитория, отдельная карточка со своим переключателем возвращает штатное оформление. | 1.0.5 |
 | [`dsh-experts-plgn`](dsh-experts-plgn) | «Эксперты»: 44 русских role prompt’а и 8 команд — разработка, 1С, аналитика, дизайн, QA, платформа, архитектура/управление ИТ и разработка игр для ПК и мобильных. Кнопка «ЭКСПЕРТЫ» слева от выбора модели назначает роль диалогу, в настройках роли включаются и отключаются. В меню роли две вкладки — «Эксперты» и «Команды». Если задача вне направления роли, эксперт вызывает `delegate`: архитектор или продакт-менеджер назначает узкого специалиста, а поле роли переключается автоматически. Если подходящего эксперта нет, плагин предлагает создать его с подтверждением. Переключатели на карточках включают экспертов и команды; включение команды включает её участников. Портреты фильтруются по полу, 8 команд, 48 групповых иконок, генерация описания нейросетью. | 1.9.0 |
 | [`dsh-deft-mcp`](dsh-deft-mcp) | MCP-каталог UI-навыков Deft для DSH: `search_skills`, `get_skill`, `list_topics`, `browse_topic`; бесплатный read-only эндпоинт `usedeft.dev/mcp`. Эксперты обращаются к нему по контексту UI/UX/дизайна и читают SKILL.md перед решением. | 1.0.0 |
-| [`dsh-russian-locale`](dsh-russian-locale) | Русский языковой пакет: пункт «Русский» в списке языков и русские словари маркета, памяти, контекста и других плагинов. | 1.0.0 |
 | [`dsh-token-economizer`](dsh-token-economizer) | Контроль токенных затрат: механизмы учатся на прошлых сессиях и подсказывают, где сократить контекст. | 0.1.0 |
 | [`dsh-camera-live`](dsh-camera-live) | «Камера в сессию»: кадры с камеры ПК или смартфона через локальную ссылку или QR, живой предпросмотр в DSH, зум камеры щипком, вопрос о кадре, автоанализ по интервалу и инструмент `camera_live`; интерфейс на русском, английском и китайском. | 0.3.0 |
 
@@ -34,13 +32,11 @@
 ```bash
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-poslanik-deep-space
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-ocean-theme
-dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-client-voice-eternia
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-restart-buttons
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-veil-of-ulgard
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-theme-claude-code
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-sovero-themes
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-experts-plgn
-dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-russian-locale
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-token-economizer
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-camera-live
 ```
@@ -54,7 +50,6 @@ dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-camera-live
 ```bash
 dsh plugin --profile web add /absolute/path/to/dsh-poslanik-deep-space
 dsh plugin --profile web add /absolute/path/to/dsh-ocean-theme
-dsh plugin --profile web add /absolute/path/to/dsh-client-voice-eternia
 dsh plugin --profile web add /absolute/path/to/dsh-restart-buttons
 dsh plugin --profile web add /absolute/path/to/dsh-veil-of-ulgard
 dsh plugin --profile web add /absolute/path/to/dsh-theme-claude-code

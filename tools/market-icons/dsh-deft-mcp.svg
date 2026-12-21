@@ -1,0 +1,14 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Deft UI skills MCP">
+  <defs>
+    <linearGradient id="deft-bg" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#DB2777"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="30" height="30" rx="8" fill="url(#deft-bg)"/>
+  <rect x="8" y="8.5" width="17" height="13" rx="2.4" fill="#FFFFFF" fill-opacity="0.94"/>
+  <rect x="10.3" y="10.8" width="12.4" height="8.4" rx="1.2" fill="#EDE9FE"/>
+  <circle cx="13.8" cy="14" r="1.2" fill="#F472B6"/>
+  <path d="m12 17.7 3.2-2.7 2.2 1.9 2.4-2.2 2.7 3z" fill="#8B5CF6"/>
+  <path d="m18.8 17.2 6.2 5.7.8-4.1 4.1 1.1-4.2-5.2z" fill="#FFE08A" stroke="#5B21B6" stroke-width="0.9" stroke-linejoin="round"/>
+</svg>

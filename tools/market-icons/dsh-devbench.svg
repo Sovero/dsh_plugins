@@ -1,0 +1,15 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Developer bench">
+  <defs>
+    <linearGradient id="bench-bg" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16324A"/>
+      <stop offset="1" stop-color="#0B1622"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="30" height="30" rx="8" fill="url(#bench-bg)"/>
+  <path d="M12.5 11.2 6.6 18l5.9 6.8" stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M23.5 11.2 29.4 18l-5.9 6.8" stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m20.4 9.8-4.8 16.4" stroke="#FACC15" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="7.2" cy="7" r="1.1" fill="#F472B6"/>
+  <circle cx="10.6" cy="7" r="1.1" fill="#FACC15"/>
+  <circle cx="14" cy="7" r="1.1" fill="#5EEAD4"/>
+</svg>
