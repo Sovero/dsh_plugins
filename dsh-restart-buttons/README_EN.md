@@ -1,44 +1,48 @@
 # Restart buttons for DSH Desktop
 
-Two buttons in the DSH Web GUI sidebar foot: reload the interface, or fully
-relaunch DSH Desktop on Windows.
+Two buttons in the DSH Desktop sidebar foot: reload the interface, or fully
+relaunch the application on Windows.
 
 | Button | Behaviour |
 | --- | --- |
-| **Reload DSH** | `window.location.reload()` — reloads the page and reconnects. Applies client-plugin changes and rebuilds the UI. No host involvement, no confirmation, non-destructive. |
-| **Restart app** | Quits and relaunches DSH Desktop through a durable detached helper. Two-step inline confirmation: the first click arms the button for 5 seconds and changes its label, the second click fires. |
+| **Reload DSH** (RU «Обновить», 中文 «重新加载 DSH») | `window.location.reload()` — reloads the interface and reconnects to the session. No host involvement, no confirmation. |
+| **Restart app** (RU «Перезапуск», 中文 «重启应用») | The first click arms the button for 5 seconds («Точно перезапустить?»); the second click sends the request. A detached worker quits DSH Desktop and starts it again. |
+
+Labels and tooltips go through the DSH locale: Russian, English and Chinese
+dictionaries; switching the language updates the buttons without a page reload.
 
 ## Where they live
 
 Both buttons register into the root-scoped list slot **`sidebar.footer.action`**
-with id `dsh-restart-buttons` and `order: 100`, so they render beside the
-shipped Cordis badge (`cordis-panel`, order 0) in the sidebar foot — directly
-above the settings area holding the account / "⋯ More" row.
+with id `dsh-restart-buttons`, `order: 100` and `locale: 'restart-buttons'` —
+beside the shipped Cordis badge above the settings area.
 
-The slot's owner props are `{ wide: boolean }`; when the sidebar collapses to
-its 56px rail (`wide: false`) the buttons render their glyphs only.
+The slot owner passes `{ wide: boolean }`. In the wide sidebar the buttons sit
+in a row with labels; in the collapsed 56px rail (`wide: false`) they show only
+glyphs and stack vertically so they fit inside the rail.
 
 ## Install
 
-From this repository (the subpath to the plugin folder is given):
+From the DSH Desktop UI (verified on 0.3.0-rc.4):
+
+- **Plugins → Plugin Market** → “Restart buttons” → **Install**;
+- or **Plugins → Add plugin** and point at the local `dsh-restart-buttons`
+  folder.
+
+From the DSH command line:
 
 ```bash
-dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-restart-buttons
+dsh plugin --profile desktop add github:Sovero/dsh_plugins#path:dsh-restart-buttons
+dsh plugin --profile desktop add C:\path\to\dsh-restart-buttons
 ```
 
-Restart DSH Desktop afterwards: the host composes the profile configuration at
-startup. To remove it: `dsh plugin --profile web remove dsh-restart-buttons`.
-
-If your DSH version does not support the subpath, unpack the release archive and
-install from a local path:
-
-```bash
-dsh plugin --profile web add /absolute/path/to/dsh-restart-buttons
-```
+Remove with `dsh plugin --profile desktop remove dsh-restart-buttons` or the
+plugin page. DSH 0.3 applies an installation through live recomposition; a DSH
+restart is only needed on versions without live plugin application.
 
 ## HTTP API
 
-Both routes are served by the DSH host web server on the GUI port.
+Both routes are served by the desktop host web server on its current port.
 
 ### `GET /dsh-restart-buttons/status`
 
@@ -48,28 +52,37 @@ Read-only capability probe. Loopback-fenced, but does not require POST.
 {
   "ok": true,
   "plugin": "dsh-restart-buttons",
-  "version": "1.0.0",
-  "port": 19387,
+  "version": "1.1.0",
+  "port": 64700,
+  "platform": "win32",
   "electron": true,
+  "desktop": true,
   "appExecutable": "C:\\...\\DeepSeek Harness.exe",
-  "parentPid": 19252,
-  "restartEnabled": true
+  "parentPid": 65028,
+  "restartEnabled": true,
+  "lastRestart": null
 }
 ```
 
-`403 {"ok": false, "error": "forbidden"}` when the request is not a trusted
-loopback same-origin request.
+`restartEnabled` is true only for a DSH desktop host on Windows with a known
+web-server port. `lastRestart` is the last schedule accepted by this host
+process (`id`, `logPath`, `delaySeconds`, `scheduledAt`, `port`, `targetPid`,
+`hostPid`) or `null`. `403 {"ok": false, "error": "forbidden"}` is returned for
+a request that is not a trusted same-origin loopback request.
 
 ### `POST /dsh-restart-buttons/restart`
 
-Schedules a full relaunch and answers **before** any process is touched.
+Schedules a full relaunch and answers **before** any process is touched. The
+request body is unused.
 
 | Status | Body | Meaning |
 | --- | --- | --- |
-| 200 | `{ ok, id, logPath, delaySeconds }` | Scheduled. The worker is already spawned. |
+| 200 | `{ ok, id, logPath, delaySeconds, scheduledAt }` | Scheduled; the worker is already spawned. |
 | 403 | `{ ok: false, error: "forbidden" }` | Not a trusted loopback same-origin POST. |
-| 409 | `{ ok: false, error: "not-desktop" }` | Not running under the Electron shell. |
+| 409 | `{ ok: false, error: "not-desktop" }` | Not a DSH desktop host (for example plain `dsh web`). |
 | 409 | `{ ok: false, error: "unsupported-platform" }` | Not Windows. |
+| 409 | `{ ok: false, error: "already-scheduled", lastRestart }` | A restart is already being scheduled; no second worker is created. |
+| 500 | `{ ok: false, error: "port-unavailable" }` | The host did not report its web-server port. |
 | 500 | `{ ok: false, error: "schedule-failed" \| "internal" }` | The worker could not be spawned. |
 
 ## Security
@@ -77,51 +90,72 @@ Schedules a full relaunch and answers **before** any process is touched.
 The restart route can terminate the application, so it is fenced on four
 independent markers before anything happens:
 
-1. **Loopback socket peer** — RFC 5735 127/8, `::1`, and IPv4-mapped
-   `::ffff:127/8`. The socket address is authoritative; `X-Forwarded-For` is
-   never trusted.
+1. **Loopback socket peer** — 127/8, `::1`, and IPv4-mapped `::ffff:127/8`. The
+   socket address is authoritative; `X-Forwarded-For` is never trusted.
 2. **Loopback `Host` header** — `localhost`, `[::1]`, or 127/8.
 3. **`Sec-Fetch-Site` is not `cross-site`.**
-4. **`Origin`, when present, must match `Host` exactly** — `localhost:19387` and
-   `127.0.0.1:19387` are different authorities.
+4. **`Origin`, when present, must match `Host` exactly.**
 
-On top of that the route is **POST-only** (a navigation or an `<img src>` cannot
-reach it) and refuses with 409 when the process is not running under the
-Electron shell, so a plain `dsh web` host can never be killed through it.
-
-The browser half additionally requires a **second click within 5 seconds**
-before the restart is sent.
+In addition the route is **POST-only**, and a desktop host is recognized by
+`ELECTRON_RUN_AS_NODE=1` together with a desktop-profile marker
+(`DSH_PRIMARY_RUNTIME` or `DSH_PROFILE=desktop`), so a plain `dsh web` host
+cannot be killed through it. The browser half also requires a **second click
+within 5 seconds**.
 
 ## Restart mechanics
 
 `lib/restart.mjs` splits the work in two, because the process that would perform
 the restart is the one being restarted:
 
-- **Schedule mode** validates the options, writes the `scheduled` phase line,
-  spawns a detached worker with `stdio: 'ignore'` + `unref()`, awaits only the
-  spawn acknowledgement, and returns immediately.
-- **Worker mode** sleeps the delay, verifies the target pid is alive, runs
-  `taskkill /PID <pid> /F` — **never `/T`**, because the worker is itself a
-  descendant of the host process and a tree kill would destroy the worker that
-  must relaunch the app — waits for the port to stop accepting connections,
-  relaunches the executable with `ELECTRON_RUN_AS_NODE` removed from the
-  environment (otherwise the app would start as a plain Node process instead of
-  the GUI), and polls until the port answers.
+- **Schedule mode** validates the options and the executable path, writes the
+  `scheduled` phase, spawns a detached worker (`ELECTRON_RUN_AS_NODE=1`,
+  `stdio: 'ignore'`, `unref()`), awaits only the spawn acknowledgement, and
+  returns immediately. The default delay is **1 second** (range 0–60); the old
+  45-second timer is gone.
+- **Worker mode** sleeps the delay, verifies that the target PID is alive and
+  that its image name matches the application executable (protects against PID
+  reuse), then runs `taskkill /PID <pid> /F` — **never `/T`**, because the worker
+  is itself a descendant of the Electron main process. When Main exits, its IPC
+  channel to the desktop host disconnects and the host shuts the application
+  down gracefully, releasing the port. The worker waits for Main, the desktop
+  host and the old port to disappear (up to 30 s; a host still alive after 15 s
+  is terminated by exact PID, with up to 10 s more grace). If the old instance
+  does not go away, no second instance is launched — the log records
+  `failed / shutdown-timeout`.
+- The app is then relaunched with `ELECTRON_RUN_AS_NODE` and
+  `DSH_DESKTOP_NODE_EXECUTABLE` removed (otherwise Electron would start as a
+  headless Node process instead of the GUI). **Readiness is not checked on the
+  old port:** DSH Desktop 0.3 starts its desktop host with `--port 0`, so every
+  launch gets a fresh random port. Instead the worker verifies that the new main
+  process is alive 4 seconds after launch and writes `ready` with its PID.
 
-`lib/restart-cli.mjs` exposes the scheduler for manual use:
+Every phase is written to
+`$DSH_HOME/logs/restart-buttons/restart-<id>.log` (default
+`~/.dsh/logs/restart-buttons/`): `scheduled`, `worker-spawned`, `worker-started`,
+`delay-elapsed`, `quit`, `quit-sent`, `shutdown-complete`, `port-free`, `open`,
+`relaunched`, `ready` or `failed` with the step. If the host still answers
+`/status` 35 seconds after accepting the restart, the client resets
+“Restarting…” and shows the error, so the button never stays stuck forever.
+
+`lib/restart-cli.mjs` is the low-level scheduler for diagnostics and tests:
 
 ```
-node lib/restart-cli.mjs --delay-seconds 45
-node lib/restart-cli.mjs --help
+node lib/restart-cli.mjs --delay-seconds 1 --help
 ```
 
 ## Verification
 
-Dependency-free; React is resolved from the profile's installed copy:
-
 ```
 npm test
 ```
+
+Tests contain no user-specific paths: React resolves from the workspace
+`node_modules` (or from `DSH_PROFILE_DIR` when set). They cover the client
+contract (slot, ru/en/zh locale, wide and rail layout), the security fence and
+desktop-host/port detection, environment cleanup, the port probe, tasklist
+parsing, scheduler validation, and the full simulated
+“scheduler → detached worker → ready” cycle via
+`DSH_RESTART_BUTTONS_TEST_MODE`.
 
 ## License
 

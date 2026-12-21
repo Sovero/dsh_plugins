@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Restart buttons",
+    "description": "Two buttons in the sidebar footer for DSH Desktop on Windows. Reload DSH reloads the interface and reconnects to the session. Restart app asks for a second click within 5 seconds, then a detached worker quits DSH, waits for the desktop host and its port to be released, relaunches the app and checks that the new process stays alive. Reload and restart labels follow the active DSH language (Russian, English, Chinese)."
+  }
+}

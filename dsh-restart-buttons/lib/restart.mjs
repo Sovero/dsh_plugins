@@ -9,41 +9,52 @@
  *                  and returns immediately. It never waits for the app.
  *
  *   worker mode    runs in the detached child: sleeps the delay, verifies the
- *                  target, kills the Electron main process, waits for the GUI
- *                  port to be released, relaunches the executable, and waits
- *                  until the port answers again.
+ *                  target, kills the Electron main process, waits for the main
+ *                  process, the desktop host and the old GUI port to be gone,
+ *                  relaunches the executable, and verifies that the new main
+ *                  process stays alive.
+ *
+ * Why readiness is NOT checked on the old port: DSH Desktop 0.3 starts its
+ * desktop host with `--port 0`, so every launch gets a fresh OS-assigned port.
+ * The old port never comes back; the worker therefore records the old port only
+ * for the shutdown fence and verifies the relaunch by the new main process.
  *
  * Every phase is appended to a durable log, so the outcome is readable after
  * the application that wrote it is gone.
  * @module dsh-restart-buttons/restart
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { createConnection } from 'node:net'
-import { dirname } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { logDir, restartLogPath } from './paths.mjs'
 
 /** Default grace period before the app goes down. */
-const DEFAULT_DELAY_SECONDS = 45
-/**
- * Production floor. The caller must be able to finish its report before the
- * restart lands, so a smaller delay is only honoured under the test hook.
- */
-const MIN_DELAY_SECONDS = 30
+const DEFAULT_DELAY_SECONDS = 1
+/** Accepted delay bounds (seconds). */
+const MIN_DELAY_SECONDS = 0
+const MAX_DELAY_SECONDS = 60
 /** Port of the GUI when the caller does not supply one. */
 const DEFAULT_PORT = 19387
-/** How long to wait for the GUI port to stop accepting connections. */
-const PORT_FREE_TIMEOUT_MS = 60_000
-/** How long to wait for the relaunched app to answer on the port. */
-const READY_TIMEOUT_MS = 120_000
-/** Delay between port probes. */
-const PORT_POLL_INTERVAL_MS = 500
-/** Extra settle time after the port frees, before relaunching. */
-const SETTLE_MS = 1_000
+/** Delay between shutdown probes. */
+const PORT_POLL_INTERVAL_MS = 250
+/** How long to wait after killing Main for the host and its port to disappear. */
+const SHUTDOWN_TIMEOUT_MS = 30_000
+/** How long to wait for the host to exit on its own before force-killing it. */
+const HOST_GRACE_MS = 15_000
+/** How long to keep waiting for the port after force-killing the host. */
+const FORCE_HOST_TIMEOUT_MS = 10_000
+/** How long the newly launched main process must stay alive to count as ready. */
+const READY_SETTLE_MS = 4_000
+/** Extra settle time after the old instance is gone, before relaunching. */
+const SETTLE_MS = 700
 
 /** Environment flag that switches the worker into a simulated, hermetic run. */
 const TEST_MODE_ENV = 'DSH_RESTART_BUTTONS_TEST_MODE'
+
+/** Environment variables that belong to the Node-mode host, never to the GUI. */
+const HOST_ONLY_ENV = ['ELECTRON_RUN_AS_NODE', 'DSH_DESKTOP_NODE_EXECUTABLE']
 
 /** Whether this run must not touch real processes. */
 function isSimulated() {
@@ -70,13 +81,13 @@ function hasFlag(name, argv = process.argv.slice(2)) {
 
 /**
  * Parse an integer option, rejecting NaN and out-of-range values.
- * @throws when the raw value is present but not a valid integer.
+ * @throws when the raw value is present but not a valid integer in range.
  */
-function integerOption(name, raw, { minimum = 0, fallback }) {
+function integerOption(name, raw, { minimum = 0, maximum = Number.MAX_SAFE_INTEGER, fallback }) {
   if (raw === undefined || raw === '') return fallback
   const value = Number(raw)
-  if (!Number.isFinite(value) || !Number.isInteger(value) || value < minimum) {
-    throw new Error(`restart-buttons: ${name} must be an integer >= ${String(minimum)}, got ${JSON.stringify(raw)}`)
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < minimum || value > maximum) {
+    throw new Error(`restart-buttons: ${name} must be an integer in [${String(minimum)}, ${String(maximum)}], got ${JSON.stringify(raw)}`)
   }
   return value
 }
@@ -90,7 +101,11 @@ function createRecorder(logPath) {
   mkdirSync(dirname(logPath), { recursive: true })
   return (phase, detail) => {
     const entry = { at: new Date().toISOString(), pid: process.pid, phase, ...(detail === undefined ? {} : { detail }) }
-    appendFileSync(logPath, `${JSON.stringify(entry)}\n`)
+    try {
+      appendFileSync(logPath, `${JSON.stringify(entry)}\n`)
+    } catch {
+      // A log write failure must never abort a restart in progress.
+    }
   }
 }
 
@@ -108,12 +123,12 @@ function makeId() {
  * which looks like a silent failure to the user. `DSH_DESKTOP_NODE_EXECUTABLE`
  * is removed for the same reason — it belongs to the host's CLI plumbing, not
  * to a fresh GUI launch.
- * @returns a copy of the current environment with the host-only flags dropped.
+ * @param base - environment to copy; defaults to the current process env.
+ * @returns a copy of the environment with the host-only flags dropped.
  */
-export function relaunchEnv() {
-  const env = { ...process.env }
-  delete env.ELECTRON_RUN_AS_NODE
-  delete env.DSH_DESKTOP_NODE_EXECUTABLE
+export function relaunchEnv(base = process.env) {
+  const env = { ...base }
+  for (const key of HOST_ONLY_ENV) delete env[key]
   return env
 }
 
@@ -126,8 +141,12 @@ export function relaunchEnv() {
  * @param timeoutMs - per-attempt timeout.
  * @returns whether something accepted the connection.
  */
-export function probePort(port, timeoutMs = 500) {
+export function probePort(port, timeoutMs = 300) {
   return new Promise((resolve) => {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      resolve(false)
+      return
+    }
     const socket = createConnection({ host: '127.0.0.1', port })
     let settled = false
     const done = (result) => {
@@ -143,34 +162,66 @@ export function probePort(port, timeoutMs = 500) {
   })
 }
 
-/** Wait until the port stops accepting connections, or the bound expires. */
-async function waitForPortFree(port, timeoutMs = PORT_FREE_TIMEOUT_MS) {
-  const deadline = Date.now() + timeoutMs
-  for (;;) {
-    if (!(await probePort(port))) return true
-    if (Date.now() >= deadline) return false
-    await sleep(PORT_POLL_INTERVAL_MS)
-  }
-}
-
-/** Wait until the port accepts a connection, or the bound expires. */
-async function waitForPortReady(port, timeoutMs = READY_TIMEOUT_MS) {
-  const deadline = Date.now() + timeoutMs
-  for (;;) {
-    if (await probePort(port)) return true
-    if (Date.now() >= deadline) return false
-    await sleep(1_000)
-  }
-}
-
 /** Whether a pid is alive, via the signal-0 probe. */
 export function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false
   try {
     process.kill(pid, 0)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    // EPERM means the process exists but belongs to someone else.
+    return error?.code === 'EPERM'
   }
+}
+
+/**
+ * Parse `tasklist /FI "PID eq <pid>" /FO CSV /NH` and return the image name.
+ *
+ * The localized "no tasks" info line starts with a letter, not a quote, so the
+ * CSV parser ignores it. Requiring the second column to equal the pid avoids
+ * substring false positives in the memory column.
+ * @returns the image name (without quotes) or null when no row matches.
+ */
+export function tasklistImageName(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return null
+  const result = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], {
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  if (result.status !== 0) return null
+  const output = String(result.stdout ?? '').trim()
+  for (const line of output.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('"')) continue
+    const columns = []
+    let current = ''
+    let quoted = false
+    for (let i = 0; i < trimmed.length; i += 1) {
+      const char = trimmed[i]
+      if (quoted) {
+        if (char === '"') {
+          if (trimmed[i + 1] === '"') {
+            current += '"'
+            i += 1
+          } else {
+            quoted = false
+          }
+        } else {
+          current += char
+        }
+      } else if (char === '"') {
+        quoted = true
+      } else if (char === ',') {
+        columns.push(current)
+        current = ''
+      } else {
+        current += char
+      }
+    }
+    columns.push(current)
+    if (columns.length >= 2 && Number(columns[1]) === pid) return columns[0]
+  }
+  return null
 }
 
 /**
@@ -179,13 +230,27 @@ export function isPidAlive(pid) {
  * @returns whether `tasklist` reported a row for the pid.
  */
 export function tasklistHasPid(pid) {
-  const result = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], {
-    encoding: 'utf8',
-    windowsHide: true,
-  })
-  if (result.status !== 0) return false
-  const output = String(result.stdout ?? '').trim()
-  return output !== '' && output.includes(String(pid))
+  return tasklistImageName(pid) !== null
+}
+
+/** Whether the pid's image name still matches the executable we are replacing. */
+export function processMatchesExecutable(pid, appExecutable) {
+  const expected = basename(appExecutable).toLowerCase()
+  const actual = tasklistImageName(pid)
+  return actual !== null && actual.toLowerCase() === expected
+}
+
+/** Force-terminate exactly one process (never a process tree). */
+function forceKillPid(pid) {
+  if (process.platform === 'win32') {
+    return spawnSync('taskkill', ['/PID', String(pid), '/F'], { stdio: 'ignore', windowsHide: true })
+  }
+  try {
+    process.kill(pid, 'SIGKILL')
+    return { status: 0 }
+  } catch (error) {
+    return { status: 1, error }
+  }
 }
 
 /**
@@ -218,9 +283,10 @@ function spawnDetached(executable, argv, options) {
  * Returns as soon as the detached worker is confirmed spawned — never after the
  * restart itself, which would be unobservable from a process being restarted.
  * @param options - schedule options.
- * @param options.port - GUI port to wait on.
- * @param options.delaySeconds - grace period before the app goes down.
- * @param options.targetPid - process to terminate (defaults to our parent).
+ * @param options.port - GUI port of the running host to wait on during shutdown.
+ * @param options.delaySeconds - grace period before the app goes down (0..60).
+ * @param options.targetPid - Electron main process to terminate (defaults to our parent).
+ * @param options.hostPid - desktop host process that owns the port (defaults to ours).
  * @param options.appExecutable - executable to relaunch (defaults to ours).
  * @param options.logPath - durable log path (defaults to the standard location).
  * @returns the schedule outcome with the id and log path.
@@ -228,22 +294,37 @@ function spawnDetached(executable, argv, options) {
 export async function scheduleRestart(options = {}) {
   const simulated = isSimulated()
   let delaySeconds
+  let port
+  let targetPid
+  let hostPid
   try {
     delaySeconds = integerOption('--delay-seconds', options.delaySeconds, {
-      minimum: 0,
+      minimum: MIN_DELAY_SECONDS,
+      maximum: MAX_DELAY_SECONDS,
       fallback: DEFAULT_DELAY_SECONDS,
     })
+    port = integerOption('--port', options.port, { minimum: 1, maximum: 65535, fallback: DEFAULT_PORT })
+    targetPid = integerOption('--target-pid', options.targetPid, { minimum: 1, fallback: process.ppid })
+    hostPid = integerOption('--host-pid', options.hostPid, { minimum: 0, fallback: process.pid })
   } catch (error) {
     return { ok: false, id: undefined, logPath: undefined, error: String(error?.message ?? error) }
   }
-  // Production floor: the caller must have time to report before the app dies.
-  if (!simulated) delaySeconds = Math.max(delaySeconds, MIN_DELAY_SECONDS)
+  if (targetPid === hostPid) {
+    return { ok: false, id: undefined, logPath: undefined, error: 'restart-buttons: target-pid and host-pid must be different processes' }
+  }
 
-  const port = Number.isInteger(options.port) ? options.port : DEFAULT_PORT
-  const targetPid = Number.isInteger(options.targetPid) ? options.targetPid : process.ppid
   const appExecutable = typeof options.appExecutable === 'string' && options.appExecutable !== ''
     ? options.appExecutable
     : process.execPath
+  if (!simulated) {
+    try {
+      if (!existsSync(appExecutable) || !statSync(appExecutable).isFile()) {
+        return { ok: false, id: undefined, logPath: undefined, error: `restart-buttons: app executable not found: ${appExecutable}` }
+      }
+    } catch (error) {
+      return { ok: false, id: undefined, logPath: undefined, error: `restart-buttons: cannot inspect app executable: ${String(error?.message ?? error)}` }
+    }
+  }
 
   const id = makeId()
   const logPath = options.logPath ?? restartLogPath(id)
@@ -256,7 +337,7 @@ export async function scheduleRestart(options = {}) {
 
   // The schedule record is written BEFORE the spawn, so it is deterministically
   // the first line and a spawn failure is appended right after it.
-  record('scheduled', { delaySeconds, port, targetPid, appExecutable, simulated })
+  record('scheduled', { delaySeconds, port, targetPid, hostPid, appExecutable, simulated, node: process.version })
 
   const workerPath = fileURLToPath(new URL('./restart.mjs', import.meta.url))
   const argv = [
@@ -266,11 +347,15 @@ export async function scheduleRestart(options = {}) {
     '--log', logPath,
     '--port', String(port),
     '--target-pid', String(targetPid),
+    '--host-pid', String(hostPid),
     '--app', appExecutable,
     '--delay-seconds', String(delaySeconds),
   ]
 
-  const spawned = await spawnDetached(process.execPath, argv, {})
+  // The worker is spawned by the Electron executable in Node mode. Explicitly
+  // setting the flag keeps that true even if the host environment is minimal.
+  const workerEnv = { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
+  const spawned = await spawnDetached(process.execPath, argv, { env: workerEnv })
   if (!spawned.ok || spawned.child === undefined) {
     record('failed', { step: 'spawn', message: `cannot spawn worker ${process.execPath}` })
     return { ok: false, id, logPath }
@@ -278,7 +363,7 @@ export async function scheduleRestart(options = {}) {
   record('worker-spawned', { workerPid: spawned.child.pid })
   // Detach fully: the worker must outlive this process, which is about to die.
   spawned.child.unref()
-  return { ok: true, id, logPath, delaySeconds }
+  return { ok: true, id, logPath, delaySeconds, port, targetPid, hostPid }
 }
 
 /** Normalized worker configuration, parsed from the scheduler's argv. */
@@ -287,15 +372,61 @@ function readWorkerConfig() {
   return {
     id: flag('--id', argv) ?? makeId(),
     logPath: flag('--log', argv),
-    port: integerOption('--port', flag('--port', argv), { minimum: 1, fallback: DEFAULT_PORT }),
+    port: integerOption('--port', flag('--port', argv), { minimum: 1, maximum: 65535, fallback: DEFAULT_PORT }),
     targetPid: integerOption('--target-pid', flag('--target-pid', argv), { minimum: 1, fallback: process.ppid }),
+    hostPid: integerOption('--host-pid', flag('--host-pid', argv), { minimum: 0, fallback: 0 }),
     appExecutable: flag('--app', argv) ?? process.execPath,
-    delaySeconds: integerOption('--delay-seconds', flag('--delay-seconds', argv), { minimum: 0, fallback: DEFAULT_DELAY_SECONDS }),
+    delaySeconds: integerOption('--delay-seconds', flag('--delay-seconds', argv), {
+      minimum: MIN_DELAY_SECONDS,
+      maximum: MAX_DELAY_SECONDS,
+      fallback: DEFAULT_DELAY_SECONDS,
+    }),
   }
 }
 
 /**
- * Worker body: quit the app, wait for the port to free, relaunch, wait ready.
+ * Wait until Main and the desktop host exited and the old GUI port is free.
+ *
+ * The host is asked to shut down by Main's IPC channel disconnecting when Main
+ * dies; it normally exits on its own within a few seconds. If it is still alive
+ * after the graceful window, it is force-terminated by exact pid. The relaunch
+ * is refused unless the old instance is actually gone.
+ */
+async function waitForShutdown({ targetPid, hostPid, port, record }) {
+  const startedAt = Date.now()
+  const hardDeadline = startedAt + SHUTDOWN_TIMEOUT_MS
+  const hostForceAt = startedAt + HOST_GRACE_MS
+  let forcedHost = false
+  let forcedAt = 0
+  let snapshot = { targetAlive: true, hostAlive: hostPid > 0, portBusy: true }
+  for (;;) {
+    const targetAlive = isPidAlive(targetPid)
+    const hostAlive = hostPid > 0 && hostPid !== targetPid && isPidAlive(hostPid)
+    const portBusy = await probePort(port)
+    snapshot = { targetAlive, hostAlive, portBusy }
+    if (!targetAlive && !hostAlive && !portBusy) return { ok: true, forcedHost, ...snapshot }
+
+    const now = Date.now()
+    if (
+      !forcedHost
+      && hostAlive
+      && now >= hostForceAt
+      && (process.platform !== 'win32' || processMatchesExecutable(hostPid, process.execPath))
+    ) {
+      forcedHost = true
+      const result = forceKillPid(hostPid)
+      forcedAt = now
+      record('host-force-kill', { hostPid, status: result.status, port })
+    }
+    const deadline = forcedHost ? Math.min(hardDeadline, forcedAt + FORCE_HOST_TIMEOUT_MS) : hardDeadline
+    if (now >= deadline) return { ok: false, forcedHost, ...snapshot }
+    await sleep(PORT_POLL_INTERVAL_MS)
+  }
+}
+
+/**
+ * Worker body: quit the app, wait for the old instance to disappear, relaunch,
+ * and verify that the new main process stays alive.
  *
  * Under the test hook every destructive step is simulated while the recorded
  * phases keep the exact production construction, so the protocol is provable
@@ -317,10 +448,10 @@ export async function runWorker() {
   }
 
   try {
-    const { port, targetPid, appExecutable, delaySeconds } = readWorkerConfig()
+    const { port, targetPid, hostPid, appExecutable, delaySeconds } = readWorkerConfig()
     const simulated = isSimulated()
 
-    record('worker-started', { delaySeconds, port, targetPid, appExecutable, simulated })
+    record('worker-started', { delaySeconds, port, targetPid, hostPid, appExecutable, simulated })
 
     await sleep(delaySeconds * 1_000)
     record('delay-elapsed')
@@ -332,47 +463,80 @@ export async function runWorker() {
         record('failed', { step: 'target-missing', targetPid })
         return 1
       }
-      if (process.platform === 'win32' && !tasklistHasPid(targetPid)) {
-        record('failed', { step: 'target-missing', targetPid })
+      if (process.platform === 'win32' && !processMatchesExecutable(targetPid, appExecutable)) {
+        record('failed', {
+          step: 'target-mismatch',
+          targetPid,
+          expected: basename(appExecutable),
+          actual: tasklistImageName(targetPid),
+        })
         return 1
       }
-    }
 
-    // NEVER `/T`. The worker is itself a descendant of the Electron main
-    // process, so a tree kill would destroy the very worker that has to
-    // relaunch the app. `/PID <pid> /F` terminates exactly one process.
-    const quitArgv = ['/PID', String(targetPid), '/F']
-    record('quit', { executable: 'taskkill', argv: quitArgv })
-    if (!simulated) {
-      const result = spawnSync('taskkill', quitArgv, { stdio: 'ignore', windowsHide: true })
-      if (result.status !== 0) {
+      // NEVER `/T`. The worker is itself a descendant of the Electron main
+      // process, so a tree kill would destroy the very worker that has to
+      // relaunch the app. `/PID <pid> /F` terminates exactly one process.
+      // Main's IPC channel then disconnects, which makes the desktop host shut
+      // its application down gracefully and release the port.
+      const quitArgv = ['/PID', String(targetPid), '/F']
+      record('quit', { executable: 'taskkill', argv: quitArgv })
+      const result = forceKillPid(targetPid)
+      record('quit-sent', { status: result.status })
+      if (result.status !== 0 && isPidAlive(targetPid)) {
         record('failed', { step: 'quit', status: result.status })
         return 1
       }
+
+      const shutdown = await waitForShutdown({ targetPid, hostPid, port, record })
+      record(shutdown.ok ? 'shutdown-complete' : 'shutdown-timeout', {
+        port,
+        targetAlive: shutdown.targetAlive,
+        hostAlive: shutdown.hostAlive,
+        portBusy: shutdown.portBusy,
+        forcedHost: shutdown.forcedHost,
+      })
+      if (!shutdown.ok) {
+        // Never start a second instance while the old one still owns the port.
+        record('failed', { step: 'shutdown-timeout', targetPid, hostPid, port })
+        return 1
+      }
+      record('port-free', { port })
+      await sleep(SETTLE_MS)
+    } else {
+      record('shutdown-complete', { simulated: true })
+      record('port-free', { port, simulated: true })
     }
 
-    let freed = true
-    if (!simulated) freed = await waitForPortFree(port)
-    record(freed ? 'port-free' : 'port-still-busy', { port })
-    if (!simulated) await sleep(SETTLE_MS)
-
-    record('open', { executable: appExecutable, strippedEnv: ['ELECTRON_RUN_AS_NODE', 'DSH_DESKTOP_NODE_EXECUTABLE'] })
+    record('open', {
+      executable: appExecutable,
+      cwd: dirname(appExecutable),
+      strippedEnv: HOST_ONLY_ENV,
+    })
     if (!simulated) {
-      const opened = await spawnDetached(appExecutable, [], { env: relaunchEnv() })
-      if (!opened.ok) {
+      const opened = await spawnDetached(appExecutable, [], {
+        env: relaunchEnv(process.env),
+        cwd: dirname(appExecutable),
+      })
+      if (!opened.ok || opened.child === undefined || opened.child.pid === undefined) {
         record('failed', { step: 'open', executable: appExecutable })
         return 1
       }
       opened.child.unref()
+      record('relaunched', { newPid: opened.child.pid })
+      // DSH Desktop assigns a fresh random GUI port on every launch, so old
+      // port readiness is not a valid signal. The new main process staying
+      // alive past the settle window proves that Electron did not exit on a
+      // startup failure or hand off to another instance.
+      await sleep(READY_SETTLE_MS)
+      if (!isPidAlive(opened.child.pid)) {
+        record('failed', { step: 'exited-after-launch', newPid: opened.child.pid })
+        return 1
+      }
+      record('ready', { newPid: opened.child.pid, oldPort: port })
+    } else {
+      record('relaunched', { simulated: true, executable: appExecutable })
+      record('ready', { simulated: true, oldPort: port })
     }
-
-    let ready = true
-    if (!simulated) ready = await waitForPortReady(port)
-    if (!ready) {
-      record('failed', { step: 'ready-wait', port })
-      return 1
-    }
-    record('ready', { port })
     return 0
   } catch (error) {
     record('failed', { step: 'worker', message: String(error?.message ?? error) })

@@ -1,6 +1,6 @@
 {
   "name": "dsh-restart-buttons",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Две кнопки в подвале боковой панели DSH: перезагрузка интерфейса и полный перезапуск DSH Desktop на Windows / Two sidebar-foot buttons for DSH: reload the interface, or fully relaunch DSH Desktop on Windows.",
   "keywords": [
@@ -11,6 +11,7 @@
     "reload",
     "sidebar"
   ],
+  "author": "Sovero",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -25,9 +26,15 @@
     "access": "public"
   },
   "main": "./lib/index.js",
+  "icon": "./icon.svg",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "dsh": {
@@ -35,21 +42,31 @@
       "patch": "./cordis.patch.yml"
     },
     "client": {
-      "platform": "web"
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
     }
   },
   "files": [
     "lib",
     "test",
+    "locale/*.json",
+    "docs",
     "dsh.plugin.json",
     "cordis.patch.yml",
+    "icon.svg",
     "README.md",
     "README_EN.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node test/client-contract.test.mjs && node test/host-routes.test.mjs"
+    "test": "node test/client-contract.test.mjs && node test/host-routes.test.mjs && node test/restart-worker.test.mjs",
+    "test:integration": "node test/worker-integration.test.mjs"
   },
   "dependencies": {}
 }

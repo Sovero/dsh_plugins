@@ -9,6 +9,7 @@
  * Every assertion prints PASS/FAIL; any failure exits non-zero.
  */
 import { isIPv4Loopback, isLoopbackAddress, isLoopbackHostname, isLoopbackRequest, isTrustedRequest } from '../lib/guard.mjs'
+import { isDesktopHost, isElectronHost, resolvePort } from '../lib/index.js'
 
 let fails = 0
 
@@ -122,6 +123,42 @@ check(
   isLoopbackRequest(makeRequest({ method: 'GET', host: 'evil.example.com' })) === false,
   'GET with a non-loopback Host is refused for the status route',
 )
+
+console.log('\n=== HOST CAPABILITY DETECTION ===')
+check(isElectronHost({ ELECTRON_RUN_AS_NODE: '1' }) === true, 'ELECTRON_RUN_AS_NODE=1 is recognized as Electron Node mode')
+check(isElectronHost({}) === false, 'a plain Node environment is not Electron Node mode')
+check(
+  isDesktopHost({ ELECTRON_RUN_AS_NODE: '1', DSH_PRIMARY_RUNTIME: 'C:/runtime' }) === true,
+  'Electron Node + DSH_PRIMARY_RUNTIME is recognized as the desktop host',
+)
+check(
+  isDesktopHost({ ELECTRON_RUN_AS_NODE: '1', DSH_PROFILE: 'desktop' }) === true,
+  'Electron Node + desktop profile is recognized as the desktop host',
+)
+check(
+  isDesktopHost({ ELECTRON_RUN_AS_NODE: '1', DSH_PROFILE: 'web' }) === false,
+  'Electron Node running the web profile is NOT treated as the desktop host',
+)
+check(
+  isDesktopHost({ DSH_PRIMARY_RUNTIME: 'C:/runtime', DSH_PROFILE: 'desktop' }) === false,
+  'desktop markers without Electron Node mode are not enough',
+)
+
+console.log('\n=== PORT RESOLUTION ===')
+check(resolvePort({ port: 64700 }) === 64700, 'ctx.webServer.port is used directly')
+check(
+  resolvePort({ port: 0, getOrigin: () => 'http://127.0.0.1:51234/' }) === 51234,
+  'getOrigin() is the fallback when port is zero',
+)
+check(
+  resolvePort({ getOrigin: () => 'http://127.0.0.1:51234/' }) === 51234,
+  'getOrigin() works when port is absent',
+)
+check(
+  resolvePort({ port: 0, getOrigin: () => { throw new Error('not bound') } }) === 0,
+  'an unbound server resolves to port 0 (restart then refuses to schedule)',
+)
+check(resolvePort(undefined) === 0, 'a missing webServer resolves to port 0')
 
 console.log(`\n${fails === 0 ? 'ALL ASSERTIONS PASSED' : `${fails} ASSERTION(S) FAILED`}`)
 process.exit(fails === 0 ? 0 : 1)

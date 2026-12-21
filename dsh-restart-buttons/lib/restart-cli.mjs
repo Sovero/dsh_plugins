@@ -6,7 +6,7 @@
  * it never sleeps, polls or tails, because the app it just scheduled to die is
  * the one hosting this process.
  *
- *   node lib/restart-cli.mjs --delay-seconds 45
+ *   node lib/restart-cli.mjs --delay-seconds 1
  *   node lib/restart-cli.mjs --worker --log <path> --port 19387 ...
  *   node lib/restart-cli.mjs --help
  *
@@ -34,10 +34,11 @@ function help() {
     '  node lib/restart-cli.mjs --worker --log <path> [options]',
     '',
     'Options:',
-    '  --delay-seconds <n>  Grace period before the app goes down (default 45;',
-    '                       production floor 30 unless the test hook is set).',
+    '  --delay-seconds <n>  Grace period before the app goes down (default 1;',
+    '                       range 0..60).',
     `  --port <n>           GUI port to wait on (default ${String(DEFAULT_PORT)}).`,
     '  --target-pid <n>     Process to terminate (default: our parent).',
+    '  --host-pid <n>       Desktop host that owns the port (default: this process).',
     '  --app <path>         Executable to relaunch (default: our own executable).',
     '  --help               Print this help and exit 0.',
     '',
@@ -62,12 +63,14 @@ if (isWorkerInvocation(argv)) {
 const port = flag('--port', argv) === undefined ? DEFAULT_PORT : Number(flag('--port', argv))
 const delayRaw = flag('--delay-seconds', argv)
 const targetPidRaw = flag('--target-pid', argv)
+const hostPidRaw = flag('--host-pid', argv)
 const app = flag('--app', argv)
 
 const result = await scheduleRestart({
   port,
   ...(delayRaw === undefined ? {} : { delaySeconds: Number(delayRaw) }),
   ...(targetPidRaw === undefined ? {} : { targetPid: Number(targetPidRaw) }),
+  ...(hostPidRaw === undefined ? {} : { hostPid: Number(hostPidRaw) }),
   ...(app === undefined ? {} : { appExecutable: app }),
 })
 

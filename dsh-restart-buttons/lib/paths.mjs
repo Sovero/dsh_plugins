@@ -1,21 +1,21 @@
 /**
  * Path helpers for dsh-restart-buttons.
  *
- * Every path derives from `os.homedir()`, so the plugin writes its logs to the
- * same place regardless of the process's working directory. The DSH home is the
- * `~/.dsh` directory that owns the profiles tree and the desktop logs.
+ * Every path derives from `$DSH_HOME` when the host sets it, otherwise from
+ * `~/.dsh` — the directory that owns the profiles tree and the desktop logs.
  * @module dsh-restart-buttons/paths
  */
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-/** Root of the DSH home: `~/.dsh`. */
+/** Root of the DSH home: `$DSH_HOME` or `~/.dsh`. */
 export function dshHome() {
-  return join(homedir(), '.dsh')
+  const configured = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : ''
+  return configured !== '' ? configured : join(homedir(), '.dsh')
 }
 
-/** Directory holding this plugin's logs: `~/.dsh/logs/restart-buttons`. */
+/** Directory holding this plugin's logs: `<DSH home>/logs/restart-buttons`. */
 export function logDir() {
   return join(dshHome(), 'logs', 'restart-buttons')
 }
