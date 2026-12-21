@@ -98,49 +98,6 @@
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ItCt0LrRgdC/0LXRgNGC0YsiPg0KICA8ZyBmaWxsPSIjNEY1QkQ1Ij4NCiAgICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjExIiByPSI0LjYiLz4NCiAgICA8cGF0aCBkPSJNMTggMTYuOWMtNS4wNSAwLTkuMTUgMy40LTkuMTUgNy42IDAgMSAuODIgMS44MiAxLjgzIDEuODJoMTQuNjRjMS4wMSAwIDEuODMtLjgyIDEuODMtMS44MiAwLTQuMi00LjEtNy42LTkuMTUtNy42WiIvPg0KICA8L2c+DQogIDxnIGZpbGw9IiM0RjVCRDUiIGZpbGwtb3BhY2l0eT0iMC41Ij4NCiAgICA8Y2lyY2xlIGN4PSI3LjYiIGN5PSIxNCIgcj0iMy4wNSIvPg0KICAgIDxwYXRoIGQ9Ik03LjYgMTcuNzVjLTMuMjQgMC01Ljg3IDIuMTgtNS44NyA0Ljg3IDAgLjY0LjUzIDEuMTYgMS4xNyAxLjE2aDMuNTZhOC44IDguOCAwIDAgMSAzLjYxLTQuNjIgNi41NiA2LjU2IDAgMCAwLTIuNDctLjQxWiIvPg0KICAgIDxjaXJjbGUgY3g9IjI4LjQiIGN5PSIxNCIgcj0iMy4wNSIvPg0KICAgIDxwYXRoIGQ9Ik0yOC40IDE3Ljc1YzMuMjQgMCA1Ljg3IDIuMTggNS44NyA0Ljg3IDAgLjY0LS41MyAxLjE2LTEuMTcgMS4xNmgtMy41NmE4LjggOC44IDAgMCAwLTMuNjEtNC42MiA2LjU2IDYuNTYgMCAwIDEgMi40Ny0uNDFaIi8+DQogIDwvZz4NCiAgPHBhdGggZmlsbD0iI0U4ODMzQSIgZD0iTTI5LjEgMi42Yy4zIDIuNTUuOSAzLjE1IDMuNDUgMy40NS0yLjU1LjMtMy4xNS45LTMuNDUgMy40NS0uMy0yLjU1LS45LTMuMTUtMy40NS0zLjQ1IDIuNTUtLjMgMy4xNS0uOSAzLjQ1LTMuNDVaIi8+DQo8L3N2Zz4NCg=="
     },
     {
-      "name": "dsh-ekspert",
-      "title": {
-        "en": "Expert",
-        "ru": "Эксперт"
-      },
-      "description": {
-        "en": "Russian-language domain expert catalog invoked as sub-agents through the @ menu.",
-        "ru": "Каталог предметных экспертов на русском языке, вызываемых как под-агенты через @-меню."
-      },
-      "author": "Балу",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-ekspert",
-      "repository": {
-        "url": "https://github.com/Sovero/dsh_plugins",
-        "directory": "dsh-ekspert"
-      },
-      "metadata": {
-        "category": "experts",
-        "keywords": [
-          "dsh",
-          "dsh-plugin",
-          "deepseek-harness",
-          "ekspert",
-          "expert-roster",
-          "эксперты",
-          "под-агенты",
-          "мульти-агент"
-        ]
-      },
-      "versions": [
-        {
-          "version": "0.1.0",
-          "publishTimestamp": 1793601862,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "f3a485b7c8c9e5138b75043f7d2bcc9825600b7c",
-            "path": "dsh-ekspert"
-          }
-        }
-      ],
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij4NCiAgPGRlZnM+DQogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiZ0dyYWQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzFlM2E1ZiIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMGQxYjJhIi8+DQogICAgPC9saW5lYXJHcmFkaWVudD4NCiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImFjY2VudEdyYWQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjAlIj4NCiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMGQ0YWEiLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwOTlmZiIvPg0KICAgIDwvbGluZWFyR3JhZGllbnQ+DQogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTUwJSIgeT0iLTUwJSIgd2lkdGg9IjIwMCUiIGhlaWdodD0iMjAwJSI+DQogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI0IiByZXN1bHQ9ImJsdXIiLz4NCiAgICAgIDxmZU1lcmdlPg0KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz4NCiAgICAgICAgPGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+DQogICAgICA8L2ZlTWVyZ2U+DQogICAgPC9maWx0ZXI+DQogIDwvZGVmcz4NCiAgDQogIDwhLS0gQmFja2dyb3VuZCAtLT4NCiAgPHJlY3Qgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIHJ4PSIyNCIgZmlsbD0idXJsKCNiZ0dyYWQpIi8+DQogIA0KICA8IS0tIFN1YnRsZSBncmlkIHBhdHRlcm4gLS0+DQogIDxnIG9wYWNpdHk9IjAuMDgiPg0KICAgIDxwYXR0ZXJuIGlkPSJncmlkIiB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiPg0KICAgICAgPHBhdGggZD0iTTE2IDAgTDAgMCAwIDE2IiBzdHJva2U9IiMwMGQ0YWEiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJub25lIi8+DQogICAgPC9wYXR0ZXJuPg0KICAgIDxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiByeD0iMjQiIGZpbGw9InVybCgjZ3JpZCkiLz4NCiAgPC9nPg0KICANCiAgPCEtLSBDZW50cmFsIGhleGFnb24gKGV4cGVydCBiYWRnZSkgLS0+DQogIDxnIGZpbHRlcj0idXJsKCNnbG93KSI+DQogICAgPHBvbHlnb24gcG9pbnRzPSI2NCwyNCA5NCw0MCA5NCw3MiA2NCw4OCAzNCw3MiAzNCw0MCIgDQogICAgICAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2FjY2VudEdyYWQpIiBzdHJva2Utd2lkdGg9IjMiLz4NCiAgICA8cG9seWdvbiBwb2ludHM9IjY0LDMwIDg4LDQ0IDg4LDcwIDY0LDg0IDQwLDcwIDQwLDQ0IiANCiAgICAgICAgICAgICBmaWxsPSJ1cmwoI2FjY2VudEdyYWQpIiBvcGFjaXR5PSIwLjE1Ii8+DQogIDwvZz4NCiAgDQogIDwhLS0gQ29ubmVjdGlvbiBsaW5lcyAobmV0d29yayBvZiBleHBlcnRzKSAtLT4NCiAgPGcgc3Ryb2tlPSJ1cmwoI2FjY2VudEdyYWQpIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC43Ij4NCiAgICA8bGluZSB4MT0iNjQiIHkxPSIyNCIgeDI9IjY0IiB5Mj0iOCIvPg0KICAgIDxsaW5lIHgxPSI5NCIgeTE9IjQwIiB4Mj0iMTEyIiB5Mj0iMzIiLz4NCiAgICA8bGluZSB4MT0iOTQiIHkxPSI3MiIgeDI9IjExMiIgeTI9IjgwIi8+DQogICAgPGxpbmUgeDE9IjY0IiB5MT0iODgiIHgyPSI2NCIgeTI9IjEwNCIvPg0KICAgIDxsaW5lIHgxPSIzNCIgeTE9IjcyIiB4Mj0iMTYiIHkyPSI4MCIvPg0KICAgIDxsaW5lIHgxPSIzNCIgeTE9IjQwIiB4Mj0iMTYiIHkyPSIzMiIvPg0KICA8L2c+DQogIA0KICA8IS0tIE5vZGUgY2lyY2xlcyBhdCBsaW5lIGVuZHMgLS0+DQogIDxnIGZpbGw9InVybCgjYWNjZW50R3JhZCkiPg0KICAgIDxjaXJjbGUgY3g9IjY0IiBjeT0iOCIgcj0iNSIvPg0KICAgIDxjaXJjbGUgY3g9IjExMiIgY3k9IjMyIiByPSI1Ii8+DQogICAgPGNpcmNsZSBjeD0iMTEyIiBjeT0iODAiIHI9IjUiLz4NCiAgICA8Y2lyY2xlIGN4PSI2NCIgY3k9IjEwNCIgcj0iNSIvPg0KICAgIDxjaXJjbGUgY3g9IjE2IiBjeT0iODAiIHI9IjUiLz4NCiAgICA8Y2lyY2xlIGN4PSIxNiIgY3k9IjMyIiByPSI1Ii8+DQogIDwvZz4NCiAgDQogIDwhLS0gQ2VudGVyIGFjY2VudCAtLT4NCiAgPGNpcmNsZSBjeD0iNjQiIGN5PSI1NiIgcj0iMTIiIGZpbGw9InVybCgjYWNjZW50R3JhZCkiIG9wYWNpdHk9IjAuOSI+DQogICAgPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwLjk7MC41OzAuOSIgZHVyPSIzcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4NCiAgPC9jaXJjbGU+DQogIA0KICA8IS0tIFJ1c3NpYW4gItCtIiBsZXR0ZXIgaW4gY2VudGVyIC0tPg0KICA8dGV4dCB4PSI2NCIgeT0iNjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIA0KICAgICAgICBmb250LWZhbWlseT0ic3lzdGVtLXVpLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjI0IiBmb250LXdlaWdodD0iNzAwIiANCiAgICAgICAgZmlsbD0iIzBkMWIyYSI+0K08L3RleHQ+DQogIA0KICA8IS0tIFN1YnRsZSByaW5nIC0tPg0KICA8Y2lyY2xlIGN4PSI2NCIgY3k9IjU2IiByPSIyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2FjY2VudEdyYWQpIiBzdHJva2Utd2lkdGg9IjEuNSIgb3BhY2l0eT0iMC4zIi8+DQo8L3N2Zz4="
-    },
-    {
       "name": "dsh-sovero-themes",
       "title": {
         "en": "Sovero Looks",

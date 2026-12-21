@@ -44,15 +44,6 @@ const PLUGINS = [
     },
   },
   {
-    dir: 'dsh-ekspert',
-    category: 'experts',
-    title: { en: 'Expert', ru: 'Эксперт' },
-    description: {
-      en: 'Russian-language domain expert catalog invoked as sub-agents through the @ menu.',
-      ru: 'Каталог предметных экспертов на русском языке, вызываемых как под-агенты через @-меню.',
-    },
-  },
-  {
     dir: 'dsh-sovero-themes',
     category: 'themes',
     title: { en: 'Sovero Looks', ru: 'Образы Sovero' },
@@ -198,6 +189,8 @@ function build() {
   // be noticed before release rather than silently omitted from the store.
   const all = git(['ls-files', ':(glob)*/package.json']).split('\n').map((line) => line.trim()).filter(Boolean)
   const listedDirs = new Set(PLUGINS.map((meta) => meta.dir))
+  // Bundles kept in the repository but deliberately not offered by the store.
+  for (const dir of ['dsh-ekspert']) listedDirs.add(dir)
   for (const file of all) {
     const dir = file.split('/')[0]
     if (listedDirs.has(dir)) continue
