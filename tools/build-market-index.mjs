@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const REPO_URL = 'https://github.com/Sovero/dsh_plugins'
-const HOMEPAGE_BRANCH = 'master'
+const HOMEPAGE_BRANCH = 'main'
 const OUT = join(ROOT, 'index.json')
 
 /** Display metadata for the shipped bundles. Order here is display order. */

@@ -66,7 +66,7 @@
         "ru": "Каталог из 500+ ролей и команд в левом меню и окне диалога: выбор эксперта, делегирование, самообучающаяся память и промежуточные итоги."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-experts-plgn",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-experts-plgn",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-experts-plgn"
@@ -108,7 +108,7 @@
         "ru": "Каталог предметных экспертов на русском языке, вызываемых как под-агенты через @-меню."
       },
       "author": "Балу",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-ekspert",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-ekspert",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-ekspert"
@@ -151,7 +151,7 @@
         "ru": "Все темы Sovero в одном плагине: Claude Code, «Океан», «Покров Ульгарда» и «Глубокий космос» переключаются из панели слева."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-sovero-themes",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-sovero-themes",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-sovero-themes"
@@ -191,7 +191,7 @@
         "ru": "Анимированный океан под интерфейсом: косяки рыб, киты, акулы, медузы, водоросли и затонувший корабль; рябь за указателем."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-ocean-theme",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-ocean-theme",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-ocean-theme"
@@ -230,7 +230,7 @@
         "ru": "Тёмное фэнтези: ночь над мёртвым городом, башни, луна за покровом, вороны и пепел; фонарь искателя следует за курсором."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-veil-of-ulgard",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-veil-of-ulgard",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-veil-of-ulgard"
@@ -269,7 +269,7 @@
         "ru": "Звёзды, туманности, чёрные дыры, планеты и корабли со шлейфами; движение мыши возмущает пространство."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-poslanik-deep-space",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-poslanik-deep-space",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-poslanik-deep-space"
@@ -308,7 +308,7 @@
         "ru": "Тёплый графит, коралловый акцент и светлая палитра цвета слоновой кости в стиле Claude Code."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-theme-claude-code",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-theme-claude-code",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-theme-claude-code"
@@ -349,7 +349,7 @@
         "ru": "Трансляция кадров с камеры ПК или смартфона в текущую сессию DSH: просмотр кадра, вопрос ассистенту по нему и авто-опрос по интервалу."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-camera-live",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-camera-live",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-camera-live"
@@ -393,7 +393,7 @@
         "ru": "Голосовой ввод для DSH: кнопка микрофона, распознавание русской речи, вставка текста в позицию курсора, режим разговора с озвучиванием ответов."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-client-voice-eternia",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-client-voice-eternia",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-client-voice-eternia"
@@ -436,7 +436,7 @@
         "ru": "Русский языковой пакет DSH: добавляет язык «Русский» и русские словари для установленных плагинов."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-russian-locale",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-russian-locale",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-russian-locale"
@@ -475,7 +475,7 @@
         "ru": "Две кнопки в подвале боковой панели: перезагрузка интерфейса и полный перезапуск DSH Desktop на Windows."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-restart-buttons",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-restart-buttons",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-restart-buttons"
@@ -515,7 +515,7 @@
         "ru": "Учёт событий сессий и фактов репозитория, инструменты памяти и подсказки по стоимости токенов для агентов DSH."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-token-economizer",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-token-economizer",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-token-economizer"
@@ -554,7 +554,7 @@
         "ru": "MCP-сервер навыков Deft для UI/UX и фронтенда: поиск и чтение 400+ навыков через бесплатный read-only endpoint."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-deft-mcp",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-deft-mcp",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-deft-mcp"
@@ -594,7 +594,7 @@
         "ru": "Стенд разработчика DSH: проверка, перезагрузка, публикация и скриншот живого GUI для плагинов мастерской."
       },
       "author": "Sovero",
-      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-devbench",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-devbench",
       "repository": {
         "url": "https://github.com/Sovero/dsh_plugins",
         "directory": "dsh-devbench"

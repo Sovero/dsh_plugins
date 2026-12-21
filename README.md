@@ -74,8 +74,8 @@ dsh plugin --profile web add /absolute/path/to/dsh-camera-live
 указать одно из:
 
 - Git-репозиторий: `git+https://github.com/Sovero/dsh_plugins.git` — DSH сам
-  прочитает `index.json` в корне ветки по умолчанию (`master`);
-- прямой JSON: `https://raw.githubusercontent.com/Sovero/dsh_plugins/master/index.json`.
+  прочитает `index.json` в корне ветки по умолчанию (`main`);
+- прямой JSON: `https://raw.githubusercontent.com/Sovero/dsh_plugins/main/index.json`.
 
 Либо прописать источник в `cordis.patch.yml` профиля в строку `plugin-market`:
 
