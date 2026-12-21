@@ -63,6 +63,43 @@ dsh plugin --profile web add /absolute/path/to/dsh-experts-plgn
 dsh plugin --profile web add /absolute/path/to/dsh-camera-live
 ```
 
+## Магазин DSH: подключение репозитория как индекса
+
+В корне лежит [`index.json`](index.json) — индекс магазина DSH формата 1 со
+всеми 14 бандлами репозитория. Каждая версия привязана к коммиту, в котором
+лежит актуальное состояние плагина, поэтому установка из магазина идёт по
+точному закреплённому коммиту и подкаталогу.
+
+Подключение в DSH: **Плагины → Discover → Index sources → Добавить источник**,
+указать одно из:
+
+- Git-репозиторий: `git+https://github.com/Sovero/dsh_plugins.git` — DSH сам
+  прочитает `index.json` в корне ветки по умолчанию (`master`);
+- прямой JSON: `https://raw.githubusercontent.com/Sovero/dsh_plugins/master/index.json`.
+
+Либо прописать источник в `cordis.patch.yml` профиля в строку `plugin-market`:
+
+```yaml
+- id: plugin-market
+  name: "@deepseek-ai/dsh-plugin-market"
+  config:
+    indexes:
+      - git+https://github.com/Sovero/dsh_plugins.git
+```
+
+После добавления или изменения плагина пересоберите индекс:
+
+```bash
+node tools/build-market-index.mjs          # обновить index.json
+node tools/build-market-index.mjs --check  # проверить, что index.json актуален
+```
+
+Генератор берёт название, версию, автора, ключевые слова и `engines.dsh` из
+`package.json` каждого бандла, а коммит и время публикации — из последнего
+коммита, затронувшего папку плагина. Названия, описания и категории для
+витрины задаются в `tools/build-market-index.mjs`. Индекс проходит проверку
+официального валидатора DSH `@deepseek-ai/dsh-plugin-market-index`.
+
 ## Лицензия
 
 MIT — см. [LICENSE](dsh-poslanik-deep-space/LICENSE) рядом с плагином.

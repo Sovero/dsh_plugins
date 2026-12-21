@@ -1,0 +1,628 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Sovero DSH Plugins",
+    "ru": "Плагины Sovero для DSH"
+  },
+  "description": {
+    "en": "Plugins by Sovero: experts, themes, camera and voice, Russian locale and developer tools for DeepSeek Harness.",
+    "ru": "Плагины Sovero: эксперты, темы, камера и голос, русский язык и инструменты разработчика для DeepSeek Harness."
+  },
+  "metadata": {
+    "categories": {
+      "experts": {
+        "title": {
+          "en": "Experts",
+          "ru": "Эксперты"
+        }
+      },
+      "themes": {
+        "title": {
+          "en": "Themes",
+          "ru": "Темы"
+        }
+      },
+      "media": {
+        "title": {
+          "en": "Camera & Voice",
+          "ru": "Камера и голос"
+        }
+      },
+      "language": {
+        "title": {
+          "en": "Language",
+          "ru": "Язык"
+        }
+      },
+      "interface": {
+        "title": {
+          "en": "Interface",
+          "ru": "Интерфейс"
+        }
+      },
+      "tools": {
+        "title": {
+          "en": "Tools",
+          "ru": "Инструменты"
+        }
+      },
+      "developer": {
+        "title": {
+          "en": "Development",
+          "ru": "Разработка"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh_experts_plgn",
+      "title": {
+        "en": "Experts & Teams",
+        "ru": "Эксперты и команды"
+      },
+      "description": {
+        "en": "Catalog of 500+ expert roles and teams in the left menu and the composer: role picker, delegation, self-learning memory and compact intermediate results.",
+        "ru": "Каталог из 500+ ролей и команд в левом меню и окне диалога: выбор эксперта, делегирование, самообучающаяся память и промежуточные итоги."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-experts-plgn",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-experts-plgn"
+      },
+      "metadata": {
+        "category": "experts",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "dsh-bundle",
+          "experts",
+          "team",
+          "catalog",
+          "experts-panel"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.31.4",
+          "publishTimestamp": 1797782703,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "3a3751b9a9dee9293adfa0ba6e43f8d6d79f91d9",
+            "path": "dsh-experts-plgn"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ItCt0LrRgdC/0LXRgNGC0YsiPg0KICA8ZyBmaWxsPSIjNEY1QkQ1Ij4NCiAgICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjExIiByPSI0LjYiLz4NCiAgICA8cGF0aCBkPSJNMTggMTYuOWMtNS4wNSAwLTkuMTUgMy40LTkuMTUgNy42IDAgMSAuODIgMS44MiAxLjgzIDEuODJoMTQuNjRjMS4wMSAwIDEuODMtLjgyIDEuODMtMS44MiAwLTQuMi00LjEtNy42LTkuMTUtNy42WiIvPg0KICA8L2c+DQogIDxnIGZpbGw9IiM0RjVCRDUiIGZpbGwtb3BhY2l0eT0iMC41Ij4NCiAgICA8Y2lyY2xlIGN4PSI3LjYiIGN5PSIxNCIgcj0iMy4wNSIvPg0KICAgIDxwYXRoIGQ9Ik03LjYgMTcuNzVjLTMuMjQgMC01Ljg3IDIuMTgtNS44NyA0Ljg3IDAgLjY0LjUzIDEuMTYgMS4xNyAxLjE2aDMuNTZhOC44IDguOCAwIDAgMSAzLjYxLTQuNjIgNi41NiA2LjU2IDAgMCAwLTIuNDctLjQxWiIvPg0KICAgIDxjaXJjbGUgY3g9IjI4LjQiIGN5PSIxNCIgcj0iMy4wNSIvPg0KICAgIDxwYXRoIGQ9Ik0yOC40IDE3Ljc1YzMuMjQgMCA1Ljg3IDIuMTggNS44NyA0Ljg3IDAgLjY0LS41MyAxLjE2LTEuMTcgMS4xNmgtMy41NmE4LjggOC44IDAgMCAwLTMuNjEtNC42MiA2LjU2IDYuNTYgMCAwIDEgMi40Ny0uNDFaIi8+DQogIDwvZz4NCiAgPHBhdGggZmlsbD0iI0U4ODMzQSIgZD0iTTI5LjEgMi42Yy4zIDIuNTUuOSAzLjE1IDMuNDUgMy40NS0yLjU1LjMtMy4xNS45LTMuNDUgMy40NS0uMy0yLjU1LS45LTMuMTUtMy40NS0zLjQ1IDIuNTUtLjMgMy4xNS0uOSAzLjQ1LTMuNDVaIi8+DQo8L3N2Zz4NCg=="
+    },
+    {
+      "name": "dsh-ekspert",
+      "title": {
+        "en": "Expert",
+        "ru": "Эксперт"
+      },
+      "description": {
+        "en": "Russian-language domain expert catalog invoked as sub-agents through the @ menu.",
+        "ru": "Каталог предметных экспертов на русском языке, вызываемых как под-агенты через @-меню."
+      },
+      "author": "Балу",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-ekspert",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-ekspert"
+      },
+      "metadata": {
+        "category": "experts",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "deepseek-harness",
+          "ekspert",
+          "expert-roster",
+          "эксперты",
+          "под-агенты",
+          "мульти-агент"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1793601862,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "f3a485b7c8c9e5138b75043f7d2bcc9825600b7c",
+            "path": "dsh-ekspert"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij4NCiAgPGRlZnM+DQogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiZ0dyYWQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzFlM2E1ZiIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMGQxYjJhIi8+DQogICAgPC9saW5lYXJHcmFkaWVudD4NCiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImFjY2VudEdyYWQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjAlIj4NCiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMGQ0YWEiLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwOTlmZiIvPg0KICAgIDwvbGluZWFyR3JhZGllbnQ+DQogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTUwJSIgeT0iLTUwJSIgd2lkdGg9IjIwMCUiIGhlaWdodD0iMjAwJSI+DQogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI0IiByZXN1bHQ9ImJsdXIiLz4NCiAgICAgIDxmZU1lcmdlPg0KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz4NCiAgICAgICAgPGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+DQogICAgICA8L2ZlTWVyZ2U+DQogICAgPC9maWx0ZXI+DQogIDwvZGVmcz4NCiAgDQogIDwhLS0gQmFja2dyb3VuZCAtLT4NCiAgPHJlY3Qgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIHJ4PSIyNCIgZmlsbD0idXJsKCNiZ0dyYWQpIi8+DQogIA0KICA8IS0tIFN1YnRsZSBncmlkIHBhdHRlcm4gLS0+DQogIDxnIG9wYWNpdHk9IjAuMDgiPg0KICAgIDxwYXR0ZXJuIGlkPSJncmlkIiB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiPg0KICAgICAgPHBhdGggZD0iTTE2IDAgTDAgMCAwIDE2IiBzdHJva2U9IiMwMGQ0YWEiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJub25lIi8+DQogICAgPC9wYXR0ZXJuPg0KICAgIDxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiByeD0iMjQiIGZpbGw9InVybCgjZ3JpZCkiLz4NCiAgPC9nPg0KICANCiAgPCEtLSBDZW50cmFsIGhleGFnb24gKGV4cGVydCBiYWRnZSkgLS0+DQogIDxnIGZpbHRlcj0idXJsKCNnbG93KSI+DQogICAgPHBvbHlnb24gcG9pbnRzPSI2NCwyNCA5NCw0MCA5NCw3MiA2NCw4OCAzNCw3MiAzNCw0MCIgDQogICAgICAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2FjY2VudEdyYWQpIiBzdHJva2Utd2lkdGg9IjMiLz4NCiAgICA8cG9seWdvbiBwb2ludHM9IjY0LDMwIDg4LDQ0IDg4LDcwIDY0LDg0IDQwLDcwIDQwLDQ0IiANCiAgICAgICAgICAgICBmaWxsPSJ1cmwoI2FjY2VudEdyYWQpIiBvcGFjaXR5PSIwLjE1Ii8+DQogIDwvZz4NCiAgDQogIDwhLS0gQ29ubmVjdGlvbiBsaW5lcyAobmV0d29yayBvZiBleHBlcnRzKSAtLT4NCiAgPGcgc3Ryb2tlPSJ1cmwoI2FjY2VudEdyYWQpIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC43Ij4NCiAgICA8bGluZSB4MT0iNjQiIHkxPSIyNCIgeDI9IjY0IiB5Mj0iOCIvPg0KICAgIDxsaW5lIHgxPSI5NCIgeTE9IjQwIiB4Mj0iMTEyIiB5Mj0iMzIiLz4NCiAgICA8bGluZSB4MT0iOTQiIHkxPSI3MiIgeDI9IjExMiIgeTI9IjgwIi8+DQogICAgPGxpbmUgeDE9IjY0IiB5MT0iODgiIHgyPSI2NCIgeTI9IjEwNCIvPg0KICAgIDxsaW5lIHgxPSIzNCIgeTE9IjcyIiB4Mj0iMTYiIHkyPSI4MCIvPg0KICAgIDxsaW5lIHgxPSIzNCIgeTE9IjQwIiB4Mj0iMTYiIHkyPSIzMiIvPg0KICA8L2c+DQogIA0KICA8IS0tIE5vZGUgY2lyY2xlcyBhdCBsaW5lIGVuZHMgLS0+DQogIDxnIGZpbGw9InVybCgjYWNjZW50R3JhZCkiPg0KICAgIDxjaXJjbGUgY3g9IjY0IiBjeT0iOCIgcj0iNSIvPg0KICAgIDxjaXJjbGUgY3g9IjExMiIgY3k9IjMyIiByPSI1Ii8+DQogICAgPGNpcmNsZSBjeD0iMTEyIiBjeT0iODAiIHI9IjUiLz4NCiAgICA8Y2lyY2xlIGN4PSI2NCIgY3k9IjEwNCIgcj0iNSIvPg0KICAgIDxjaXJjbGUgY3g9IjE2IiBjeT0iODAiIHI9IjUiLz4NCiAgICA8Y2lyY2xlIGN4PSIxNiIgY3k9IjMyIiByPSI1Ii8+DQogIDwvZz4NCiAgDQogIDwhLS0gQ2VudGVyIGFjY2VudCAtLT4NCiAgPGNpcmNsZSBjeD0iNjQiIGN5PSI1NiIgcj0iMTIiIGZpbGw9InVybCgjYWNjZW50R3JhZCkiIG9wYWNpdHk9IjAuOSI+DQogICAgPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwLjk7MC41OzAuOSIgZHVyPSIzcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4NCiAgPC9jaXJjbGU+DQogIA0KICA8IS0tIFJ1c3NpYW4gItCtIiBsZXR0ZXIgaW4gY2VudGVyIC0tPg0KICA8dGV4dCB4PSI2NCIgeT0iNjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIA0KICAgICAgICBmb250LWZhbWlseT0ic3lzdGVtLXVpLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjI0IiBmb250LXdlaWdodD0iNzAwIiANCiAgICAgICAgZmlsbD0iIzBkMWIyYSI+0K08L3RleHQ+DQogIA0KICA8IS0tIFN1YnRsZSByaW5nIC0tPg0KICA8Y2lyY2xlIGN4PSI2NCIgY3k9IjU2IiByPSIyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2FjY2VudEdyYWQpIiBzdHJva2Utd2lkdGg9IjEuNSIgb3BhY2l0eT0iMC4zIi8+DQo8L3N2Zz4="
+    },
+    {
+      "name": "dsh-sovero-themes",
+      "title": {
+        "en": "Sovero Looks",
+        "ru": "Образы Sovero"
+      },
+      "description": {
+        "en": "Every Sovero theme in one plugin: Claude Code, Ocean, Veil of Ulgard and Deep Space switched from the left panel.",
+        "ru": "Все темы Sovero в одном плагине: Claude Code, «Океан», «Покров Ульгарда» и «Глубокий космос» переключаются из панели слева."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-sovero-themes",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-sovero-themes"
+      },
+      "metadata": {
+        "category": "themes",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "theme",
+          "themes",
+          "sovero"
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.0.0",
+          "publishTimestamp": 1796674921,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "ba2af590b165158da37d8b0a0bdf3f9e1482eea3",
+            "path": "dsh-sovero-themes"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2Ij4NCiAgPGRlZnM+DQogICAgPGNsaXBQYXRoIGlkPSJzdC10aGVtZS1jbGlwIj4NCiAgICAgIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTgiIHI9IjExLjUiIC8+DQogICAgPC9jbGlwUGF0aD4NCiAgPC9kZWZzPg0KICA8ZyBjbGlwLXBhdGg9InVybCgjc3QtdGhlbWUtY2xpcCkiPg0KICAgIDxyZWN0IHg9IjYiIHk9IjYiIHdpZHRoPSI4IiBoZWlnaHQ9IjI0IiBmaWxsPSIjZDk3NzU3IiAvPg0KICAgIDxyZWN0IHg9IjE0IiB5PSI2IiB3aWR0aD0iOCIgaGVpZ2h0PSIyNCIgZmlsbD0iI2YwZWVlNiIgLz4NCiAgICA8cmVjdCB4PSIyMiIgeT0iNiIgd2lkdGg9IjgiIGhlaWdodD0iMjQiIGZpbGw9IiMxZjFlMWMiIC8+DQogIDwvZz4NCiAgPGNpcmNsZSBjeD0iMTgiIGN5PSIxOCIgcj0iMTEuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2QzZDNhIiBzdHJva2Utd2lkdGg9IjEuNCIgLz4NCiAgPGNpcmNsZSBjeD0iMTgiIGN5PSIxOCIgcj0iMy4yIiBmaWxsPSIjZDk3NzU3IiAvPg0KPC9zdmc+DQo="
+    },
+    {
+      "name": "dsh-ocean-theme",
+      "title": {
+        "en": "Ocean Theme",
+        "ru": "Тема «Океан»"
+      },
+      "description": {
+        "en": "Animated ocean under the interface: fish schools, whales, sharks, jellyfish, kelp and a shipwreck; the pointer makes ripples.",
+        "ru": "Анимированный океан под интерфейсом: косяки рыб, киты, акулы, медузы, водоросли и затонувший корабль; рябь за указателем."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-ocean-theme",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-ocean-theme"
+      },
+      "metadata": {
+        "category": "themes",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "dsh-theme",
+          "ocean",
+          "theme"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.2",
+          "publishTimestamp": 1796673881,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "61a292f0a890278292839f3e09c5d98390266fe5",
+            "path": "dsh-ocean-theme"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-veil-of-ulgard",
+      "title": {
+        "en": "Veil of Ulgard Theme",
+        "ru": "Тема «Покров Ульгарда»"
+      },
+      "description": {
+        "en": "Dark fantasy: a night over a dead city, spires, a veiled moon, ravens and ash; a seeker lantern follows the pointer.",
+        "ru": "Тёмное фэнтези: ночь над мёртвым городом, башни, луна за покровом, вороны и пепел; фонарь искателя следует за курсором."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-veil-of-ulgard",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-veil-of-ulgard"
+      },
+      "metadata": {
+        "category": "themes",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "dsh-theme",
+          "dark-fantasy",
+          "theme"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.3.1",
+          "publishTimestamp": 1796673919,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "55a66e2e5b057d3140225fdea5730db69f7de3ae",
+            "path": "dsh-veil-of-ulgard"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-poslanik-deep-space",
+      "title": {
+        "en": "Deep Space Theme",
+        "ru": "Тема «Глубокий космос»"
+      },
+      "description": {
+        "en": "Stars, nebulae, black holes, planets and ships with trails; pointer movement perturbs the space.",
+        "ru": "Звёзды, туманности, чёрные дыры, планеты и корабли со шлейфами; движение мыши возмущает пространство."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-poslanik-deep-space",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-poslanik-deep-space"
+      },
+      "metadata": {
+        "category": "themes",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "dsh-theme",
+          "deep-space",
+          "poslanik"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.5.2",
+          "publishTimestamp": 1796673894,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "c6f7cc04061131395d5d1ecf896ae387725b2870",
+            "path": "dsh-poslanik-deep-space"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-theme-claude-code",
+      "title": {
+        "en": "Claude Code Theme",
+        "ru": "Тема Claude Code"
+      },
+      "description": {
+        "en": "Warm graphite surfaces, a coral accent and an ivory light palette in the Claude Code style.",
+        "ru": "Тёплый графит, коралловый акцент и светлая палитра цвета слоновой кости в стиле Claude Code."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-theme-claude-code",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-theme-claude-code"
+      },
+      "metadata": {
+        "category": "themes",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "dsh-bundle",
+          "theme",
+          "claude-code",
+          "palette"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.3",
+          "publishTimestamp": 1796673906,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "3abcd77f73b40daaf0d8dc335ff3f6e5fbc2392e",
+            "path": "dsh-theme-claude-code"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2Ij4NCiAgPGRlZnM+DQogICAgPGNsaXBQYXRoIGlkPSJjYy10aGVtZS1jbGlwLWNoaXAiPg0KICAgICAgPGNpcmNsZSBjeD0iMTgiIGN5PSIxOCIgcj0iMTEuNSIgLz4NCiAgICA8L2NsaXBQYXRoPg0KICA8L2RlZnM+DQogIDxnIGNsaXAtcGF0aD0idXJsKCNjYy10aGVtZS1jbGlwLWNoaXApIj4NCiAgICA8cmVjdCB4PSI2IiB5PSI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMjQiIGZpbGw9IiMxZjFlMWMiIC8+DQogICAgPHJlY3QgeD0iMTgiIHk9IjYiIHdpZHRoPSIxMiIgaGVpZ2h0PSIyNCIgZmlsbD0iI2YwZWVlNiIgLz4NCiAgPC9nPg0KICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjE4IiByPSIxMS41IiBmaWxsPSJub25lIiBzdHJva2U9IiNkOTc3NTciIHN0cm9rZS13aWR0aD0iMS40IiAvPg0KICA8Y2lyY2xlIGN4PSIxOCIgY3k9IjE4IiByPSIzLjYiIGZpbGw9IiNkOTc3NTciIC8+DQo8L3N2Zz4NCg=="
+    },
+    {
+      "name": "dsh-camera-live",
+      "title": {
+        "en": "Camera Live",
+        "ru": "Камера в эфире"
+      },
+      "description": {
+        "en": "Stream frames from a PC or phone camera into the current DSH session: view a frame, ask the assistant about it, run interval auto review.",
+        "ru": "Трансляция кадров с камеры ПК или смартфона в текущую сессию DSH: просмотр кадра, вопрос ассистенту по нему и авто-опрос по интервалу."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-camera-live",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-camera-live"
+      },
+      "metadata": {
+        "category": "media",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "camera",
+          "vision",
+          "webcam",
+          "smartphone"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.3.0",
+          "publishTimestamp": 1797778554,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "2c6bd3312992113ef4ffb80ad01b1d7b13e1bd20",
+            "path": "dsh-camera-live"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkNhbWVyYSBsaXZlIj4NCiAgPGRlZnM+DQogICAgPGxpbmVhckdyYWRpZW50IGlkPSJjYW1Cb2R5IiB4MT0iNSIgeTE9IjkiIHgyPSIzMSIgeTI9IjI5IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+DQogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMkY5RDhCIi8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzNTY4QzgiLz4NCiAgICA8L2xpbmVhckdyYWRpZW50Pg0KICAgIDxtYXNrIGlkPSJsZW5zQ3V0Ij4NCiAgICAgIDxyZWN0IHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgZmlsbD0iI2ZmZiIvPg0KICAgICAgPGNpcmNsZSBjeD0iMTQuNSIgY3k9IjE5LjUiIHI9IjUuNiIgZmlsbD0iIzAwMCIvPg0KICAgIDwvbWFzaz4NCiAgPC9kZWZzPg0KICA8ZyBtYXNrPSJ1cmwoI2xlbnNDdXQpIj4NCiAgICA8cmVjdCB4PSI0LjUiIHk9IjkiIHdpZHRoPSIyMCIgaGVpZ2h0PSIxNi41IiByeD0iNC41IiBmaWxsPSJ1cmwoI2NhbUJvZHkpIi8+DQogICAgPHBhdGggZD0iTTIyLjcgMTUuOCAzMC41IDExLjJ2MTUuNGwtNy44LTQuNHoiIGZpbGw9InVybCgjY2FtQm9keSkiLz4NCiAgPC9nPg0KICA8Y2lyY2xlIGN4PSIxNC41IiBjeT0iMTkuNSIgcj0iNS40IiBzdHJva2U9InVybCgjY2FtQm9keSkiIHN0cm9rZS13aWR0aD0iMi4zIi8+DQogIDxjaXJjbGUgY3g9IjI2LjgiIGN5PSIxMC40IiByPSIzLjMiIGZpbGw9IiM0RUQ0QTQiLz4NCjwvc3ZnPg0K"
+    },
+    {
+      "name": "dsh-client-voice-eternia",
+      "title": {
+        "en": "Eternia Voice Input",
+        "ru": "Голосовой ввод Eternia"
+      },
+      "description": {
+        "en": "Voice input for DSH: microphone button, Russian speech recognition, text inserted at the caret, conversation mode with spoken replies.",
+        "ru": "Голосовой ввод для DSH: кнопка микрофона, распознавание русской речи, вставка текста в позицию курсора, режим разговора с озвучиванием ответов."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-client-voice-eternia",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-client-voice-eternia"
+      },
+      "metadata": {
+        "category": "media",
+        "keywords": [
+          "dsh",
+          "deepseek-harness",
+          "dsh-plugin",
+          "voice",
+          "speech-to-text",
+          "asr",
+          "tts",
+          "russian",
+          "heman"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.1",
+          "publishTimestamp": 1791215021,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "bbfa26ba91d90a193255190a8f50e63a25498978",
+            "path": "dsh-client-voice-eternia"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-russian-locale",
+      "title": {
+        "en": "Russian Locale",
+        "ru": "Русский язык"
+      },
+      "description": {
+        "en": "Russian language pack for DSH: adds the Russian language and Russian dictionaries for installed plugins.",
+        "ru": "Русский языковой пакет DSH: добавляет язык «Русский» и русские словари для установленных плагинов."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-russian-locale",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-russian-locale"
+      },
+      "metadata": {
+        "category": "language",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "locale",
+          "i18n",
+          "russian"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1796673932,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "10ce3c0bf55806b0de85b457d6375566345e6f69",
+            "path": "dsh-russian-locale"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-restart-buttons",
+      "title": {
+        "en": "Restart Buttons",
+        "ru": "Кнопки перезапуска"
+      },
+      "description": {
+        "en": "Two buttons in the sidebar footer: reload the interface and fully restart DSH Desktop on Windows.",
+        "ru": "Две кнопки в подвале боковой панели: перезагрузка интерфейса и полный перезапуск DSH Desktop на Windows."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-restart-buttons",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-restart-buttons"
+      },
+      "metadata": {
+        "category": "interface",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "dsh-restart",
+          "restart",
+          "reload",
+          "sidebar"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1791293060,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "b7d95b741fbfef760bfdcdb26001cf4c5738c28b",
+            "path": "dsh-restart-buttons"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-token-economizer",
+      "title": {
+        "en": "Token Economizer",
+        "ru": "Экономия токенов"
+      },
+      "description": {
+        "en": "Session event accounting and per-repository facts, memory tools and token cost hints for DSH agents.",
+        "ru": "Учёт событий сессий и фактов репозитория, инструменты памяти и подсказки по стоимости токенов для агентов DSH."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-token-economizer",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-token-economizer"
+      },
+      "metadata": {
+        "category": "tools",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "token-economizer",
+          "cost-control",
+          "agent-optimization"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797322829,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "61ff631cabceef5381da4bdb5357039deb48231d",
+            "path": "dsh-token-economizer"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-deft-mcp",
+      "title": {
+        "en": "Deft UI Skills (MCP)",
+        "ru": "Deft: навыки UI (MCP)"
+      },
+      "description": {
+        "en": "Deft skills MCP server for UI/UX and frontend: search and read 400+ skills through the free read-only endpoint.",
+        "ru": "MCP-сервер навыков Deft для UI/UX и фронтенда: поиск и чтение 400+ навыков через бесплатный read-only endpoint."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-deft-mcp",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-deft-mcp"
+      },
+      "metadata": {
+        "category": "tools",
+        "keywords": [
+          "dsh",
+          "dsh-mcp",
+          "deft",
+          "ui",
+          "ux",
+          "design"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1795964708,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "528cde2a52c3088dc77fa6cc85063c6287a7d15c",
+            "path": "dsh-deft-mcp"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh_devbench",
+      "title": {
+        "en": "Developer Bench",
+        "ru": "Стенд разработчика"
+      },
+      "description": {
+        "en": "DSH developer bench: verify, reload, publish and screenshot the live GUI for workshop plugins.",
+        "ru": "Стенд разработчика DSH: проверка, перезагрузка, публикация и скриншот живого GUI для плагинов мастерской."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/master/dsh-devbench",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-devbench"
+      },
+      "metadata": {
+        "category": "developer",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "dsh-bundle",
+          "devbench",
+          "publish",
+          "reload",
+          "screenshot"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796224189,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "21ded1b7bc51a53075d2e3977cf0f46350080087",
+            "path": "dsh-devbench"
+          }
+        }
+      ]
+    }
+  ]
+}
