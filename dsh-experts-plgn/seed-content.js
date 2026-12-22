@@ -14,7 +14,7 @@
  */
 
 /** Revision of the shipped catalog text and composition. */
-export const SEED_REVISION = 30
+export const SEED_REVISION = 31
 
 
 export const SEED_EXPERTS = [

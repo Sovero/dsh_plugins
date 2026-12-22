@@ -123,6 +123,98 @@ const TEAM_NAMES = {
 }
 
 /**
+ * Настоящие должности для записей, у которых каталог WorkBuddy хранит не
+ * профессию, а название команды, тему или действие («Студия разработки игр»,
+ * «Заметки встреч», «Анализ…»). Ключ — стабильный id сида. Меняется только
+ * должность в имени и role prompt; имя человека, id, направление, портрет и
+ * состав групп остаются прежними.
+ */
+const JOB_TITLES = {
+  'seed-wb-m-trend-analyst': 'Аналитик трендов и переломных точек',
+  'seed-wb-fundusdiseaseanalysis': 'Специалист по заболеваниям глазного дна',
+  'seed-wb-m-structure-analyst': 'Аналитик связей и состава таблиц',
+  'seed-wb-m-gstack-security-officer': 'Аудитор безопасности OWASP+STRIDE',
+  'seed-wb-indonesiabdexpert': 'Консультант по бизнесу в Индонезии',
+  'seed-wb-m-video-motion-agent': 'Видеомонтажёр и моушн-дизайнер',
+  'seed-wb-vibeknowdesignvideo': 'Дизайнер видео из документов',
+  'seed-wb-viraltopicmaster': 'Стратег вирусных тем',
+  'seed-wb-m-doc-generator': 'Специалист по генерации контента',
+  'seed-wb-executivesummarygenerator': 'Составитель executive summary',
+  'seed-wb-nuwa': 'Инженер дистилляции мышления',
+  'seed-wb-omicsoriexpert': 'Дизайнер ферментов',
+  'seed-wb-aimeetingnotes': 'Секретарь по заметкам встреч',
+  'seed-wb-m-frontend-slides-renderer': 'Фронтенд-разработчик HTML-слайдов',
+  'seed-wb-fbsirmomdialogueexpert': 'Автор историй о маме',
+  'seed-wb-healthcaremarketingcomplianceexpert': 'Комплаенс-специалист в медмаркетинге',
+  'seed-wb-fbsiraigccomplianceredteam': 'Комплаенс-специалист AIGC-маркетинга',
+  'seed-wb-egyptmarketing': 'Маркетолог рынка Египта',
+  'seed-wb-malaysiamarketing': 'Маркетолог рынка Малайзии',
+  'seed-wb-uaemarketingadvisor': 'Маркетолог рынка ОАЭ',
+  'seed-wb-thaimarketingcreative': 'Маркетолог рынка Таиланда',
+  'seed-wb-m-gstack-product-reviewer': 'Продуктовый ревьюер',
+  'seed-wb-newsbriefingexpert': 'Составитель новостных брифингов',
+  'seed-wb-tietutoutiao': 'Дизайнер медиаобложек',
+  'seed-wb-m-gstack-investigator': 'Инженер по поиску первопричин',
+  'seed-wb-pneumoniaaianalyst': 'Специалист по оценке пневмонии по КТ',
+  'seed-wb-aihumanizer': 'Редактор-гуманизатор текста',
+  'seed-wb-fbsirbeikeyi': 'Методист по планированию уроков',
+  'seed-wb-behavioralnudgeengine': 'Дизайнер поведенческих подталкиваний',
+  'seed-wb-m-anomaly-analyst': 'Аналитик аномалий и рисков',
+  'seed-wb-omicsscbertexpert': 'Специалист по предобучению single-cell',
+  'seed-wb-omicstfoldexpert': 'Исследователь структуры антител',
+  'seed-wb-yunzhidocqualityexpert': 'Контролёр качества документов',
+  'seed-wb-m-qa': 'QA-инженер поставки',
+  'seed-wb-invoiceverifyexpert': 'Специалист по проверке счетов',
+  'seed-wb-aishifuexpert': 'Продюсер AI-курсов',
+  'seed-wb-omicsscproteinexpert': 'Специалист по протеомике single-cell',
+  'seed-wb-hskdevopsexpert': 'Инженер по выпуску и отладке фронтенда',
+  'seed-wb-egyptpublicaffairs': 'Эксперт по публичной сфере Египта',
+  'seed-wb-indonesiapaexpert': 'Эксперт по публичной сфере Индонезии',
+  'seed-wb-uaepublicaffairs': 'Эксперт по публичной сфере ОАЭ',
+  'seed-wb-trendhunter': 'Аналитик трендов',
+  'seed-wb-brazilcompanyquery': 'Консультант по бизнесу в Бразилии',
+  'seed-wb-m-gstack-designer': 'Ревьюер дизайн-систем и визуала',
+  'seed-wb-huashudocreviewer': 'Ревьюер договоров',
+  'seed-wb-m-html-ppt-presenter': 'Дизайнер HTML-презентаций',
+  'seed-wb-databrainopinionexpert': 'Аналитик репутации игроков',
+  'seed-wb-kdocsknowledgecollector': 'Сборщик знаний',
+  'seed-wb-familyeducationcoach': 'Коуч по семейному образованию',
+  'seed-wb-m-deaigc-reviewer': 'Эксперт по имитации рецензирования',
+  'seed-wb-kdocspptcreator': 'Дизайнер презентаций',
+  'seed-wb-m-guizang-renderer': 'Верстальщик китайских HTML-презентаций',
+  'seed-wb-novelcreator': 'Сценарист-рассказчик',
+  'seed-wb-egyptstrategicadvisory': 'Советник по стратегии Египта',
+  'seed-wb-uaestrategicadvisor': 'Советник по стратегии ОАЭ',
+  'seed-wb-m-game-development-studio-team-lead': 'Руководитель студии разработки игр',
+  'seed-wb-jinshujutableexpert': 'Специалист по таблицам Jinshuju',
+  'seed-wb-m-gstack-qa-lead': 'Руководитель тестирования и релиза',
+  'seed-wb-ihrconference': 'Организатор умных собеседований',
+  'seed-wb-kdocsdatatable': 'Специалист по умным таблицам Kingsoft',
+  'seed-wb-kdocsdocbutler': 'Специалист по документам Kingsoft',
+  'seed-wb-brazilrfbexpert': 'Налогово-финансовый консультант Бразилии',
+  'seed-wb-malaysiafinancetax': 'Налогово-финансовый консультант Малайзии',
+  'seed-wb-sgfinancetax': 'Налогово-финансовый эксперт Сингапура',
+  'seed-wb-jinshujuexpert': 'Специалист по формам и данным',
+  'seed-wb-qingflowhrexpert': 'Специалист по цифровизации HR',
+  'seed-wb-indonesiadigitallawexpert': 'Консультант по цифровому праву Индонезии',
+  'seed-wb-malaysiahradmin': 'HR-администратор в Малайзии',
+  'seed-wb-southafricahradmin': 'HR-администратор в ЮАР',
+  'seed-wb-sghradminexpert': 'HR-администратор в Сингапуре',
+  'seed-wb-thailandhradmin': 'HR-администратор в Таиланде',
+  'seed-wb-frontendslides': 'Разработчик HTML-презентаций',
+}
+
+/**
+ * Должность записи: исправленная по id или переведённая профессия, как раньше.
+ * @param {string} id — id сида (seed-wb-…).
+ * @param {string} value — профессия из каталога.
+ * @returns {string}
+ */
+function jobTitle(id, value) {
+  return JOB_TITLES[id] ?? titled(translateProfession(value))
+}
+
+/**
  * Обрезать строку до потолка. Длинные должности из каталога иначе отбрасываются
  * при повторной загрузке (sanitizeData пропускает запись с именем длиннее 80).
  * @param {string} value
@@ -303,8 +395,8 @@ function tagLine(tags) {
  * @param {string} direction — направление плагина.
  * @returns {string}
  */
-function agentBrief(agent, direction) {
-  const profession = titled(translateProfession(agent.profession_ru || agent.profession || agent.name_ru))
+function agentBrief(agent, direction, role = '') {
+  const profession = role === '' ? titled(translateProfession(agent.profession_ru || agent.profession || agent.name_ru)) : role
   const summary = String(agent.description_ru || agent.description || '').trim()
   const tags = Array.isArray(agent.tags_ru) ? agent.tags_ru : (Array.isArray(agent.tags) ? agent.tags : [])
   const tagl = tagLine(tags)
@@ -403,8 +495,8 @@ function leadBrief(teamName, leadRole, summary, roles, direction) {
  * @param {string} teamName — русское название команды (оно же в панели).
  * @returns {string}
  */
-function memberBrief(member, team, direction, teamName) {
-  const profession = titled(translateProfession(member.profession || member.name))
+function memberBrief(member, team, direction, teamName, role = '') {
+  const profession = role === '' ? titled(translateProfession(member.profession || member.name)) : role
   const teamSummary = String(team.description_ru || team.description || '').trim()
   return [
     `Ты — **${profession}**, специалист команды «${teamName}». ${teamSummary}`,
@@ -532,15 +624,16 @@ agents.forEach((agent, index) => {
     return
   }
   const identity = personFor(agent.name_ru || agent.name)
+  const role = jobTitle(expertId, agent.profession_ru || agent.profession || agent.name_ru)
   addedExpertIds.add(expertId)
   experts.push({
     id: expertId,
-    name: pairName(identity.person, titled(translateProfession(agent.profession_ru || agent.profession))),
+    name: pairName(identity.person, role),
     direction: agentDirection,
     icon: identity.icon ?? `face-${(index % FACES) + 1}`,
     ...(identity.gender === undefined ? {} : { gender: identity.gender }),
     introduced: INTRODUCED,
-    description: agentBrief(agent, directionFor(agent.category)),
+    description: agentBrief(agent, directionFor(agent.category), role),
   })
 })
 
@@ -569,7 +662,7 @@ teams.forEach((team, teamIndex) => {
       retiredExperts.push(id)
       continue
     }
-    const profession = titled(translateProfession(rawProfession))
+    const profession = jobTitle(id, rawProfession)
     if (isLegalRole(profession)) {
       retiredExperts.push(id)
       continue
@@ -586,7 +679,7 @@ teams.forEach((team, teamIndex) => {
       icon: identity.icon ?? `face-${((experts.length) % FACES) + 1}`,
       ...(identity.gender === undefined ? {} : { gender: identity.gender }),
       introduced: INTRODUCED,
-      description: memberBrief(member, team, directionFor(team.category), teamName),
+      description: memberBrief(member, team, directionFor(team.category), teamName, profession),
     })
     memberIds.push(id)
     memberRoles.push(profession)
@@ -605,7 +698,7 @@ teams.forEach((team, teamIndex) => {
   const leadProfession = lead === undefined ? '' : String(lead.profession || '').trim()
   // В строке руководителя нужна роль, а не назначенное имя: по каталогу
   // руководителя узнают именно по специальности.
-  const leadName = lead === undefined ? '' : titled(translateProfession(leadProfession))
+  const leadName = lead === undefined ? '' : jobTitle(`seed-wb-m-${slug(lead.id)}`, leadProfession)
   groups.push({
     id: `seed-group-wb-${slug(team.id)}`,
     name: teamName,
