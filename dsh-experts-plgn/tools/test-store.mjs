@@ -63,7 +63,7 @@ try {
   await test('seed catalog has the promised experts and groups', () => {
     const data = seedData()
     assert.equal(data.version, 13)
-    assert.equal(data.seedRevision, 32)
+    assert.equal(data.seedRevision, 33)
     assert.equal(data.experts.length, 455)
     assert.equal(data.groups.length, 32)
     // Hand-authored roles carry a portrait gender; the WorkBuddy import comes
@@ -140,6 +140,23 @@ try {
     assert.equal(ricardo.name, 'Рикардо — Ведущий инженер игрового движка')
     assert.match(ricardo.description, /Ты — \*\*Ведущий инженер игрового движка\*\*/u)
     assert.match(gameStudio.description, /- \*\*Состав:\*\* Руководитель студии разработки игр, Стратег игрового дизайна и нарратива, Ведущий инженер игрового движка,/u)
+    for (const [id, name] of [
+      ['seed-wb-m-art-director', 'Жаклин — Арт-директор игр'],
+      ['seed-wb-m-product-director', 'Йонас — Директор по продукту'],
+      ['seed-wb-kdocspdftoolbox', 'Мелисса — Специалист по работе с PDF'],
+      ['seed-wb-ipexpert', 'Чарли — Эксперт по интеллектуальным правам'],
+      ['seed-wb-m-release-ops-lead', 'Франческа — Менеджер релизов и live-операций'],
+      ['seed-game-qa', 'Вадим — QA-инженер игр'],
+      ['seed-backend-node', 'Максим — Backend-разработчик (Node.js/TypeScript)'],
+      ['seed-frontend', 'Илья — Frontend-разработчик (React)'],
+    ]) {
+      assert.equal(data.experts.find((expert) => expert.id === id).name, name)
+    }
+    for (const expert of data.experts) {
+      const title = roleKey(expert)
+      assert.ok([...title].length <= 40, `job title fits the name field: ${expert.id} (${title})`)
+      assert.equal(title.includes('…'), false, `job title is not truncated: ${expert.id} (${title})`)
+    }
     assert.ok(data.experts.some((expert) => expert.id === 'seed-product-manager'))
     assert.ok(data.experts.some((expert) => expert.id === 'seed-wb-aishifuexpert'))
     assert.ok(imported.every((expert) => !expert.description.includes('WorkBuddy Expert Center')), 'imported briefs do not name the catalog')
@@ -183,7 +200,7 @@ try {
       ['seed-game-3d-artist', 'Алиса — 3D-художник'],
       ['seed-game-technical-artist', 'Марк — Технический художник'],
       ['seed-level-designer', 'Полина — Дизайнер уровней'],
-      ['seed-game-qa', 'Вадим — QA игр'],
+      ['seed-game-qa', 'Вадим — QA-инженер игр'],
       ['seed-game-audio-designer', 'Вера — Звуковой дизайнер'],
       ['seed-game-economy-designer', 'Семён — Экономист игр'],
     ]) {
@@ -254,7 +271,7 @@ try {
     assert.ok(existsSync(file))
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
     assert.equal(onDisk.version, 13)
-    assert.equal(onDisk.seedRevision, 32)
+    assert.equal(onDisk.seedRevision, 33)
     assert.equal(onDisk.experts.length, 455)
     assert.deepEqual(readdirSync(join(root, 'fresh')), ['data.json'], 'no temporary files may survive a write')
   })
@@ -272,7 +289,7 @@ try {
     const file = join(dir, 'data.json')
     writeFileSync(file, JSON.stringify({
       version: 10,
-      seedRevision: 32,
+      seedRevision: 33,
       experts: [{ id: '1-staryj', name: 'Старый эксперт', direction: 'Backend', description: 'Проверка id.', icon: 'face-1', enabled: true }],
       groups: [],
     }), 'utf8')
@@ -432,7 +449,7 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.seedRevision, 32)
+    assert.equal(state.seedRevision, 33)
     assert.equal(state.version, 13)
     assert.equal(state.experts.length, 456, '455 seeded − 24 removed + 1 user + 24 re-added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-premium-dev'), 'new agency role added')
@@ -441,7 +458,7 @@ try {
       assert.ok(state.experts.some((entry) => entry.id === id), `new role ${id} added`)
     }
     assert.match(state.experts.find((entry) => entry.id === 'seed-backend-python').description, /Ты — \*\*Backend-разработчик/u)
-    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').name, 'Анна — Backend (Python)')
+    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').name, 'Анна — Backend-разработчик (Python)')
     assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').gender, 'female')
     assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').icon, 'face-3')
     assert.match(state.experts.find((entry) => entry.id === 'seed-premium-dev').icon, /^face-/u)
@@ -515,7 +532,7 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
 
     const state = createStore({ file, log: silent }).state()
-    assert.equal(state.seedRevision, 32)
+    assert.equal(state.seedRevision, 33)
     assert.equal(state.experts.length, 455, 'retiring a team does not remove its member experts')
     assert.equal(state.groups.length, 33, '32 shipped groups plus the user group')
     for (const id of retiredGroupIds) {
@@ -558,7 +575,7 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
 
     const state = createStore({ file, log: silent }).state()
-    assert.equal(state.seedRevision, 32)
+    assert.equal(state.seedRevision, 33)
     assert.equal(state.experts.length, 455, 'Tencent experts and duplicate role cards are removed')
     for (const id of ['seed-wb-m-software-product-manager', 'seed-wb-aishifu', 'seed-wb-tencentcharityexpert']) {
       assert.equal(state.experts.some((expert) => expert.id === id), false, `removed expert ${id}`)
@@ -570,7 +587,7 @@ try {
     assert.equal(repaired.expertIds.includes('seed-wb-m-software-product-manager'), false)
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
     assert.equal(onDisk.experts.length, 455)
-    assert.equal(onDisk.seedRevision, 32)
+    assert.equal(onDisk.seedRevision, 33)
   })
 
   await test('role selections are stored per session, survive reload, and can be cleared by target', () => {
@@ -777,14 +794,14 @@ try {
 
     const expertWithHelpers = buildRolePrompt({
       kind: 'expert',
-      expert: { id: 'seed-backend-python', name: 'Анна — Backend (Python)', direction: 'Backend', description: 'Backend-разработчик.' },
+      expert: { id: 'seed-backend-python', name: 'Анна — Backend-разработчик (Python)', direction: 'Backend', description: 'Backend-разработчик.' },
       colleagues: [
-        { id: 'seed-frontend', name: 'Илья — Frontend (React)', direction: 'Frontend', teams: ['Компания по разработке ПО'] },
+        { id: 'seed-frontend', name: 'Илья — Frontend-разработчик (React)', direction: 'Frontend', teams: ['Компания по разработке ПО'] },
         { id: 'seed-qa-auto', name: 'Роман — Автоматизатор тестов', direction: 'QA / тестирование', teams: ['Компания по разработке ПО'] },
       ],
     }, { summonAvailable: true })
     assert.match(expertWithHelpers, /Your team colleagues/u)
-    assert.match(expertWithHelpers, /Илья — Frontend \(React\).*id: seed-frontend.*Компания по разработке ПО/u)
+    assert.match(expertWithHelpers, /Илья — Frontend-разработчик \(React\).*id: seed-frontend.*Компания по разработке ПО/u)
     assert.match(expertWithHelpers, /Роман — Автоматизатор тестов.*id: seed-qa-auto/u)
     assert.match(expertWithHelpers, /action `summon`/u, 'a simple expert uses summon to bring colleagues in')
     assert.match(expertWithHelpers, /search the whole catalog with the `experts` tool, action `list`/u, 'external experts are found through the catalog')
@@ -859,7 +876,7 @@ try {
     const childPrompt = buildRolePrompt({
       kind: 'expert',
       expert: { id: 'designer-1', name: 'София — Продуктовый дизайнер', direction: 'Дизайн', description: 'Дизайн.' },
-      colleagues: [{ id: 'seed-frontend', name: 'Илья — Frontend (React)', direction: 'Frontend', teams: ['Компания по разработке ПО'] }],
+      colleagues: [{ id: 'seed-frontend', name: 'Илья — Frontend-разработчик (React)', direction: 'Frontend', teams: ['Компания по разработке ПО'] }],
     }, { summoned: true, summonAvailable: true, delegationLevel: 1, maxDelegationLevel: 4 })
     assert.match(childPrompt, /summoned subagent of the expert above you/u, 'a summoned child knows it is a subagent')
     assert.doesNotMatch(childPrompt, /Turn protocol, mandatory/u, 'a child is not asked for a report it cannot make')
@@ -988,7 +1005,7 @@ try {
     assert.equal(sent.length, 3, 'each nested caller notifies its parent at helper start')
     assert.ok(sent.every((message) => message.text.includes('привлёк помощников при начале работы')))
     assert.equal(sent[0].targetId, rootId, 'the first nested caller reports to the root')
-    assert.match(sent[0].text, /Илья — Frontend \(React\)/u, 'the summoning expert is named')
+    assert.match(sent[0].text, /Илья — Frontend-разработчик \(React\)/u, 'the summoning expert is named')
     assert.match(sent[0].text, /Роман — Автоматизатор тестов/u, 'the invited helper is named')
     assert.match(sent[0].text, /Кусок seed-qa-auto/u, 'the start notice carries the nested task')
     assert.equal(sent[1].targetId, chain[0], 'the next level reports to its own caller')

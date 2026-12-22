@@ -143,7 +143,7 @@ try {
 
   await test('experienceFromReport strips the role header and bounds the note', () => {
     assert.equal(experienceFromReport(''), '')
-    assert.equal(experienceFromReport('**Анна — Backend (Python)**\n\nГотово: тесты зелёные.'), 'Готово: тесты зелёные.')
+    assert.equal(experienceFromReport('**Анна — Backend-разработчик (Python)**\n\nГотово: тесты зелёные.'), 'Готово: тесты зелёные.')
     const long = `**Максим — Backend**\n\n${'Вступление. '.repeat(30)}Вывод: важно кэшировать конфиг. ${'Детали. '.repeat(120)}`
     const summary = experienceFromReport(long)
     assert.ok(summary.length > 0 && summary.length <= MEMORY_LIMITS.noteChars)

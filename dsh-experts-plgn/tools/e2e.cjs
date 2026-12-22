@@ -21,7 +21,7 @@ const EXPERT_EDITED = 'E2E Эксперт (изм.)'
 const GROUP = 'E2E Группа'
 const GROUP_EDITED = 'E2E Группа (изм.)'
 const PREFIX = 'E2E '
-const ANNA = 'Анна — Backend (Python)'
+const ANNA = 'Анна — Backend-разработчик (Python)'
 const SERGEY = 'Сергей — Разработчик 1С'
 
 const report = { steps: [], shots: [], failures: [], startedAt: new Date().toISOString() }
@@ -741,7 +741,7 @@ async function main() {
       await openRoleMenu()
       const menuWithout = await evaluate(`document.querySelector('.dx-role-menu').innerText`)
       assert.equal(menuWithout.includes(ANNA), false, 'disabled expert is not offered')
-      assert.ok(menuWithout.includes('Максим — Backend (Node.js)'), 'other experts stay offered')
+      assert.ok(menuWithout.includes('Максим — Backend-разработчик (Node.js/TypeScript)'), 'other experts stay offered')
       await shot('role-menu-disabled-filtered')
       await gui.key('Escape', 'Escape', 27, 0)
       await waitFor(`!document.querySelector('.dx-role-menu')`, 'role menu closed')
@@ -778,7 +778,7 @@ async function main() {
 
       const autoSwitch = await pageFetch('role.set', { sessionId: composerSessionId, kind: 'expert', id: 'seed-backend-node' })
       assert.equal(autoSwitch.status, 200, 'external role switch accepted')
-      await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Максим — Backend (Node.js)'`, 'composer follows an external role switch')
+      await waitFor(`(document.querySelector('.dx-role-trigger')?.innerText ?? '').trim() === 'Максим — Backend-разработчик (Node.js/TypeScript)'`, 'composer follows an external role switch')
       await shot('composer-role-auto-switched')
 
       await openRoleMenu()

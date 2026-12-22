@@ -14,13 +14,13 @@
  */
 
 /** Revision of the shipped catalog text and composition. */
-export const SEED_REVISION = 32
+export const SEED_REVISION = 33
 
 
 export const SEED_EXPERTS = [
   {
     id: 'seed-backend-python',
-    name: 'Анна — Backend (Python)',
+    name: 'Анна — Backend-разработчик (Python)',
     icon: 'face-3',
     gender: 'female',
     direction: 'Backend',
@@ -67,7 +67,7 @@ export const SEED_EXPERTS = [
   },
   {
     id: 'seed-backend-node',
-    name: 'Максим — Backend (Node.js)',
+    name: 'Максим — Backend-разработчик (Node.js/TypeScript)',
     icon: 'face-32',
     gender: 'male',
     direction: 'Backend',
@@ -114,7 +114,7 @@ export const SEED_EXPERTS = [
   },
   {
     id: 'seed-frontend',
-    name: 'Илья — Frontend (React)',
+    name: 'Илья — Frontend-разработчик (React)',
     icon: 'face-4',
     gender: 'male',
     direction: 'Frontend',

@@ -133,7 +133,7 @@ function baseRank(entry) {
 export function experienceFromReport(raw) {
   let body = oneLine(raw)
   if (body === '') return ''
-  // Leading bold attribution line such as "**Максим — Backend (Node.js)**".
+  // Leading bold attribution line such as "**Максим — Backend-разработчик (Node.js/TypeScript)**".
   body = body.replace(/^\*\*[^*]{1,140}\*\*\s*/u, '').trim()
   if (body === '') return ''
   const cap = MEMORY_LIMITS.noteChars
