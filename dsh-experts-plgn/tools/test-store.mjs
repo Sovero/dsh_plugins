@@ -63,7 +63,7 @@ try {
   await test('seed catalog has the promised experts and groups', () => {
     const data = seedData()
     assert.equal(data.version, 13)
-    assert.equal(data.seedRevision, 33)
+    assert.equal(data.seedRevision, 34)
     assert.equal(data.experts.length, 455)
     assert.equal(data.groups.length, 32)
     // Hand-authored roles carry a portrait gender; the WorkBuddy import comes
@@ -149,6 +149,8 @@ try {
       ['seed-game-qa', 'Вадим — QA-инженер игр'],
       ['seed-backend-node', 'Максим — Backend-разработчик (Node.js/TypeScript)'],
       ['seed-frontend', 'Илья — Frontend-разработчик (React)'],
+      ['seed-wb-m-cn-pipeline-scout', 'Айрин — Консультант по подбору научных журналов'],
+      ['seed-wb-m-en-pipeline-scout', 'Вольфганг — Консультант по международным журналам'],
     ]) {
       assert.equal(data.experts.find((expert) => expert.id === id).name, name)
     }
@@ -271,7 +273,7 @@ try {
     assert.ok(existsSync(file))
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
     assert.equal(onDisk.version, 13)
-    assert.equal(onDisk.seedRevision, 33)
+    assert.equal(onDisk.seedRevision, 34)
     assert.equal(onDisk.experts.length, 455)
     assert.deepEqual(readdirSync(join(root, 'fresh')), ['data.json'], 'no temporary files may survive a write')
   })
@@ -289,7 +291,7 @@ try {
     const file = join(dir, 'data.json')
     writeFileSync(file, JSON.stringify({
       version: 10,
-      seedRevision: 33,
+      seedRevision: 34,
       experts: [{ id: '1-staryj', name: 'Старый эксперт', direction: 'Backend', description: 'Проверка id.', icon: 'face-1', enabled: true }],
       groups: [],
     }), 'utf8')
@@ -449,7 +451,7 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
     const store = createStore({ file, log: silent })
     const state = store.state()
-    assert.equal(state.seedRevision, 33)
+    assert.equal(state.seedRevision, 34)
     assert.equal(state.version, 13)
     assert.equal(state.experts.length, 456, '455 seeded − 24 removed + 1 user + 24 re-added')
     assert.ok(state.experts.some((entry) => entry.id === 'seed-premium-dev'), 'new agency role added')
@@ -532,7 +534,7 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
 
     const state = createStore({ file, log: silent }).state()
-    assert.equal(state.seedRevision, 33)
+    assert.equal(state.seedRevision, 34)
     assert.equal(state.experts.length, 455, 'retiring a team does not remove its member experts')
     assert.equal(state.groups.length, 33, '32 shipped groups plus the user group')
     for (const id of retiredGroupIds) {
@@ -575,7 +577,7 @@ try {
     writeFileSync(file, JSON.stringify(legacy, null, 2), 'utf8')
 
     const state = createStore({ file, log: silent }).state()
-    assert.equal(state.seedRevision, 33)
+    assert.equal(state.seedRevision, 34)
     assert.equal(state.experts.length, 455, 'Tencent experts and duplicate role cards are removed')
     for (const id of ['seed-wb-m-software-product-manager', 'seed-wb-aishifu', 'seed-wb-tencentcharityexpert']) {
       assert.equal(state.experts.some((expert) => expert.id === id), false, `removed expert ${id}`)
@@ -587,7 +589,7 @@ try {
     assert.equal(repaired.expertIds.includes('seed-wb-m-software-product-manager'), false)
     const onDisk = JSON.parse(readFileSync(file, 'utf8'))
     assert.equal(onDisk.experts.length, 455)
-    assert.equal(onDisk.seedRevision, 33)
+    assert.equal(onDisk.seedRevision, 34)
   })
 
   await test('role selections are stored per session, survive reload, and can be cleared by target', () => {
