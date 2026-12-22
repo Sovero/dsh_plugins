@@ -186,6 +186,7 @@ const JOB_TITLES = {
   'seed-wb-egyptstrategicadvisory': 'Советник по стратегии Египта',
   'seed-wb-uaestrategicadvisor': 'Советник по стратегии ОАЭ',
   'seed-wb-m-game-development-studio-team-lead': 'Руководитель студии разработки игр',
+  'seed-wb-m-engineering-lead': 'Ведущий инженер игрового движка',
   'seed-wb-jinshujutableexpert': 'Специалист по таблицам Jinshuju',
   'seed-wb-m-gstack-qa-lead': 'Руководитель тестирования и релиза',
   'seed-wb-ihrconference': 'Организатор умных собеседований',
