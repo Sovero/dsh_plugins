@@ -85,12 +85,12 @@
       },
       "versions": [
         {
-          "version": "1.32.5",
-          "publishTimestamp": 1798026248,
+          "version": "1.33.0",
+          "publishTimestamp": 1798026979,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "906338be4ba3ac7f73bd7667de3d6882cd47754d",
+            "commit": "d134e6950c9393090db9fcb45e08f5703b2776d9",
             "path": "dsh-experts-plgn"
           }
         }
