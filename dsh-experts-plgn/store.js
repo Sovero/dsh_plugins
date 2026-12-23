@@ -166,7 +166,9 @@ function normalizeOrigin(value, id, fallback) {
 export function normalizeExpert(input) {
   const source = input !== null && typeof input === 'object' ? input : {}
   const name = text(source.name)
-  const direction = text(source.direction)
+  const rawDirection = text(source.direction)
+  // Направление — заголовок группы в панели и меню ролей; всегда начинаем с заглавной.
+  const direction = rawDirection === '' ? '' : rawDirection.charAt(0).toLocaleUpperCase('ru') + rawDirection.slice(1)
   const description = text(source.description)
   if (name === '') throw new CatalogError('name-required', 'Укажите имя эксперта.')
   if (name.length > LIMITS.name) {

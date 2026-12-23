@@ -253,6 +253,7 @@ try {
       direction: 'Backend',
       description: 'текст',
     })
+    assert.equal(normalizeExpert({ name: 'Имя', direction: ' игровой аудиодизайн ', description: 'текст' }).direction, 'Игровой аудиодизайн', 'direction starts with a capital letter')
     assert.throws(() => normalizeExpert({ name: '', direction: 'Backend' }), (error) => error instanceof CatalogError && error.code === 'name-required')
     assert.throws(() => normalizeExpert({ name: 'Имя', direction: '' }), (error) => error.code === 'direction-required')
     assert.throws(() => normalizeExpert({ name: 'Имя', direction: 'Backend', description: 'x'.repeat(LIMITS.description + 1) }), (error) => error.code === 'description-too-long')

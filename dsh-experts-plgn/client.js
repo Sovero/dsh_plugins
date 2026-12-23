@@ -575,6 +575,17 @@ window.__ModuleLoader__.load({
       return haystack.some((value) => String(value ?? '').toLocaleLowerCase('ru').includes(needle))
     }
 
+    /** Direction label for display: the first letter is always capitalised. */
+    function directionLabel(value) {
+      const text = String(value ?? '').trim()
+      return text === '' ? '' : text.charAt(0).toLocaleUpperCase('ru') + text.slice(1)
+    }
+
+    /** Case-insensitive grouping key for a direction. */
+    function directionKey(value) {
+      return String(value ?? '').trim().toLocaleLowerCase('ru')
+    }
+
     /**
      * Strip Markdown decoration for a card preview. The stored role brief keeps
      * its Markdown (it becomes the system prompt); expanding the card shows the
@@ -758,7 +769,7 @@ window.__ModuleLoader__.load({
             'span',
             { className: 'dx-role-item-meta' },
             kind === 'expert'
-              ? (item.direction || t('direction.unknown'))
+              ? (directionLabel(item.direction) || t('direction.unknown'))
               : countLabel(Number(item.memberCount ?? 0), t('count.members')),
           ),
         ),
@@ -798,15 +809,20 @@ window.__ModuleLoader__.load({
        */
       function sectionsOf(items) {
         const ordered = [...items].sort((left, right) => {
-          const byDirection = String(left.direction ?? '').localeCompare(String(right.direction ?? ''), 'ru')
+          const byDirection = directionLabel(left.direction).localeCompare(directionLabel(right.direction), 'ru')
           return byDirection !== 0 ? byDirection : String(left.name ?? '').localeCompare(String(right.name ?? ''), 'ru')
         })
         const sections = []
+        const byKey = new Map()
         for (const item of ordered) {
-          const title = String(item.direction ?? '').trim() || t('role.noDirection')
-          const last = sections[sections.length - 1]
-          if (last === undefined || last.title !== title) sections.push({ title, items: [item] })
-          else last.items.push(item)
+          const key = directionKey(item.direction)
+          let section = byKey.get(key)
+          if (section === undefined) {
+            section = { title: directionLabel(item.direction) || t('role.noDirection'), items: [] }
+            byKey.set(key, section)
+            sections.push(section)
+          }
+          section.items.push(item)
         }
         return sections
       }
@@ -1768,7 +1784,7 @@ window.__ModuleLoader__.load({
       function row(kind, entry) {
         const enabled = entry.enabled !== false
         const meta = kind === 'expert'
-          ? (entry.direction || t('direction.unknown'))
+          ? (directionLabel(entry.direction) || t('direction.unknown'))
           : countLabel(Array.isArray(entry.expertIds) ? entry.expertIds.length : 0, t('count.members'))
         return h(
           'div',
@@ -2862,7 +2878,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dx-card-title' },
             h('h3', { className: 'dx-name', title: expert.name }, expert.name),
-            h('span', { className: 'dx-direction', title: expert.direction || t('direction.unknown') }, expert.direction || t('direction.unknown')),
+            h('span', { className: 'dx-direction', title: directionLabel(expert.direction) || t('direction.unknown') }, directionLabel(expert.direction) || t('direction.unknown')),
           ),
           h(
             'button',
@@ -3017,7 +3033,7 @@ window.__ModuleLoader__.load({
                         'li',
                         { key: expert.id, className: 'dx-member' },
                         h('span', { className: 'dx-member-name' }, expert.name),
-                        h('span', { className: 'dx-member-direction' }, expert.direction || t('direction.unknown')),
+                        h('span', { className: 'dx-member-direction' }, directionLabel(expert.direction) || t('direction.unknown')),
                       ),
                     ),
                   )
@@ -3151,20 +3167,24 @@ window.__ModuleLoader__.load({
 
       const directionStats = React.useMemo(() => {
         const counts = new Map()
+        const labels = new Map()
         for (const expert of experts) {
-          const key = expert.direction || ''
+          const key = directionKey(expert.direction)
           counts.set(key, (counts.get(key) ?? 0) + 1)
+          if (!labels.has(key) || /^[A-ZА-ЯЁ]/u.test(String(expert.direction ?? '').trim())) {
+            labels.set(key, directionLabel(expert.direction))
+          }
         }
         return [...counts.entries()]
-          .map(([value, count]) => ({ value, count }))
-          .sort((left, right) => right.count - left.count || left.value.localeCompare(right.value, 'ru'))
+          .map(([value, count]) => ({ value, label: labels.get(value) || value, count }))
+          .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, 'ru'))
       }, [experts])
 
       const filteredExperts = React.useMemo(
         () =>
           experts.filter(
             (expert) =>
-              (direction === 'all' || expert.direction === direction) &&
+              (direction === 'all' || directionKey(expert.direction) === direction) &&
               matches(query, expert.name, expert.direction, expert.description),
           ),
         [experts, direction, query],
@@ -3339,7 +3359,7 @@ window.__ModuleLoader__.load({
                     'data-active': direction === entry.value ? 'true' : 'false',
                     onClick: () => { setDirection(entry.value) },
                   },
-                  entry.value || t('direction.unknown'),
+                  entry.label || t('direction.unknown'),
                   h('span', { className: 'dx-chip-count' }, entry.count),
                 ),
               ),
@@ -3508,7 +3528,7 @@ window.__ModuleLoader__.load({
                       { className: 'dx-suggestion-main' },
                       h('span', { className: 'dx-tag dx-tag-new' }, t(suggestion.kind === 'team' ? 'suggestions.team' : 'suggestions.expert')),
                       h('h3', { className: 'dx-suggestion-name' }, suggestion.name),
-                      suggestion.direction ? h('span', { className: 'dx-suggestion-meta' }, suggestion.direction) : null,
+                      directionLabel(suggestion.direction) ? h('span', { className: 'dx-suggestion-meta' }, directionLabel(suggestion.direction)) : null,
                       suggestion.reason ? h('p', { className: 'dx-suggestion-reason' }, suggestion.reason) : null,
                       suggestion.groupName
                         ? h(

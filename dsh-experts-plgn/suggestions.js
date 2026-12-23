@@ -36,6 +36,12 @@ function clipBody(value, limit) {
   return body.length > limit ? `${body.slice(0, limit - 1).trimEnd()}…` : body
 }
 
+/** Направление для заголовка группы: первая буква заглавная. */
+function capitalizedDirection(value) {
+  const body = clip(value, 60)
+  return body === '' ? '' : body.charAt(0).toLocaleUpperCase('ru') + body.slice(1)
+}
+
 /**
  * Validate and normalize one proposal.
  * @param {unknown} input
@@ -56,7 +62,7 @@ export function normalizeSuggestion(input) {
     id: text(source.id) || `sug-${randomUUID()}`,
     kind,
     name,
-    direction: clip(source.direction, 60) || (kind === 'team' ? 'Команда' : 'Новое направление'),
+    direction: capitalizedDirection(source.direction) || (kind === 'team' ? 'Команда' : 'Новое направление'),
     role: clip(source.role, 80),
     gender: clampGender(source.gender),
     icon: clip(source.icon, 40),
@@ -475,7 +481,7 @@ export function buildGapPrompt(input) {
     '- От 0 до 2 предложений. Если каталог справился или нехватка разовая — верни {"suggestions":[]}.',
     '- Предлагай только устойчивую роль или команду, которой не было и которая понадобится снова; не предлагай узкую одноразовую функцию под один запрос.',
     '- Не предлагай эксперта, если подходящая роль уже есть; не дублируй уже известных экспертов.',
-    '- name эксперта — «Имя — Роль» (например «Док — Docker-инженер»); description — готовый role prompt на русском до 4000 символов.',
+    '- name эксперта — «Имя — Роль» (например «Док — Docker-инженер»); direction — с заглавной буквы; description — готовый role prompt на русском до 4000 символов.',
     '- Для эксперта предложи существующую группу из списка выше, если она подходит по направлению или ролям, и коротко объясни в groupReason, почему эксперт дополнит её состав.',
     '- reason — одно-два предложения, что именно не смогли сделать и почему.',
     '- Никаких секретов, токенов, паролей и персональных данных.',

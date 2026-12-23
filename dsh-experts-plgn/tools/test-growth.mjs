@@ -133,6 +133,10 @@ try {
     assert.equal(parsed[0].groupName, 'Платформа и инфраструктура')
     assert.equal(parsed[0].groupReason, 'В команде уже есть DevOps-инженер.')
     assert.equal(parsed[1].kind, 'team')
+    const lowerDirection = parseGapSuggestions(JSON.stringify({
+      suggestions: [{ kind: 'expert', name: 'Тоня — Звукорежиссёр', direction: 'игровой аудиодизайн', reason: 'x' }],
+    }))
+    assert.equal(lowerDirection[0].direction, 'Игровой аудиодизайн', 'proposal direction is capitalised')
     const calls = []
     const llm = {
       stream(options) {
