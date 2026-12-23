@@ -66,6 +66,10 @@ export function normalizeSuggestion(input) {
     source: ['delegate', 'reflection', 'gap'].includes(source.source) ? source.source : 'reflection',
     memberIds,
     memberNames,
+    groupId: clip(source.groupId ?? (source.group !== null && typeof source.group === 'object' ? source.group.id : ''), 80),
+    groupName: clip(source.groupName ?? (typeof source.group === 'string' ? source.group : (source.group !== null && typeof source.group === 'object' ? source.group.name : '')), 120),
+    groupReason: clip(source.groupReason, 500),
+    groupDescription: clipBody(source.groupDescription, 12_000),
     createdAt: typeof source.createdAt === 'string' ? source.createdAt : new Date().toISOString(),
   }
 }
@@ -163,6 +167,178 @@ export function resolveTeamMembers(suggestion, experts) {
     for (const expert of candidates.slice(0, 8)) ids.add(expert.id)
   }
   return [...ids]
+}
+
+
+/** Common words that should not decide which group matches a new expert. */
+const GROUP_STOPWORDS = new Set([
+  'эксперт', 'эксперта', 'эксперты', 'специалист', 'специалиста', 'специалисты',
+  'команда', 'команды', 'группа', 'группы', 'направление', 'направления', 'роль', 'роли',
+  'новый', 'новая', 'новое', 'новые', 'который', 'которая', 'которые', 'чтобы',
+  'этого', 'этой', 'этих', 'также', 'только', 'более', 'менее', 'после', 'перед',
+  'между', 'через', 'когда', 'если', 'может', 'нужен', 'нужна', 'нужно', 'нужны',
+  'подходит', 'подходящей', 'задачи', 'задача', 'работы', 'работа',
+])
+
+/** @param {unknown} value @returns {string[]} */
+function groupTokens(value) {
+  return String(value ?? '')
+    .toLocaleLowerCase('ru')
+    .replace(/ё/gu, 'е')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token.length >= 4 && !GROUP_STOPWORDS.has(token))
+}
+
+/** The job title part of an expert name («Имя — Должность»). */
+function jobTitleOf(name) {
+  const parts = text(name).split(' — ')
+  return parts.length > 1 ? parts.slice(1).join(' — ').trim() : ''
+}
+
+/**
+ * Choose the existing group a new expert should join: the model's explicit
+ * pick (groupId / groupName) when it exists, otherwise the closest group by
+ * member directions, group name, description and roles. Returns null when
+ * nothing matches well enough, so a proposal never forces a random team.
+ * @param {Record<string, any>} suggestion
+ * @param {Array<Record<string, any>>} groups
+ * @param {Array<Record<string, any>>} experts
+ * @returns {Record<string, any> | null}
+ */
+export function chooseGroupForExpert(suggestion, groups, experts) {
+  const list = Array.isArray(groups) ? groups : []
+  const expertList = Array.isArray(experts) ? experts : []
+  if (list.length === 0) return null
+  const wantedId = text(suggestion?.groupId)
+  const wantedName = text(suggestion?.groupName).toLocaleLowerCase('ru')
+  if (wantedId !== '') {
+    const picked = list.find((group) => group.id === wantedId)
+    if (picked !== undefined) return picked
+  }
+  if (wantedName !== '') {
+    const picked = list.find((group) => text(group.name).toLocaleLowerCase('ru') === wantedName)
+    if (picked !== undefined) return picked
+  }
+  const direction = text(suggestion?.direction)
+  const role = text(suggestion?.role) || jobTitleOf(suggestion?.name) || text(suggestion?.name)
+  const directionTokens = new Set(groupTokens(direction))
+  const roleTokens = new Set([...groupTokens(role), ...groupTokens(suggestion?.name)])
+  const reasonTokens = new Set(groupTokens(suggestion?.reason))
+  let best = null
+  let bestScore = 0
+  for (const group of list) {
+    if (group === null || typeof group !== 'object') continue
+    const members = Array.isArray(group.expertIds)
+      ? group.expertIds.map((id) => expertList.find((expert) => expert.id === id)).filter(Boolean)
+      : []
+    const memberRoles = members.map((expert) => jobTitleOf(expert.name) || text(expert.name)).filter(Boolean)
+    const memberDirections = new Set(members.map((expert) => text(expert.direction)).filter(Boolean))
+    const nameTokens = new Set(groupTokens(group.name))
+    const descriptionTokens = new Set(groupTokens(group.description))
+    let score = 0
+    if (direction !== '' && memberDirections.has(direction)) score += 4
+    for (const token of directionTokens) {
+      if (nameTokens.has(token)) score += 3
+      else if (descriptionTokens.has(token)) score += 1
+    }
+    for (const token of roleTokens) {
+      if (nameTokens.has(token)) score += 2
+      if (descriptionTokens.has(token)) score += 1
+      if (memberRoles.some((memberRole) => groupTokens(memberRole).includes(token))) score += 1
+    }
+    for (const token of reasonTokens) {
+      if (nameTokens.has(token)) score += 2
+    }
+    if (score === 0) continue
+    if (group.enabled !== false) score += 0.25
+    if (score > bestScore) {
+      bestScore = score
+      best = group
+    }
+  }
+  return bestScore >= 3 ? best : null
+}
+
+/**
+ * Update a group description for a new member: add the role to the
+ * «Состав» line when the brief has one, and append a short note about the new
+ * participant. Existing text is preserved; only the roster/modified section changes.
+ * @param {Record<string, any>} group
+ * @param {{ name?: unknown, role?: unknown }} expert
+ * @param {unknown} [reason]
+ * @returns {string}
+ */
+export function buildUpdatedGroupDescription(group, expert, reason = '') {
+  const role = text(expert?.role) || jobTitleOf(expert?.name) || text(expert?.name) || 'Новый эксперт'
+  const expertName = clip(expert?.name, 80) || role
+  const why = clip(reason, 400)
+  let description = typeof group?.description === 'string' ? group.description.trimEnd() : ''
+  const roleLower = role.toLocaleLowerCase('ru')
+  const listPattern = /^([ \t]*[-*][ \t]+\*\*Состав:\*\*[ \t]*)(.*?)([ \t]*)$/mu
+  let changed = false
+  if (listPattern.test(description)) {
+    description = description.replace(listPattern, (full, prefix, list, tail) => {
+      const body = String(list).replace(/[.。]+$/u, '').trim()
+      const parts = body.split(/\s*,\s*/u).map((entry) => entry.trim()).filter(Boolean)
+      if (parts.some((entry) => entry.toLocaleLowerCase('ru') === roleLower)) return full
+      changed = true
+      return `${prefix}${body === '' ? role : `${body}, ${role}`}.${tail}`
+    })
+  }
+  if (!changed) {
+    // A group without a roster line or already listing this role stays as is.
+    if (listPattern.test(description) || description.toLocaleLowerCase('ru').includes(roleLower)) return description
+  }
+  const suffix = why === '' ? '.' : `: ${why}${/[.!?…]$/u.test(why) ? '' : '.'}`
+  const note = `### 🆕 Новый участник\n- **${expertName}** — ${role}${suffix}`
+  const separator = description === '' ? '' : '\n\n'
+  const candidate = `${description}${separator}${note}`
+  if (candidate.length <= 12_000) return candidate
+  const room = Math.max(0, 12_000 - description.length - separator.length)
+  return room > 40 ? `${description}${separator}${clipBody(note, room)}` : clipBody(description, 12_000)
+}
+
+/**
+ * Apply the new member to a group object without mutating it: description and
+ * expertIds for store.saveGroup.
+ * @param {Record<string, any>} group
+ * @param {Record<string, any>} expert
+ * @param {unknown} [reason]
+ * @returns {{ description: string, expertIds: string[] }}
+ */
+export function buildGroupUpdate(group, expert, reason = '') {
+  const description = buildUpdatedGroupDescription(group, expert, reason)
+  const current = Array.isArray(group?.expertIds) ? group.expertIds : []
+  const id = text(expert?.id)
+  const expertIds = [...new Set([...current, ...(id === '' ? [] : [id])])]
+  return { description, expertIds }
+}
+
+/**
+ * Resolve an expert suggestion to its group proposal: which existing group it
+ * should join, why, and the updated group description. Returns null if no group fits.
+ * @param {Record<string, any>} suggestion
+ * @param {Array<Record<string, any>>} groups
+ * @param {Array<Record<string, any>>} experts
+ * @returns {{ groupId: string, groupName: string, groupReason: string, groupDescription: string } | null}
+ */
+export function proposeGroupForExpert(suggestion, groups, experts) {
+  const group = chooseGroupForExpert(suggestion, groups, experts)
+  if (group === null) return null
+  const direction = text(suggestion?.direction)
+  const groupReason = text(suggestion?.groupReason) || (direction === ''
+    ? `Команда «${group.name}» подходит новому эксперту по ролям и задачам.`
+    : `Команда «${group.name}» уже работает в направлении «${direction}»; новый эксперт дополнит её состав.`)
+  const groupDescription = buildUpdatedGroupDescription(group, {
+    name: suggestion?.name,
+    role: text(suggestion?.role) || jobTitleOf(suggestion?.name),
+  }, text(suggestion?.reason))
+  return {
+    groupId: group.id,
+    groupName: group.name,
+    groupReason: clip(groupReason, 500),
+    groupDescription,
+  }
 }
 
 /**
@@ -263,6 +439,17 @@ export function buildGapPrompt(input) {
   const roleName = clip(input?.roleName, 160) || 'без имени'
   const task = clip(input?.task, 1500) || 'не передана'
   const report = clip(input?.report, 3500) || 'пустой отчёт'
+  const groups = Array.isArray(input?.groups) ? input.groups : []
+  const groupLines = []
+  for (const group of groups) {
+    if (group === null || typeof group !== 'object') continue
+    const name = clip(group.name, 80)
+    if (name === '') continue
+    const id = clip(group.id, 80)
+    const roles = clip(group.roles, 260)
+    const directions = clip(group.directions, 180)
+    groupLines.push(`- ${name}${id === '' ? '' : ` (${id})`}${roles === '' ? '' : `: ${roles}`}${directions === '' ? '' : ` [направления: ${directions}]`}`)
+  }
   return [
     'Ты — аналитик каталога экспертов DSH. Ты смотришь на завершённый ход работы и отвечаешь на один вопрос: не хватило ли каталогу эксперта или команды, которых не было, и которые пригодятся в будущих похожих задачах.',
     '',
@@ -274,16 +461,22 @@ export function buildGapPrompt(input) {
     'Итоговый отчёт роли:',
     report,
     '',
+    ...(groupLines.length === 0 ? [] : [
+      'Существующие группы каталога (для нового эксперта выбери одну подходящую по направлению и ролям; если ни одна не подходит — пустая строка):',
+      ...groupLines,
+      '',
+    ]),
     'Верни строго один JSON-объект без markdown и текста вокруг:',
     '{"suggestions":[...]}',
     'Элемент массива — один из двух видов:',
-    '1. Недостающий эксперт: {"kind":"expert","name":"Имя — Роль","direction":"направление","role":"Роль","reason":"почему без этого эксперта задача не была решена","description":"полный русский role prompt: личность, миссия, правила, процесс, инструменты, критерии успеха"}.',
+    '1. Недостающий эксперт: {"kind":"expert","name":"Имя — Роль","direction":"направление","role":"Роль","group":"название или id подходящей существующей группы либо пустая строка","groupReason":"почему новый эксперт дополняет выбранную группу","reason":"почему без этого эксперта задача не была решена","description":"полный русский role prompt: личность, миссия, правила, процесс, инструменты, критерии успеха"}.',
     '2. Недостающая команда: {"kind":"team","name":"Название команды","direction":"направление","reason":"почему нужна команда","description":"бриф руководителя команды","memberNames":["имена или роли уже существующих экспертов, если они подходят"]}.',
     'Правила:',
     '- От 0 до 2 предложений. Если каталог справился или нехватка разовая — верни {"suggestions":[]}.',
     '- Предлагай только устойчивую роль или команду, которой не было и которая понадобится снова; не предлагай узкую одноразовую функцию под один запрос.',
     '- Не предлагай эксперта, если подходящая роль уже есть; не дублируй уже известных экспертов.',
     '- name эксперта — «Имя — Роль» (например «Док — Docker-инженер»); description — готовый role prompt на русском до 4000 символов.',
+    '- Для эксперта предложи существующую группу из списка выше, если она подходит по направлению или ролям, и коротко объясни в groupReason, почему эксперт дополнит её состав.',
     '- reason — одно-два предложения, что именно не смогли сделать и почему.',
     '- Никаких секретов, токенов, паролей и персональных данных.',
   ].join('\n')

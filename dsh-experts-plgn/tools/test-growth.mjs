@@ -13,10 +13,15 @@ import {
   buildAutoRoleBrief,
   buildAutoTeamBrief,
   resolveTeamMembers,
+  chooseGroupForExpert,
+  buildUpdatedGroupDescription,
+  buildGroupUpdate,
+  proposeGroupForExpert,
   MAX_SUGGESTIONS,
   buildGapPrompt,
 } from '../suggestions.js'
-import { seedData } from '../store.js'
+import { seedData, createStore } from '../store.js'
+import { dispatch } from '../index.js'
 import { routeDelegation } from '../delegation.js'
 
 const checks = []
@@ -109,9 +114,15 @@ try {
     assert.match(prompt, /JSON-объект/u)
     assert.match(prompt, /suggestions/u)
     assert.match(prompt, /Docker/u)
+    const promptWithGroups = buildGapPrompt({
+      roleKind: 'expert', roleName: 'Виктория', task: 'Поднять Docker', report: 'Не смог развернуть контейнер: нет эксперта.',
+      groups: [{ id: 'seed-group-platform', name: 'Платформа и инфраструктура', roles: 'DevOps-инженер', directions: 'DevOps / инфраструктура' }],
+    })
+    assert.match(promptWithGroups, /Платформа и инфраструктура/u)
+    assert.match(promptWithGroups, /groupReason/u)
     const parsed = parseGapSuggestions(JSON.stringify({
       suggestions: [
-        { kind: 'expert', name: 'Док — Docker-инженер', direction: 'DevOps / инфраструктура', role: 'Docker-инженер', reason: 'Нет специалиста по контейнерам.', description: 'Ты — Docker-инженер.' },
+        { kind: 'expert', name: 'Док — Docker-инженер', direction: 'DevOps / инфраструктура', role: 'Docker-инженер', group: 'Платформа и инфраструктура', groupReason: 'В команде уже есть DevOps-инженер.', reason: 'Нет специалиста по контейнерам.', description: 'Ты — Docker-инженер.' },
         { kind: 'team', name: 'Контейнерная платформа', reason: 'Нужны роли для контейнеров.', memberNames: ['Док'] },
         { kind: 'expert', name: 'Третья — Лишняя', reason: 'x' },
         { name: '' },
@@ -119,6 +130,8 @@ try {
     }))
     assert.equal(parsed.length, 2)
     assert.equal(parsed[0].kind, 'expert')
+    assert.equal(parsed[0].groupName, 'Платформа и инфраструктура')
+    assert.equal(parsed[0].groupReason, 'В команде уже есть DevOps-инженер.')
     assert.equal(parsed[1].kind, 'team')
     const calls = []
     const llm = {
@@ -164,6 +177,85 @@ try {
     assert.deepEqual(resolveTeamMembers({ kind: 'team', memberNames: ['Анна'] }, experts), ['e1'])
     assert.deepEqual(resolveTeamMembers({ kind: 'team', direction: 'DevOps / инфраструктура' }, experts), ['e1'])
     assert.equal(data.experts.find((expert) => expert.id === 'seed-devops')?.origin, 'seed')
+  })
+
+  await test('group-aware suggestions persist the chosen group and updated description', () => {
+    const file = join(temp, 'suggestions-group.json')
+    const store = createSuggestionStore({ file })
+    const added = store.add({
+      kind: 'expert', name: 'Док — Инженер по контейнеризации', role: 'Инженер по контейнеризации',
+      direction: 'DevOps / инфраструктура', reason: 'Не было специалиста по контейнерам.',
+      groupId: 'seed-group-platform', groupName: 'Платформа и инфраструктура', groupReason: 'Команда про инфраструктуру.',
+      groupDescription: 'Ты — **Руководитель платформы и инфраструктуры**.\n- **Состав:** DevOps-инженер, Инженер по контейнеризации.',
+    })
+    assert.equal(added.added, true)
+    const loaded = createSuggestionStore({ file }).get(added.suggestion.id)
+    assert.equal(loaded.groupId, 'seed-group-platform')
+    assert.equal(loaded.groupName, 'Платформа и инфраструктура')
+    assert.equal(loaded.groupReason, 'Команда про инфраструктуру.')
+    assert.match(loaded.groupDescription, /Инженер по контейнеризации/u)
+  })
+
+  await test('expert proposal chooses a matching group and describes the new roster and description', () => {
+    const data = seedData()
+    const platform = data.groups.find((group) => group.id === 'seed-group-platform')
+    assert.ok(platform !== undefined)
+    const docker = {
+      kind: 'expert', name: 'Док — Инженер по контейнеризации', role: 'Инженер по контейнеризации',
+      direction: 'DevOps / инфраструктура', reason: 'Не было специалиста по контейнерам и Docker.',
+    }
+    const chosen = chooseGroupForExpert(docker, data.groups, data.experts)
+    assert.equal(chosen?.id, 'seed-group-platform')
+    const proposal = proposeGroupForExpert(docker, data.groups, data.experts)
+    assert.equal(proposal.groupId, 'seed-group-platform')
+    assert.equal(proposal.groupName, 'Платформа и инфраструктура')
+    assert.match(proposal.groupReason, /DevOps/u)
+    assert.match(proposal.groupDescription, /Инженер по контейнеризации/u)
+    assert.match(proposal.groupDescription, /Новый участник/u)
+    // The model's explicit pick wins when it points to an existing group.
+    const picked = proposeGroupForExpert({ ...docker, groupName: 'Студия разработки игр', groupReason: 'Нужны игры.' }, data.groups, data.experts)
+    assert.equal(picked.groupId, 'seed-group-wb-gamedevelopmentstudio')
+    assert.match(picked.groupReason, /Нужны игры/u)
+    assert.match(picked.groupDescription, /Инженер по контейнеризации/u)
+    // Roster and description update: role joins the «Состав» line and the note names the expert.
+    const update = buildGroupUpdate(platform, { id: 'new-container-expert', name: 'Док — Инженер по контейнеризации', role: 'Инженер по контейнеризации' }, 'Не было специалиста по контейнерам.')
+    assert.ok(update.expertIds.includes('new-container-expert'))
+    assert.equal(update.expertIds.length, platform.expertIds.length + 1)
+    assert.match(update.description, /- \*\*Состав:\*\*.*Инженер по контейнеризации/u)
+    assert.match(update.description, /Док — Инженер по контейнеризации/u)
+    assert.match(buildUpdatedGroupDescription(platform, { name: 'Док — Инженер по контейнеризации', role: 'Инженер по контейнеризации' }), /Новый участник/u)
+    // Repeating the same update is idempotent.
+    const again = buildGroupUpdate({ ...platform, description: update.description, expertIds: update.expertIds }, { id: 'new-container-expert', name: 'Док — Инженер по контейнеризации', role: 'Инженер по контейнеризации' }, 'Не было специалиста по контейнерам.')
+    assert.equal(again.description, update.description)
+    assert.deepEqual(again.expertIds, update.expertIds)
+    // Nothing relevant — no forced group.
+    assert.equal(chooseGroupForExpert({ kind: 'expert', name: 'Кто-то — Мастер редких дел', role: 'Мастер редких дел', direction: 'Новое направление', reason: 'Разовое пожелание' }, data.groups, data.experts), null)
+  })
+
+  await test('accepting an expert proposal creates the expert and applies the group roster and description', async () => {
+    const directory = join(temp, 'accept-group')
+    const file = join(directory, 'data.json')
+    const store = createStore({ file, log: { info() {}, warn() {} } })
+    const suggestions = createSuggestionStore({ file: join(directory, 'suggestions.json') })
+    const added = suggestions.add({
+      kind: 'expert', name: 'Док — Инженер по контейнеризации', role: 'Инженер по контейнеризации',
+      direction: 'DevOps / инфраструктура', reason: 'Не было специалиста по контейнерам и Docker.',
+      groupId: 'seed-group-platform', groupName: 'Платформа и инфраструктура', groupReason: 'Команда про инфраструктуру.',
+      groupDescription: 'Предпросмотр обновлённого описания.',
+    })
+    assert.equal(added.added, true)
+    const before = store.state()
+    const view = await dispatch(null, store, null, null, null, suggestions, 'suggestion.accept', { id: added.suggestion.id })
+    const after = store.state()
+    const created = after.experts.find((entry) => !before.experts.some((old) => old.id === entry.id))
+    assert.ok(created !== undefined, 'new expert created')
+    assert.equal(created.origin, 'auto')
+    const group = after.groups.find((entry) => entry.id === 'seed-group-platform')
+    assert.ok(group.expertIds.includes(created.id), 'new expert added to the group roster')
+    assert.match(group.description, /Инженер по контейнеризации/u, 'role added to the group description')
+    assert.match(group.description, /Новый участник/u)
+    assert.equal(view.suggestions.length, 0, 'accepted proposal removed from the list')
+    assert.equal(suggestions.list().length, 0)
   })
 
   await test('a Docker task without a container expert becomes a concrete proposal', () => {

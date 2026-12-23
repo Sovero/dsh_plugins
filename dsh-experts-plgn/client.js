@@ -188,6 +188,10 @@ window.__ModuleLoader__.load({
         'suggestions.createdExpert': 'Эксперт создан',
         'suggestions.createdTeam': 'Команда создана',
         'suggestions.dismissed': 'Предложение отклонено',
+        'suggestions.groupTag': 'Группа',
+        'suggestions.groupAction': 'добавить в состав и обновить описание',
+        'suggestions.groupPreview': 'Посмотреть новое описание группы',
+        'suggestions.createdExpertGroup': 'Эксперт создан, группа обновлена',
         'tab.experts': 'Эксперты',
         'tab.groups': 'Группы',
         'count.experts': '{n} эксперт|{n} эксперта|{n} экспертов',
@@ -371,6 +375,10 @@ window.__ModuleLoader__.load({
         'suggestions.createdExpert': 'Expert created',
         'suggestions.createdTeam': 'Team created',
         'suggestions.dismissed': 'Proposal dismissed',
+        'suggestions.groupTag': 'Group',
+        'suggestions.groupAction': 'add to the roster and update the description',
+        'suggestions.groupPreview': 'Preview the updated group description',
+        'suggestions.createdExpertGroup': 'Expert created, group updated',
         'tab.experts': 'Experts',
         'tab.groups': 'Groups',
         'count.experts': '{n} expert|{n} experts',
@@ -2078,6 +2086,10 @@ window.__ModuleLoader__.load({
 .dx-suggestion-name { margin: 0; font-size: 12.5px; line-height: 17px; font-weight: 650; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 .dx-suggestion-meta { font-size: 10.5px; color: var(--dsw-alias-label-tertiary); }
 .dx-suggestion-reason { margin: 0; font-size: 11.5px; line-height: 16px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.dx-suggestion-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.dx-suggestion-details { width: 100%; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.dx-suggestion-details summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }
+.dx-suggestion-details p { max-height: 140px; overflow: auto; white-space: pre-wrap; }
 .dx-suggestion-actions { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
 .dx-card-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 .dx-card-switch { display: inline-flex; align-items: center; flex: none; margin-left: 2px; }
@@ -3102,7 +3114,9 @@ window.__ModuleLoader__.load({
           setNotice({
             kind: 'success',
             text: t(action === 'accept'
-              ? (suggestion.kind === 'team' ? 'suggestions.createdTeam' : 'suggestions.createdExpert')
+              ? (suggestion.kind === 'team'
+                ? 'suggestions.createdTeam'
+                : (suggestion.groupName ? 'suggestions.createdExpertGroup' : 'suggestions.createdExpert'))
               : 'suggestions.dismissed'),
           })
           catalogBus.bump()
@@ -3496,6 +3510,25 @@ window.__ModuleLoader__.load({
                       h('h3', { className: 'dx-suggestion-name' }, suggestion.name),
                       suggestion.direction ? h('span', { className: 'dx-suggestion-meta' }, suggestion.direction) : null,
                       suggestion.reason ? h('p', { className: 'dx-suggestion-reason' }, suggestion.reason) : null,
+                      suggestion.groupName
+                        ? h(
+                            'div',
+                            { className: 'dx-suggestion-group' },
+                            h('span', { className: 'dx-tag' }, t('suggestions.groupTag')),
+                            h('span', { className: 'dx-suggestion-meta' }, `«${suggestion.groupName}» — ${t('suggestions.groupAction')}`),
+                          )
+                        : null,
+                      suggestion.groupReason
+                        ? h('p', { className: 'dx-suggestion-reason' }, suggestion.groupReason)
+                        : null,
+                      suggestion.groupName && suggestion.groupDescription
+                        ? h(
+                            'details',
+                            { className: 'dx-suggestion-details' },
+                            h('summary', null, t('suggestions.groupPreview')),
+                            h('p', { className: 'dx-suggestion-reason' }, suggestion.groupDescription),
+                          )
+                        : null,
                     ),
                     h(
                       'div',

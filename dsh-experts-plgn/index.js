@@ -37,7 +37,7 @@ import { REFLECT_MIN_REPORT_CHARS, reflectWithModel } from './reflect.js'
 import { checkpointInstruction, cleanArtifact } from './checkpoints.js'
 import { computeGrowth } from './growth.js'
 import { createCollaborationStore } from './collaboration.js'
-import { createSuggestionStore, analyzeGapsWithModel, buildAutoRoleBrief, buildAutoTeamBrief, resolveTeamMembers } from './suggestions.js'
+import { createSuggestionStore, analyzeGapsWithModel, buildAutoRoleBrief, buildAutoTeamBrief, resolveTeamMembers, proposeGroupForExpert, buildGroupUpdate } from './suggestions.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -1536,7 +1536,7 @@ function catalogView(store, memory, collaboration, suggestions) {
  * @param {unknown} payload
  * @returns {Promise<unknown>}
  */
-async function dispatch(ctx, store, roles, memory, collaboration, suggestions, op, payload) {
+export async function dispatch(ctx, store, roles, memory, collaboration, suggestions, op, payload) {
   const body = payload !== null && typeof payload === 'object' ? /** @type {Record<string, unknown>} */ (payload) : {}
   const view = () => catalogView(store, memory, collaboration, suggestions)
   switch (op) {
@@ -1637,6 +1637,7 @@ async function dispatch(ctx, store, roles, memory, collaboration, suggestions, o
           origin: 'auto',
         })
       } else {
+        const beforeIds = new Set(store.state().experts.map((entry) => entry.id))
         store.saveExpert({
           name: item.name,
           direction: item.direction || 'Новое направление',
@@ -1645,6 +1646,30 @@ async function dispatch(ctx, store, roles, memory, collaboration, suggestions, o
           description: item.description?.trim() ? item.description : buildAutoRoleBrief(item),
           origin: 'auto',
         })
+        const after = store.state()
+        const created = after.experts.find((entry) => !beforeIds.has(entry.id))
+        if (created !== undefined) {
+          // Old pending proposals have no group yet: find one at acceptance time.
+          const fallback = (text(item.groupId) === '' && text(item.groupName) === '')
+            ? proposeGroupForExpert(item, after.groups, after.experts)
+            : null
+          const wantedId = text(item.groupId) || text(fallback?.groupId)
+          const wantedName = (text(item.groupName) || text(fallback?.groupName)).toLocaleLowerCase('ru')
+          const group = (wantedId === '' ? undefined : after.groups.find((entry) => entry.id === wantedId))
+            ?? (wantedName === '' ? undefined : after.groups.find((entry) => entry.name.trim().toLocaleLowerCase('ru') === wantedName))
+          if (group !== undefined) {
+            const update = buildGroupUpdate(group, created, text(item.reason) || text(item.groupReason))
+            if (update.expertIds.length !== group.expertIds.length || update.description !== group.description) {
+              store.saveGroup({
+                id: group.id,
+                name: group.name,
+                icon: group.icon,
+                description: update.description,
+                expertIds: update.expertIds,
+              })
+            }
+          }
+        }
       }
       suggestions.remove(item.id)
       return view()
@@ -1709,8 +1734,15 @@ export function apply(ctx) {
           return expertName === lower || expertRole === roleLower
         })) return null
       }
-      const result = suggestions.add(input)
-      if (result?.added === true) logger.info(`[dsh_experts_plgn] saved missing-role proposal: ${result.suggestion.kind} ${result.suggestion.name}`)
+      let enriched = input
+      if (input.kind !== 'team') {
+        const proposal = proposeGroupForExpert(input, data.groups, data.experts)
+        enriched = proposal === null
+          ? { ...input, groupId: '', groupName: '', groupReason: '', groupDescription: '' }
+          : { ...input, ...proposal }
+      }
+      const result = suggestions.add(enriched)
+      if (result?.added === true) logger.info(`[dsh_experts_plgn] saved missing-role proposal: ${result.suggestion.kind} ${result.suggestion.name}${result.suggestion.groupName ? ` -> group ${result.suggestion.groupName}` : ''}`)
       return result
     } catch (error) {
       logger.warn(`[dsh_experts_plgn] proposal skipped: ${error instanceof Error ? error.message : String(error)}`)
@@ -1822,6 +1854,20 @@ export function apply(ctx) {
       void (async () => {
         try {
           const route = await resolveImproveRoute(ctx, llm)
+          const data = store.state()
+          const groups = data.groups.map((group) => {
+            const members = group.expertIds
+              .map((id) => data.experts.find((expert) => expert.id === id))
+              .filter(Boolean)
+            const roles = [...new Set(members.map((expert) => expert.name.split(' — ').slice(1).join(' — ').trim()).filter(Boolean))]
+            const directions = [...new Set(members.map((expert) => text(expert.direction)).filter(Boolean))]
+            return {
+              id: group.id,
+              name: group.name,
+              roles: roles.slice(0, 10).join(', '),
+              directions: directions.slice(0, 4).join(', '),
+            }
+          })
           const items = await analyzeGapsWithModel({
             llm,
             route,
@@ -1831,6 +1877,7 @@ export function apply(ctx) {
               roleName: target.name,
               task: taskText,
               report: raw,
+              groups,
             },
           })
           if (controller.signal.aborted) return
