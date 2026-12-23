@@ -53,7 +53,7 @@ recomposition; перезапуск DSH нужен только если ваш�
 {
   "ok": true,
   "plugin": "dsh-restart-buttons",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "port": 64700,
   "platform": "win32",
   "electron": true,

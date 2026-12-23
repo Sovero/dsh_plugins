@@ -9,7 +9,8 @@
  * Every assertion prints PASS/FAIL; any failure exits non-zero.
  */
 import { isIPv4Loopback, isLoopbackAddress, isLoopbackHostname, isLoopbackRequest, isTrustedRequest } from '../lib/guard.mjs'
-import { isDesktopHost, isElectronHost, resolvePort } from '../lib/index.js'
+import { readFileSync } from 'node:fs'
+import { isDesktopHost, isElectronHost, resolvePort, version } from '../lib/index.js'
 
 let fails = 0
 
@@ -159,6 +160,10 @@ check(
   'an unbound server resolves to port 0 (restart then refuses to schedule)',
 )
 check(resolvePort(undefined) === 0, 'a missing webServer resolves to port 0')
+
+console.log('\n=== VERSION ===')
+const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+check(version === manifest.version, `reported version matches package.json (${version})`)
 
 console.log(`\n${fails === 0 ? 'ALL ASSERTIONS PASSED' : `${fails} ASSERTION(S) FAILED`}`)
 process.exit(fails === 0 ? 0 : 1)

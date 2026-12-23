@@ -52,7 +52,7 @@ Read-only capability probe. Loopback-fenced, but does not require POST.
 {
   "ok": true,
   "plugin": "dsh-restart-buttons",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "port": 64700,
   "platform": "win32",
   "electron": true,
