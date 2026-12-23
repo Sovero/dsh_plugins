@@ -143,7 +143,7 @@ function iconDataUrl(dir) {
   const own = join(ROOT, dir, 'icon.svg')
   const path = existsSync(own) ? own : join(ROOT, 'tools', 'market-icons', `${dir}.svg`)
   if (!existsSync(path)) return undefined
-  const bytes = readFileSync(path)
+  const bytes = Buffer.from(readFileSync(path, 'utf8').replace(/\r\n/gu, '\n'), 'utf8')
   if (bytes.length === 0 || bytes.length > 32 * 1024) return undefined
   return `data:image/svg+xml;base64,${bytes.toString('base64')}`
 }
