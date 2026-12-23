@@ -1,6 +1,6 @@
 {
   "id": "dsh-restart-buttons",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "main": "./lib/index.js",
   "description": "Две кнопки в подвале боковой панели DSH: перезагрузка интерфейса и полный перезапуск DSH Desktop на Windows / Two sidebar-foot buttons for DSH: reload the interface, or fully relaunch DSH Desktop on Windows.",
   "client": {
