@@ -37,7 +37,7 @@ import { SEED_GROUPS } from './seed-groups.js'
 import { EXTRA_SEED_EXPERTS, EXTRA_SEED_GROUPS } from './seed-extra.js'
 import { GAME_SEED_EXPERTS, GAME_SEED_GROUPS } from './seed-game.js'
 import { WORKBUDDY_SEED_EXPERTS, WORKBUDDY_SEED_GROUPS, WORKBUDDY_RETIRED_EXPERTS, WORKBUDDY_RETIRED_GROUPS } from './seed-workbuddy.js'
-import { defaultFaceForGender, faceMatchesGender, normalizeIcon } from './icon-catalog.js'
+import { chooseExpertIcon, faceMatchesGender, normalizeIcon } from './icon-catalog.js'
 
 /** Complete shipped catalog: base, management/architecture, game studio and the WorkBuddy Expert Center import. */
 const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS, ...WORKBUDDY_SEED_EXPERTS]
@@ -194,6 +194,87 @@ export function normalizeGender(value) {
   return gender === 'male' || gender === 'female' ? gender : ''
 }
 
+/** Known names from the shipped catalog: the first name tells the portrait gender. */
+const NAME_GENDER = new Map()
+{
+  const counts = new Map()
+  for (const seed of ALL_SEED_EXPERTS) {
+    const gender = normalizeGender(seed.gender)
+    if (gender === '') continue
+    const first = String(seed.name ?? '').split(' — ')[0].trim().split(/\s+/u)[0]
+    const key = first.toLocaleLowerCase('ru').replace(/ё/gu, 'е')
+    if (key === '') continue
+    const entry = counts.get(key) ?? { female: 0, male: 0 }
+    entry[gender] += 1
+    counts.set(key, entry)
+  }
+  for (const [key, entry] of counts) NAME_GENDER.set(key, entry.female > entry.male ? 'female' : 'male')
+}
+
+/** Common male names ending in -а/-я that a naive ending rule would misread. */
+const MALE_NAME_EXCEPTIONS = new Set([
+  'никита', 'илья', 'савва', 'лука', 'кузьма', 'фома', 'добрыня', 'фока', 'ерема', 'иона',
+  'гаврила', 'данила', 'михайла', 'слава', 'лёва', 'лева', 'ваня', 'дима', 'миша', 'саша',
+  'паша', 'серёжа', 'сережа', 'андрюша', 'илюша', 'лёша', 'леша', 'тимоша', 'гриша', 'юра',
+  'боря', 'гоша', 'кеша', 'петя', 'коля', 'толя', 'витя', 'сева', 'стёпа', 'степа', 'федя',
+  'вова', 'сеня', 'костя', 'рома', 'жора', 'славик', 'вадик', 'юрик', 'санёк', 'санёк', 'пашок',
+  'мишаня', 'роман', 'аким', 'федот', 'никифор',
+])
+
+/** Female names that do not end in a vowel; used only for names outside the catalog. */
+const FEMALE_NAME_EXCEPTIONS = new Set([
+  'любовь', 'руфь', 'юдифь', 'рахиль', 'рашель', 'нинель', 'эсфирь', 'мишель', 'николь',
+  'элли', 'мэри', 'люси', 'нэнси', 'кейт', 'дотти', 'бетти', 'фани', 'иветт', 'айви',
+  'кэролайн', 'каролин', 'рут', 'джудит', 'джун', 'элен', 'хэлен', 'хелен', 'элси',
+  'фелисити', 'бриджит', 'эрин', 'клои', 'мэй', 'эви', 'айрин', 'эшли', 'робин', 'мерседес',
+  'кристал', 'анаис', 'айрис', 'марлен', 'келли', 'кристин', 'кэрол', 'аннетт', 'иветт',
+])
+
+/**
+ * Infer the expert's gender from the first name. The shipped catalog provides
+ * a large dictionary; for new names a Russian-ending rule and common exceptions
+ * are used. Empty means the gender cannot be determined confidently.
+ * @param {unknown} name — «Имя — Должность» or just the first name.
+ * @returns {'male' | 'female' | ''}
+ */
+export function inferGenderFromName(name) {
+  const first = String(name ?? '').split(' — ')[0].trim().split(/\s+/u)[0] ?? ''
+  const key = first.toLocaleLowerCase('ru').replace(/ё/gu, 'е')
+  if (key === '') return ''
+  const known = NAME_GENDER.get(key)
+  if (known !== undefined) return known
+  if (MALE_NAME_EXCEPTIONS.has(key)) return 'male'
+  if (FEMALE_NAME_EXCEPTIONS.has(key)) return 'female'
+  if (/[аяиуоюе]$/u.test(key)) return 'female'
+  if (/[бвгджзйклмнпрстфхцчшщь]$/u.test(key)) return 'male'
+  return ''
+}
+
+/**
+ * Resolve the portrait and gender of one expert. Seed and auto-created records
+ * always get a context-aware portrait of the right gender; a manually chosen
+ * portrait of a user-created expert is kept when it matches the gender.
+ * @param {Record<string, any>} expert
+ * @param {'seed'|'user'|'auto'} origin
+ * @returns {{ gender: 'male'|'female'|'', icon: string }}
+ */
+function resolveExpertVisual(expert, origin) {
+  const explicit = normalizeGender(expert.gender)
+  const gender = explicit || inferGenderFromName(expert.name) || ''
+  const current = typeof expert.icon === 'string' ? expert.icon.trim() : ''
+  const keepChosen = origin === 'user' && explicit !== '' && current !== '' && faceMatchesGender(current, explicit)
+  const icon = keepChosen
+    ? normalizeIcon('expert', current, String(expert.id ?? ''))
+    : chooseExpertIcon({
+        name: expert.name,
+        direction: expert.direction,
+        description: expert.description,
+        gender,
+        key: expert.id,
+      })
+  return { gender, icon }
+}
+
 /**
  * Validate and normalize one group payload. Membership is filtered against the
  * existing experts by the store before saving.
@@ -226,7 +307,10 @@ export function seedData() {
     version: DATA_VERSION,
     seedRevision: SEED_REVISION,
     memoryEnabled: true,
-    experts: ALL_SEED_EXPERTS.map((expert) => ({ ...expert, origin: 'seed', enabled: true, createdAt: stamp, updatedAt: stamp })),
+    experts: ALL_SEED_EXPERTS.map((expert) => {
+      const visual = resolveExpertVisual(expert, 'seed')
+      return { ...expert, gender: visual.gender, icon: visual.icon, origin: 'seed', enabled: true, createdAt: stamp, updatedAt: stamp }
+    }),
     groups: ALL_SEED_GROUPS.map((group) => ({ ...group, expertIds: [...group.expertIds], origin: 'seed', enabled: true, createdAt: stamp, updatedAt: stamp })),
   }
 }
@@ -260,18 +344,24 @@ export function sanitizeData(value) {
         direction: text(item.direction) === '' ? 'Без направления' : item.direction,
         description: item.description,
       })
-      const gender = normalizeGender(item.gender)
-      let icon = normalizeIcon('expert', item.icon, id)
-      if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
+      const origin = normalizeOrigin(item.origin, id, 'user')
+      const visual = resolveExpertVisual({
+        id,
+        name: normalized.name,
+        direction: normalized.direction,
+        description: normalized.description,
+        gender: normalizeGender(item.gender),
+        icon: item.icon,
+      }, origin)
       seenExperts.add(id)
       experts.push({
         id,
         ...normalized,
-        gender,
-        icon,
+        gender: visual.gender,
+        icon: visual.icon,
         enabled: item.enabled !== false,
         checkpoint: typeof item.checkpoint === 'string' ? item.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint) : '',
-        origin: normalizeOrigin(item.origin, id, 'user'),
+        origin,
         createdAt: typeof item.createdAt === 'string' ? item.createdAt : stamp,
         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : stamp,
       })
@@ -408,6 +498,13 @@ export function upgradeSeedContent(data) {
     }
   }
 
+  for (const expert of data.experts) {
+    const origin = normalizeOrigin(expert.origin, expert.id, 'user')
+    const visual = resolveExpertVisual(expert, origin)
+    expert.gender = visual.gender
+    expert.icon = visual.icon
+  }
+
   data.version = DATA_VERSION
   data.seedRevision = SEED_REVISION
   return { data, changed: true }
@@ -524,17 +621,38 @@ export function createStore({ file, log }) {
         const existing = id === '' ? undefined : draft.experts.find((expert) => expert.id === id)
         if (existing !== undefined) {
           const gender = genderProvided ? requestedGender : normalizeGender(existing.gender)
-          let icon = normalizeIcon('expert', requestedIcon === '' ? existing.icon : requestedIcon, existing.id)
-          if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
-          const patch = { icon, gender, updatedAt: stamp }
+          const resolvedGender = gender || inferGenderFromName(normalized.name)
+          const origin = normalizeOrigin(existing.origin, existing.id, 'user')
+          let icon
+          if (requestedIcon !== '' && faceMatchesGender(requestedIcon, resolvedGender)) {
+            icon = normalizeIcon('expert', requestedIcon, existing.id)
+          } else if (requestedIcon === '' && origin === 'user' && typeof existing.icon === 'string' && faceMatchesGender(existing.icon, resolvedGender)) {
+            icon = normalizeIcon('expert', existing.icon, existing.id)
+          } else {
+            icon = chooseExpertIcon({
+              name: normalized.name,
+              direction: normalized.direction,
+              description: normalized.description,
+              gender: resolvedGender,
+              key: existing.id,
+            })
+          }
+          const patch = { icon, gender: resolvedGender, updatedAt: stamp }
           if (typeof source.checkpoint === 'string') patch.checkpoint = source.checkpoint.replace(/\s+/gu, ' ').trim().slice(0, LIMITS.checkpoint)
           Object.assign(existing, normalized, patch)
           return
         }
         const expertId = newId()
-        const gender = requestedGender
-        let icon = normalizeIcon('expert', requestedIcon, expertId)
-        if (gender !== '' && !faceMatchesGender(icon, gender)) icon = defaultFaceForGender(gender)
+        const gender = requestedGender || inferGenderFromName(normalized.name)
+        const icon = requestedIcon !== '' && faceMatchesGender(requestedIcon, gender)
+          ? normalizeIcon('expert', requestedIcon, expertId)
+          : chooseExpertIcon({
+              name: normalized.name,
+              direction: normalized.direction,
+              description: normalized.description,
+              gender,
+              key: expertId,
+            })
         draft.experts.unshift({
           id: expertId,
           ...normalized,

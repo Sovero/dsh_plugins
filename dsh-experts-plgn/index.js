@@ -1641,7 +1641,6 @@ export async function dispatch(ctx, store, roles, memory, collaboration, suggest
         store.saveExpert({
           name: item.name,
           direction: item.direction || 'Новое направление',
-          icon: item.icon,
           gender: item.gender,
           description: item.description?.trim() ? item.description : buildAutoRoleBrief(item),
           origin: 'auto',

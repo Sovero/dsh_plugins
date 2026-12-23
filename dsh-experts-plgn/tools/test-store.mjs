@@ -10,6 +10,7 @@ import {
   createStore,
   normalizeExpert,
   normalizeGender,
+  inferGenderFromName,
   normalizeGroup,
   sanitizeData,
   seedData,
@@ -18,7 +19,7 @@ import { buildImprovePrompt, sanitizeModelText } from '../improve.js'
 import { createRoleStore } from '../roles.js'
 import { buildRolePrompt, buildTeamTurnReminder, MAX_MEMBER_SUMMARY } from '../role-prompt.js'
 import { classifyTask, routeDelegation } from '../delegation.js'
-import { faceMatchesGender } from '../icon-catalog.js'
+import { chooseExpertIcon, faceMatchesGender } from '../icon-catalog.js'
 import { createMemoryStore } from '../memory.js'
 import { makeExpertsTool } from '../index.js'
 
@@ -463,7 +464,7 @@ try {
     assert.match(state.experts.find((entry) => entry.id === 'seed-backend-python').description, /Ты — \*\*Backend-разработчик/u)
     assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').name, 'Анна — Backend-разработчик (Python)')
     assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').gender, 'female')
-    assert.equal(state.experts.find((entry) => entry.id === 'seed-backend-python').icon, 'face-3')
+    assert.ok(faceMatchesGender(state.experts.find((entry) => entry.id === 'seed-backend-python').icon, 'female'), 'seed portrait matches the gender')
     assert.match(state.experts.find((entry) => entry.id === 'seed-premium-dev').icon, /^face-/u)
     assert.match(state.experts.find((entry) => entry.id === 'user-expert').icon, /^face-/u, 'user record gets a default icon')
     assert.equal(state.experts.find((entry) => entry.id === 'user-expert').description, 'Пользовательское описание, его нельзя перезаписывать.')
@@ -766,12 +767,37 @@ try {
     })
     const woman = created.experts[0]
     assert.equal(woman.gender, 'female')
-    assert.equal(woman.icon, 'face-2', 'a male icon is replaced by the first female portrait')
+    assert.ok(faceMatchesGender(woman.icon, 'female'), 'a male icon is replaced by a female portrait')
+    assert.notEqual(woman.icon, 'face-7')
 
     const corrected = store.saveExpert({ id: woman.id, name: woman.name, direction: woman.direction, gender: 'male', description: 'Пол изменён.' })
     const man = corrected.experts.find((expert) => expert.id === woman.id)
     assert.equal(man.gender, 'male')
-    assert.equal(man.icon, 'face-1', 'omitting the icon picks a portrait for the new gender')
+    assert.ok(faceMatchesGender(man.icon, 'male'), 'omitting the icon picks a portrait for the new gender')
+  })
+
+  await test('portraits match the name gender and the role context', () => {
+    assert.equal(inferGenderFromName('Лена — Инженер визуальной регрессии'), 'female')
+    assert.equal(inferGenderFromName('Аня — Godot VFX и рендер-инженер'), 'female')
+    assert.equal(inferGenderFromName('Артём — Системный гейм-дизайнер'), 'male')
+    const femaleQa = chooseExpertIcon({ name: 'Лена — Инженер визуальной регрессии', direction: 'QA', description: 'Проверяет визуальные контракты.', gender: 'female', key: 'lena' })
+    assert.ok(faceMatchesGender(femaleQa, 'female'))
+    assert.notEqual(femaleQa, 'face-9', 'builder icon is not for a QA engineer')
+    const maleQa = chooseExpertIcon({ name: 'Роман — Автоматизатор тестов', direction: 'QA / тестирование', description: 'Пишет автотесты.', gender: 'male', key: 'roman' })
+    assert.equal(maleQa, 'face-7', 'programmer portrait for a QA automation engineer')
+    const designer = chooseExpertIcon({ name: 'Лиза — Дизайнер', direction: 'Дизайн UX', description: 'UI/UX.', gender: 'female', key: 'liza' })
+    assert.ok(faceMatchesGender(designer, 'female'))
+    assert.notEqual(designer, 'face-9')
+    const builder = chooseExpertIcon({ name: 'Пётр — Строитель', direction: 'Строительство', description: 'Строит здания.', gender: 'male', key: 'petr' })
+    assert.ok(['face-9', 'face-15'].includes(builder), 'builder or civil engineer portrait for construction')
+    const repaired = sanitizeData({
+      version: 13,
+      experts: [{ id: 'auto-lena', name: 'Лена — Инженер визуальной регрессии', direction: 'QA', description: 'Проверяет визуальные контракты.', icon: 'face-9', gender: '', origin: 'auto' }],
+      groups: [],
+    })
+    assert.equal(repaired.experts[0].gender, 'female', 'gender inferred from the female name')
+    assert.ok(faceMatchesGender(repaired.experts[0].icon, 'female'))
+    assert.notEqual(repaired.experts[0].icon, 'face-9')
   })
 
   await test('role prompt describes an expert or a team and hides unknown selections', () => {
