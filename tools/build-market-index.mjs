@@ -219,7 +219,7 @@ function build() {
 const index = build()
 const text = `${JSON.stringify(index, null, 2)}\n`
 if (process.argv.includes('--check')) {
-  const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : ''
+  const current = (existsSync(OUT) ? readFileSync(OUT, 'utf8') : '').replace(/\r\n/gu, '\n')
   if (current !== text) {
     console.error('index.json is stale: run node tools/build-market-index.mjs')
     process.exit(1)
