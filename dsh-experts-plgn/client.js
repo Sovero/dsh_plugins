@@ -575,15 +575,56 @@ window.__ModuleLoader__.load({
       return haystack.some((value) => String(value ?? '').toLocaleLowerCase('ru').includes(needle))
     }
 
-    /** Direction label for display: the first letter is always capitalised. */
+    /** Short filter group titles (at most two words) for catalog directions. */
+    const DIRECTION_GROUPS = new Map([
+      ['контент и креатив', 'Контент'],
+      ['техническая инженерия', 'Техническая инженерия'],
+      ['данные и ai', 'Данные'],
+      ['данные', 'Данные'],
+      ['маркетинг и рост', 'Маркетинг'],
+      ['продуктовый дизайн', 'Продуктовый дизайн'],
+      ['игры и пространственные вычисления', 'Игры'],
+      ['разработка игр', 'Игры'],
+      ['проекты и качество', 'Проекты'],
+      ['безопасность и комплаенс', 'Безопасность'],
+      ['безопасность', 'Безопасность'],
+      ['операции и hr', 'HR'],
+      ['глобальная разработка', 'Глобальная разработка'],
+      ['архитектура', 'Архитектура'],
+      ['управление', 'Управление'],
+      ['1с', '1С'],
+      ['дизайн', 'Дизайн'],
+      ['qa / тестирование', 'QA'],
+      ['аналитика', 'Аналитика'],
+      ['backend', 'Backend'],
+      ['fullstack', 'Fullstack'],
+      ['frontend', 'Frontend'],
+      ['devops / инфраструктура', 'DevOps'],
+      ['документация', 'Документация'],
+      ['мобильная разработка', 'Мобильная разработка'],
+      ['игровой аудиодизайн, процедурный синтез и интеграция звука', 'Игровой звук'],
+      ['гейм-дизайн, системные механики, баланс и взаимодействия', 'Гейм-дизайн'],
+      ['автоматизированная проверка визуальных контрактов, пиксельн…', 'QA'],
+      ['godot: визуальные эффекты, частицы, шейдеры, проверка кадро…', 'Godot'],
+      ['qa игровых сборок и релизная приёмка', 'QA'],
+    ])
+
+    /** Direction label for display: a short group title of at most two words. */
     function directionLabel(value) {
-      const text = String(value ?? '').trim()
-      return text === '' ? '' : text.charAt(0).toLocaleUpperCase('ru') + text.slice(1)
+      const raw = String(value ?? '').trim()
+      if (raw === '') return ''
+      const key = raw.toLocaleLowerCase('ru').replace(/ё/gu, 'е')
+      const known = DIRECTION_GROUPS.get(key)
+      if (known !== undefined) return known
+      const head = raw.split(/[,:;—–]/u)[0].replace(/…$/u, '').replace(/\/.*$/u, '').trim()
+      const words = head.split(/\s+/u).filter((word) => word !== '' && !/^(и|или|для|в|на|по|с|под|из|к|о|об|от|до)$/iu.test(word))
+      const short = (words.length > 0 ? words : head.split(/\s+/u).filter(Boolean)).slice(0, 2).join(' ')
+      return short === '' ? '' : short.charAt(0).toLocaleUpperCase('ru') + short.slice(1)
     }
 
     /** Case-insensitive grouping key for a direction. */
     function directionKey(value) {
-      return String(value ?? '').trim().toLocaleLowerCase('ru')
+      return directionLabel(value).toLocaleLowerCase('ru')
     }
 
     /**
@@ -3171,9 +3212,7 @@ window.__ModuleLoader__.load({
         for (const expert of experts) {
           const key = directionKey(expert.direction)
           counts.set(key, (counts.get(key) ?? 0) + 1)
-          if (!labels.has(key) || /^[A-ZА-ЯЁ]/u.test(String(expert.direction ?? '').trim())) {
-            labels.set(key, directionLabel(expert.direction))
-          }
+          if (!labels.has(key)) labels.set(key, directionLabel(expert.direction))
         }
         return [...counts.entries()]
           .map(([value, count]) => ({ value, label: labels.get(value) || value, count }))

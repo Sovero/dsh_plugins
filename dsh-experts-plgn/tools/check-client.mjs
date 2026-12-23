@@ -394,6 +394,7 @@ check('experts grow by learning and collaboration, and missing roles become prop
   assert.match(host, /buildGroupUpdate/u)
   assert.match(client, /suggestions\.groupPreview/u)
   assert.match(client, /suggestion\.groupName/u)
+  assert.match(client, /DIRECTION_GROUPS = new Map/u)
   assert.match(client, /function directionLabel\(value\)/u)
   assert.match(client, /directionKey\(expert\.direction\) === direction/u)
   assert.match(store, /origin: 'seed'/u)
