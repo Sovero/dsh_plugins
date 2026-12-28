@@ -273,7 +273,8 @@ window.__ModuleLoader__.load({
 .dsh-cam-intro strong{font-size:14px;font-weight:650}
 .dsh-cam-intro span{color:var(--dsw-alias-label-secondary);font-size:12.5px}
 .dsh-cam-sourceGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.dsh-cam-source{appearance:none;text-align:left;display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;min-height:76px}
+.dsh-cam-source{appearance:none;box-sizing:border-box;text-align:left;display:flex;align-items:flex-start;gap:10px;min-width:0;width:100%;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;min-height:76px}
+.dsh-cam-source span{display:block;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .dsh-cam-source:hover:not(:disabled){border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-interactive-bg-hover)}
 .dsh-cam-source:disabled{opacity:.55;cursor:default}
 .dsh-cam-source svg{flex:0 0 auto;width:18px;height:18px;margin-top:1px;color:var(--dsw-alias-label-secondary)}
@@ -335,7 +336,7 @@ window.__ModuleLoader__.load({
 .dsh-cam-collapsedText{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-cam-collapsedText svg{width:15px;height:15px;flex:0 0 auto}
 .dsh-cam-collapsed .dsh-cam-row{flex:0 0 auto}
-@container (max-width:430px){.dsh-cam-sourceGrid{grid-template-columns:1fr}.dsh-cam-pair{grid-template-columns:1fr;justify-items:center}.dsh-cam-pairText{width:100%}.dsh-cam-qrCard{width:min(60cqw,200px);height:auto;aspect-ratio:1}.dsh-cam-promptRow{flex-wrap:wrap}.dsh-cam-prompt{flex-basis:100%}.dsh-cam-promptRow .dsh-cam-btn{flex:1 1 auto}.dsh-cam-autoStatus{margin-left:0;flex-basis:100%}.dsh-cam-headRight .dsh-cam-chip{max-width:160px}.dsh-cam-preview{max-height:260px}}
+@container (max-width:430px){.dsh-cam-sourceGrid{grid-template-columns:minmax(0,1fr)}.dsh-cam-pair{grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:12px}.dsh-cam-pairText{width:100%}.dsh-cam-pairText strong,.dsh-cam-pairText p,.dsh-cam-intro strong,.dsh-cam-intro span{min-width:0;overflow-wrap:anywhere}.dsh-cam-qrCard{width:min(60cqw,200px);height:auto;aspect-ratio:1;margin-inline:auto}.dsh-cam-source small{overflow-wrap:anywhere}.dsh-cam-promptRow{flex-wrap:wrap}.dsh-cam-prompt{flex-basis:100%}.dsh-cam-promptRow .dsh-cam-btn{flex:1 1 auto}.dsh-cam-autoStatus{margin-left:0;flex-basis:100%}.dsh-cam-headRight .dsh-cam-chip{max-width:160px}.dsh-cam-preview{max-height:260px}}
 `
 
     function tr(t, key, vars) {
@@ -547,14 +548,16 @@ window.__ModuleLoader__.load({
     }
 
     function SidebarTrigger({ t }) {
-      return h('button', {
-        type: 'button', className: 'dsh-cam-sidebarAction',
-        'aria-label': tr(t, 'trigger'), title: tr(t, 'trigger'),
-        onClick: (event) => {
-          event.stopPropagation()
-          try { ctxGet?.('sidebarRight')?.openTab?.(CAMERA_TAB_ID) } catch (error) { log('error', 'open camera pane failed', error) }
-        },
-      }, h(CameraIcon, { size: 16 }), tr(t, 'trigger'))
+      return h(React.Fragment, null,
+        h('style', null, CSS),
+        h('button', {
+          type: 'button', className: 'dsh-cam-sidebarAction',
+          'aria-label': tr(t, 'trigger'), title: tr(t, 'trigger'),
+          onClick: (event) => {
+            event.stopPropagation()
+            try { ctxGet?.('sidebarRight')?.openTab?.(CAMERA_TAB_ID) } catch (error) { log('error', 'open camera pane failed', error) }
+          },
+        }, h(CameraIcon, { size: 16 }), tr(t, 'trigger')))
     }
 
     function CameraRightPane({ sessionId, t }) {
