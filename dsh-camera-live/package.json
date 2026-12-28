@@ -1,6 +1,6 @@
 {
   "name": "dsh-camera-live",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Camera live feed for DeepSeek Harness: stream frames from a PC or phone camera into the current session, ask the assistant about a frame, and run interval auto analysis.",
   "license": "MIT",
@@ -17,7 +17,7 @@
   "main": "./lib/index.js",
   "icon": "./icon.svg",
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-alpha.1"
   },
   "exports": {
     ".": "./lib/index.js",

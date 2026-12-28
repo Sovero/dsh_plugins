@@ -23,7 +23,7 @@ dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-camera-live
 
 Либо укажите локальную папку плагина в **Плагины → Добавить плагин** / установите bundle через `plugin_manager install_bundle`.
 
-Профиль должен поддерживать DSH `0.3.0-rc.4` (совместимые версии `0.3.x`).
+Поддерживаются DSH `0.4.0-alpha.1` и совместимые версии `0.4.x` (`engines.dsh`: `^0.4.0-alpha.1`). Для старых установок DSH `0.3.x` используйте выпуск `dsh-camera-live` 0.3.0.
 
 ## Как пользоваться
 

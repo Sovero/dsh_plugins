@@ -18,7 +18,7 @@ test('manifest, patch and metadata are coherent', () => {
   assert.equal(pkg.exports['./client'], './lib/client.js')
   assert.equal(pkg.exports['./icon'], './icon.svg')
   assert.equal(pkg.dsh.client.immediately, true)
-  assert.match(pkg.engines.dsh, /0\.3\.0-rc\.4/)
+  assert.equal(pkg.engines.dsh, '^0.4.0-alpha.1')
   const patch = readFileSync(join(root, 'cordis.patch.yml'), 'utf8')
   assert.match(patch, /id:\s*dsh-camera-live/)
   assert.match(patch, /name:\s*dsh-camera-live/)

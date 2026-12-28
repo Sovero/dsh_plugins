@@ -23,7 +23,7 @@ glyphs and stack vertically so they fit inside the rail.
 
 ## Install
 
-From the DSH Desktop UI (verified on 0.3.0-rc.4):
+From the DSH Desktop UI (verified on DSH 0.4.0-alpha.1):
 
 - **Plugins → Plugin Market** → “Restart buttons” → **Install**;
 - or **Plugins → Add plugin** and point at the local `dsh-restart-buttons`
@@ -52,7 +52,7 @@ Read-only capability probe. Loopback-fenced, but does not require POST.
 {
   "ok": true,
   "plugin": "dsh-restart-buttons",
-  "version": "1.1.0",
+  "version": "1.1.2",
   "port": 64700,
   "platform": "win32",
   "electron": true,

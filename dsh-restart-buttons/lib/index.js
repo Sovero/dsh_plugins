@@ -12,6 +12,7 @@
  * would perform the restart is the very process being restarted.
  * @module dsh-restart-buttons
  */
+import { readFileSync } from 'node:fs'
 import { isLoopbackRequest, isTrustedRequest } from './guard.mjs'
 import { appendLine, pluginLogPath } from './paths.mjs'
 import { scheduleRestart } from './restart.mjs'
@@ -19,8 +20,9 @@ import { scheduleRestart } from './restart.mjs'
 /** Plugin name, matched by the profile patch row. */
 export const name = 'dsh-restart-buttons'
 
-/** Plugin version, reported by the status probe. */
-export const version = '1.1.0'
+/** Plugin version, read from the manifest so the status probe cannot drift. */
+const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+export const version = String(packageJson.version)
 
 /** The web server is the only service this host half needs. */
 export const inject = ['webServer']
