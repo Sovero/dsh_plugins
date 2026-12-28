@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Расход">
+  <defs>
+    <linearGradient id="dshUsageBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#20365C"/>
+      <stop offset="1" stop-color="#0F1B33"/>
+    </linearGradient>
+    <linearGradient id="dshUsageCoin" x1="37" y1="10" x2="58" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE08A"/>
+      <stop offset="1" stop-color="#F2B84B"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#dshUsageBg)"/>
+  <rect x="11" y="24" width="42" height="29" rx="8" fill="#FFFFFF" fill-opacity="0.12" stroke="#F4F7FB" stroke-width="2.6"/>
+  <path d="M11 31.5c0-4.142 3.358-7.5 7.5-7.5H45" fill="none" stroke="#F4F7FB" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M46 39h7" fill="none" stroke="#F4F7FB" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="47" cy="21" r="11.5" fill="url(#dshUsageCoin)" stroke="#0F1B33" stroke-width="2.4"/>
+  <path d="M43.4 29.2V14.6h4.9a4.3 4.3 0 0 1 0 8.6h-4.9" fill="none" stroke="#1B2A46" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M41.2 23.8h9" fill="none" stroke="#1B2A46" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

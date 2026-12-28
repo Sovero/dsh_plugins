@@ -98,6 +98,42 @@ const PLUGINS = [
     },
   },
   {
+    dir: 'dsh-tariff',
+    category: 'tools',
+    title: { en: 'Tariff', ru: 'Тариф' },
+    description: {
+      en: 'DeepSeek peak and off-peak indicator by UTC: ×2/×0.5 multipliers, countdown to the next window, clock, timezone and schedule, manual mode preview.',
+      ru: 'Индикатор дорогого и дешёвого времени DeepSeek по UTC: множители ×2/×0.5, обратный отсчёт, часы, пояс и расписание, ручной предпросмотр режима.',
+    },
+  },
+  {
+    dir: 'dsh-usage',
+    category: 'tools',
+    title: { en: 'Usage', ru: 'Расход' },
+    description: {
+      en: 'Real DeepSeek token and cost accounting at the UTC tariff, call counter, cache hit ratio, editable exchange rates, RUB/USD switch and live API balance with a key.',
+      ru: 'Счётчик реальных токенов и стоимости DeepSeek по тарифу UTC, число вызовов, доля кэша, редактируемые курсы, переключатель ₽/$ и живой баланс по API-ключу.',
+    },
+  },
+  {
+    dir: 'dsh-snapshots',
+    category: 'developer',
+    title: { en: 'Snapshots', ru: 'Снимки' },
+    description: {
+      en: 'Shadow-git project snapshots outside the repository: auto snapshot before an agent turn, manual snapshots, safe rollback with a safety snapshot, test command runner.',
+      ru: 'Теневые git-снимки проекта вне репозитория: авто-снимок перед ходом агента, ручные снимки, безопасный откат со страховочным снимком, запуск тестовой команды.',
+    },
+  },
+  {
+    dir: 'dsh-shield',
+    category: 'developer',
+    title: { en: 'Shield', ru: 'Щит' },
+    description: {
+      en: 'Keeps tool paths inside the project, blocks secret files and dangerous commands, masks API keys and tokens in tool output; whitelist and interception journal.',
+      ru: 'Не выпускает инструменты за пределы проекта, блокирует секретные файлы и опасные команды, маскирует ключи и токены в выводе; белый список и журнал перехватов.',
+    },
+  },
+  {
     dir: 'dsh-restart-buttons',
     category: 'interface',
     title: { en: 'Restart Buttons', ru: 'Кнопки перезапуска' },

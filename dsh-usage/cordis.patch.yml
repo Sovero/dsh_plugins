@@ -1,0 +1,5 @@
+# DSH bundle patch: installed profiles merge this layer automatically.
+- insert:
+    - id: dsh-usage
+      name: dsh-usage
+      config: {}

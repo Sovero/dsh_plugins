@@ -1,0 +1,18 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Щит">
+  <defs>
+    <linearGradient id="shieldBody" x1="7" y1="5" x2="29" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2F8F7C"/>
+      <stop offset="0.55" stop-color="#226B78"/>
+      <stop offset="1" stop-color="#1E4F74"/>
+    </linearGradient>
+    <linearGradient id="shieldEdge" x1="8" y1="8" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7FE0BE"/>
+      <stop offset="1" stop-color="#5AB8D8"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 3.6 29.7 7.5v9.3c0 7.1-4.4 12-11.7 14.9C10.7 28.8 6.3 23.9 6.3 16.8V7.5L18 3.6Z" fill="url(#shieldBody)"/>
+  <path d="M18 5.7 27.7 8.9v7.9c0 5.8-3.5 9.8-9.7 12.3-6.2-2.5-9.7-6.5-9.7-12.3V8.9L18 5.7Z" stroke="url(#shieldEdge)" stroke-width="1.15" opacity="0.75"/>
+  <path d="m12.6 17.5 3.7 3.7 7.2-7.7" stroke="#F4FFFB" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="28.6" cy="8.2" r="3.3" fill="#54D6A4"/>
+  <path d="M27.1 8.2h3" stroke="#0F3E43" stroke-width="1.25" stroke-linecap="round"/>
+</svg>

@@ -343,6 +343,180 @@
       "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkNhbWVyYSBsaXZlIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iY2FtQm9keSIgeDE9IjUiIHkxPSI5IiB4Mj0iMzEiIHkyPSIyOSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMkY5RDhCIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzM1NjhDOCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxtYXNrIGlkPSJsZW5zQ3V0Ij4KICAgICAgPHJlY3Qgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiBmaWxsPSIjZmZmIi8+CiAgICAgIDxjaXJjbGUgY3g9IjE0LjUiIGN5PSIxOS41IiByPSI1LjYiIGZpbGw9IiMwMDAiLz4KICAgIDwvbWFzaz4KICA8L2RlZnM+CiAgPGcgbWFzaz0idXJsKCNsZW5zQ3V0KSI+CiAgICA8cmVjdCB4PSI0LjUiIHk9IjkiIHdpZHRoPSIyMCIgaGVpZ2h0PSIxNi41IiByeD0iNC41IiBmaWxsPSJ1cmwoI2NhbUJvZHkpIi8+CiAgICA8cGF0aCBkPSJNMjIuNyAxNS44IDMwLjUgMTEuMnYxNS40bC03LjgtNC40eiIgZmlsbD0idXJsKCNjYW1Cb2R5KSIvPgogIDwvZz4KICA8Y2lyY2xlIGN4PSIxNC41IiBjeT0iMTkuNSIgcj0iNS40IiBzdHJva2U9InVybCgjY2FtQm9keSkiIHN0cm9rZS13aWR0aD0iMi4zIi8+CiAgPGNpcmNsZSBjeD0iMjYuOCIgY3k9IjEwLjQiIHI9IjMuMyIgZmlsbD0iIzRFRDRBNCIvPgo8L3N2Zz4K"
     },
     {
+      "name": "dsh-tariff",
+      "title": {
+        "en": "Tariff",
+        "ru": "Тариф"
+      },
+      "description": {
+        "en": "DeepSeek peak and off-peak indicator by UTC: ×2/×0.5 multipliers, countdown to the next window, clock, timezone and schedule, manual mode preview.",
+        "ru": "Индикатор дорогого и дешёвого времени DeepSeek по UTC: множители ×2/×0.5, обратный отсчёт, часы, пояс и расписание, ручной предпросмотр режима."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-tariff",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-tariff"
+      },
+      "metadata": {
+        "category": "tools",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "tariff",
+          "schedule",
+          "widget"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1798494669,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "64c06f6b27f2da6db1f120ff2c7590fcf7de5602",
+            "path": "dsh-tariff"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ItCi0LDRgNC40YQiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ0YXJpZmZCZyIgeDE9IjUiIHkxPSIzIiB4Mj0iMzEiIHkyPSIzMyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjM0Y2QkZGIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzE2QjhBNiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0idGFyaWZmR2xvc3MiIHgxPSIxOCIgeTE9IjIiIHgyPSIxOCIgeTI9IjI2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMC4yNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOSIgZmlsbD0idXJsKCN0YXJpZmZCZykiLz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHJ4PSI5IiBmaWxsPSJ1cmwoI3RhcmlmZkdsb3NzKSIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTkiIHI9IjkiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xNCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8cGF0aCBkPSJNMTggMTMuNFYxOUwyMi40IDIxLjYiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIyLjEiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTkiIHI9IjEuNSIgZmlsbD0iI0ZGRkZGRiIvPgogIDxwYXRoIGQ9Ik0yNi42IDcuNCAyNy42IDkuNiAyOS44IDEwLjYgMjcuNiAxMS42IDI2LjYgMTMuOCAyNS42IDExLjYgMjMuNCAxMC42IDI1LjYgOS42WiIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjkyIi8+Cjwvc3ZnPgo="
+    },
+    {
+      "name": "dsh-usage",
+      "title": {
+        "en": "Usage",
+        "ru": "Расход"
+      },
+      "description": {
+        "en": "Real DeepSeek token and cost accounting at the UTC tariff, call counter, cache hit ratio, editable exchange rates, RUB/USD switch and live API balance with a key.",
+        "ru": "Счётчик реальных токенов и стоимости DeepSeek по тарифу UTC, число вызовов, доля кэша, редактируемые курсы, переключатель ₽/$ и живой баланс по API-ключу."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-usage",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-usage"
+      },
+      "metadata": {
+        "category": "tools",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "usage",
+          "tokens",
+          "deepseek",
+          "balance"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1798494669,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "64c06f6b27f2da6db1f120ff2c7590fcf7de5602",
+            "path": "dsh-usage"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ItCg0LDRgdGF0L7QtCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImRzaFVzYWdlQmciIHgxPSI2IiB5MT0iNCIgeDI9IjU4IiB5Mj0iNjAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMjAzNjVDIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBGMUIzMyIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZHNoVXNhZ2VDb2luIiB4MT0iMzciIHkxPSIxMCIgeDI9IjU4IiB5Mj0iMzYiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZFMDhBIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0YyQjg0QiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9InVybCgjZHNoVXNhZ2VCZykiLz4KICA8cmVjdCB4PSIxMSIgeT0iMjQiIHdpZHRoPSI0MiIgaGVpZ2h0PSIyOSIgcng9IjgiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC4xMiIgc3Ryb2tlPSIjRjRGN0ZCIiBzdHJva2Utd2lkdGg9IjIuNiIvPgogIDxwYXRoIGQ9Ik0xMSAzMS41YzAtNC4xNDIgMy4zNTgtNy41IDcuNS03LjVINDUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0Y0RjdGQiIgc3Ryb2tlLXdpZHRoPSIyLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik00NiAzOWg3IiBmaWxsPSJub25lIiBzdHJva2U9IiNGNEY3RkIiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSI0NyIgY3k9IjIxIiByPSIxMS41IiBmaWxsPSJ1cmwoI2RzaFVzYWdlQ29pbikiIHN0cm9rZT0iIzBGMUIzMyIgc3Ryb2tlLXdpZHRoPSIyLjQiLz4KICA8cGF0aCBkPSJNNDMuNCAyOS4yVjE0LjZoNC45YTQuMyA0LjMgMCAwIDEgMCA4LjZoLTQuOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUIyQTQ2IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHBhdGggZD0iTTQxLjIgMjMuOGg5IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQjJBNDYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg=="
+    },
+    {
+      "name": "dsh-snapshots",
+      "title": {
+        "en": "Snapshots",
+        "ru": "Снимки"
+      },
+      "description": {
+        "en": "Shadow-git project snapshots outside the repository: auto snapshot before an agent turn, manual snapshots, safe rollback with a safety snapshot, test command runner.",
+        "ru": "Теневые git-снимки проекта вне репозитория: авто-снимок перед ходом агента, ручные снимки, безопасный откат со страховочным снимком, запуск тестовой команды."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-snapshots",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-snapshots"
+      },
+      "metadata": {
+        "category": "developer",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "snapshots",
+          "rollback",
+          "shadow-git",
+          "tests"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.2",
+          "publishTimestamp": 1798494669,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "64c06f6b27f2da6db1f120ff2c7590fcf7de5602",
+            "path": "dsh-snapshots"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ItCh0L3QuNC80LrQuCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImRzaC1zbmFwc2hvdHMtYmciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMjU2M2ViIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBlNzQ5MCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2IiByeD0iMTYiIGZpbGw9InVybCgjZHNoLXNuYXBzaG90cy1iZykiLz4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHJlY3QgeD0iMTkiIHk9IjE4IiB3aWR0aD0iMjkiIGhlaWdodD0iMjMiIHJ4PSI1IiBvcGFjaXR5PSIuNSIvPgogICAgPHJlY3QgeD0iMTQiIHk9IjIzIiB3aWR0aD0iMzAiIGhlaWdodD0iMjQiIHJ4PSI1IiBvcGFjaXR5PSIuOSIvPgogICAgPHBhdGggZD0iTTMwLjUgMjkuNWE2LjMgNi4zIDAgMSAwIDUuNiA1LjIiLz4KICAgIDxwYXRoIGQ9Ik0zMSAyNi4ydjMuM2gtMy4zIi8+CiAgICA8cGF0aCBkPSJNMjkgMzIuNnYzbDIuMyAxLjQiLz4KICA8L2c+Cjwvc3ZnPgo="
+    },
+    {
+      "name": "dsh-shield",
+      "title": {
+        "en": "Shield",
+        "ru": "Щит"
+      },
+      "description": {
+        "en": "Keeps tool paths inside the project, blocks secret files and dangerous commands, masks API keys and tokens in tool output; whitelist and interception journal.",
+        "ru": "Не выпускает инструменты за пределы проекта, блокирует секретные файлы и опасные команды, маскирует ключи и токены в выводе; белый список и журнал перехватов."
+      },
+      "author": "Sovero",
+      "homepage": "https://github.com/Sovero/dsh_plugins/tree/main/dsh-shield",
+      "repository": {
+        "url": "https://github.com/Sovero/dsh_plugins",
+        "directory": "dsh-shield"
+      },
+      "metadata": {
+        "category": "developer",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "shield",
+          "security",
+          "guard"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1798494669,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sovero/dsh_plugins",
+            "commit": "64c06f6b27f2da6db1f120ff2c7590fcf7de5602",
+            "path": "dsh-shield"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ],
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ItCp0LjRgiI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNoaWVsZEJvZHkiIHgxPSI3IiB5MT0iNSIgeDI9IjI5IiB5Mj0iMzEiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzJGOEY3QyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiMyMjZCNzgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUU0Rjc0Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJzaGllbGRFZGdlIiB4MT0iOCIgeTE9IjgiIHgyPSIyOCIgeTI9IjI5IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM3RkUwQkUiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUFCOEQ4Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cGF0aCBkPSJNMTggMy42IDI5LjcgNy41djkuM2MwIDcuMS00LjQgMTItMTEuNyAxNC45QzEwLjcgMjguOCA2LjMgMjMuOSA2LjMgMTYuOFY3LjVMMTggMy42WiIgZmlsbD0idXJsKCNzaGllbGRCb2R5KSIvPgogIDxwYXRoIGQ9Ik0xOCA1LjcgMjcuNyA4Ljl2Ny45YzAgNS44LTMuNSA5LjgtOS43IDEyLjMtNi4yLTIuNS05LjctNi41LTkuNy0xMi4zVjguOUwxOCA1LjdaIiBzdHJva2U9InVybCgjc2hpZWxkRWRnZSkiIHN0cm9rZS13aWR0aD0iMS4xNSIgb3BhY2l0eT0iMC43NSIvPgogIDxwYXRoIGQ9Im0xMi42IDE3LjUgMy43IDMuNyA3LjItNy43IiBzdHJva2U9IiNGNEZGRkIiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIyOC42IiBjeT0iOC4yIiByPSIzLjMiIGZpbGw9IiM1NEQ2QTQiLz4KICA8cGF0aCBkPSJNMjcuMSA4LjJoMyIgc3Ryb2tlPSIjMEYzRTQzIiBzdHJva2Utd2lkdGg9IjEuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K"
+    },
+    {
       "name": "dsh-restart-buttons",
       "title": {
         "en": "Restart Buttons",

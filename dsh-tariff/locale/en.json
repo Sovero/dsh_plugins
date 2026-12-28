@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tariff",
+    "description": "Shows the current DeepSeek tariff in UTC: expensive Monday–Friday 01:00–04:00 and 06:00–10:00 (×2), cheap otherwise (×0.5). The panel shows a clock in the selected zone (Local, MSK, UTC), a countdown to the next change, the expensive-window schedule and a view mode (Auto, Expensive, Cheap). Zone and mode choices are stored in the browser; manual modes only preview the look and never change the real tariff.",
+    "detail": "docs/DETAIL.md"
+  }
+}

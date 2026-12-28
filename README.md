@@ -16,6 +16,10 @@
 | [`dsh-deft-mcp`](dsh-deft-mcp) | MCP-каталог UI-навыков Deft для DSH: `search_skills`, `get_skill`, `list_topics`, `browse_topic`; бесплатный read-only эндпоинт `usedeft.dev/mcp`. Эксперты обращаются к нему по контексту UI/UX/дизайна и читают SKILL.md перед решением. | 1.0.0 |
 | [`dsh-token-economizer`](dsh-token-economizer) | Контроль токенных затрат: механизмы учатся на прошлых сессиях и подсказывают, где сократить контекст. | 0.1.0 |
 | [`dsh-camera-live`](dsh-camera-live) | «Камера в сессию»: кадры с камеры ПК или смартфона через локальную ссылку или QR, живой предпросмотр в DSH, зум камеры щипком, вопрос о кадре, автоанализ по интервалу и инструмент `camera_live`; интерфейс на русском, английском и китайском. | 0.3.1 |
+| [`dsh-tariff`](dsh-tariff) | «Тариф»: индикатор дорогого и дешёвого времени DeepSeek по UTC, множители ×2/×0.5, обратный отсчёт до смены, часы, выбор пояса и расписание, ручной предпросмотр режима. Правая панель в стиле камеры. | 1.0.1 |
+| [`dsh-usage`](dsh-usage) | «Расход»: счётчик реальных токенов DeepSeek и стоимости по тарифу UTC, число вызовов, кэш и доли входа/выхода, редактируемые курсы валют, переключатель ₽/$ и живой баланс по API-ключу. | 1.0.1 |
+| [`dsh-snapshots`](dsh-snapshots) | «Снимки»: теневые git-снимки проекта вне репозитория, счётчик изменённых файлов, авто-снимок перед ходом агента, безопасный откат со страховочным снимком, сохранение и запуск тестовой команды. | 1.0.2 |
+| [`dsh-shield`](dsh-shield) | «Щит»: защита папки проекта от выхода путей и опасных команд, блокировка `.env`/ключей/SSH, маскирование токенов в выводе инструментов, белый список и журнал перехватов. | 1.0.1 |
 
 ## Моды Claude Code
 
@@ -39,6 +43,10 @@ dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-sovero-themes
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-experts-plgn
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-token-economizer
 dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-camera-live
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-tariff
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-usage
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-snapshots
+dsh plugin --profile web add github:Sovero/dsh_plugins#path:dsh-shield
 ```
 
 После установки перезапустите DSH Desktop: хост собирает конфигурацию профиля
@@ -56,12 +64,16 @@ dsh plugin --profile web add /absolute/path/to/dsh-theme-claude-code
 dsh plugin --profile web add /absolute/path/to/dsh-sovero-themes
 dsh plugin --profile web add /absolute/path/to/dsh-experts-plgn
 dsh plugin --profile web add /absolute/path/to/dsh-camera-live
+dsh plugin --profile web add /absolute/path/to/dsh-tariff
+dsh plugin --profile web add /absolute/path/to/dsh-usage
+dsh plugin --profile web add /absolute/path/to/dsh-snapshots
+dsh plugin --profile web add /absolute/path/to/dsh-shield
 ```
 
 ## Магазин DSH: подключение репозитория как индекса
 
 В корне лежит [`index.json`](index.json) — индекс магазина DSH формата 1 со
-всеми плагинами магазина (сейчас 11). Каждая версия привязана к коммиту, в котором
+всеми плагинами магазина (сейчас 15). Каждая версия привязана к коммиту, в котором
 лежит актуальное состояние плагина, поэтому установка из магазина идёт по
 точному закреплённому коммиту и подкаталогу.
 
