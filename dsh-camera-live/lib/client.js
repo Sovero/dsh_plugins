@@ -548,16 +548,17 @@ window.__ModuleLoader__.load({
     }
 
     function SidebarTrigger({ t }) {
-      return h(React.Fragment, null,
-        h('style', null, CSS),
-        h('button', {
-          type: 'button', className: 'dsh-cam-sidebarAction',
-          'aria-label': tr(t, 'trigger'), title: tr(t, 'trigger'),
-          onClick: (event) => {
-            event.stopPropagation()
-            try { ctxGet?.('sidebarRight')?.openTab?.(CAMERA_TAB_ID) } catch (error) { log('error', 'open camera pane failed', error) }
-          },
-        }, h(CameraIcon, { size: 16 }), tr(t, 'trigger')))
+      return h(React.Fragment, null, h('style', null, CSS), h(CameraIcon, { size: 18 }))
+    }
+
+    function CameraMainBridge() {
+      React.useEffect(() => {
+        try {
+          ctxGet?.('sidebarRight')?.openTab?.(CAMERA_TAB_ID)
+          ctxGet?.('layout')?.selectPanel?.('conversation')
+        } catch (error) { log('error', 'open camera pane failed', error) }
+      }, [])
+      return null
     }
 
     function CameraRightPane({ sessionId, t }) {
@@ -792,11 +793,12 @@ window.__ModuleLoader__.load({
         const sidebarTabs = typeof ctx.get === 'function' ? ctx.get('sidebarRightTabs') : null
         const off = []
         try {
-          off.push(slots.inject('sidebar.footer.action', () => slots.register({
-            name: 'sidebar.footer.action', id: 'dsh-camera-live-action', order: 20,
+          off.push(slots.inject('sidebar.panellist', () => slots.register({
+            name: 'sidebar.panellist', id: CAMERA_TAB_ID, order: 100,
             label: () => { try { return createFallbackT(currentLocale(ctx))('trigger') } catch { return 'Камера' } },
             locale: NS,
           }, SidebarTrigger)))
+          off.push(slots.inject('main', () => slots.register({ name: 'main', key: CAMERA_TAB_ID }, CameraMainBridge)))
         } catch (error) { log('error', 'sidebar action registration failed', error) }
         try {
           if (typeof sidebar?.openTab === 'function' && typeof sidebarTabs?.register === 'function') {
