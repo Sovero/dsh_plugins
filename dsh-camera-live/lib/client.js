@@ -556,7 +556,11 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         const layout = ctxGet?.('layout')
         const right = ctxGet?.('sidebarRight')
-        try { layout?.selectPanel?.('conversation') }
+        // `null` is the host's reserved id for the Conversation main panel.
+        // The right sidebar is mounted only while no global main panel is
+        // selected (activePanelId === null), so 'conversation' is not a valid
+        // replacement and would leave both columns unavailable.
+        try { layout?.selectPanel?.(null) }
         catch (error) { log('error', 'restore conversation panel failed', error) }
 
         if (pendingCameraOpen && pendingCameraOpen.timer !== null) clearTimeout(pendingCameraOpen.timer)
