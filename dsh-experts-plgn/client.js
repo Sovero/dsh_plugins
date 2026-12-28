@@ -129,15 +129,21 @@ window.__ModuleLoader__.load({
         'role.loading': 'Загружаем роли…',
         'tool.working': 'Отмечаю исполнителя…',
         'tool.works': 'работает',
-        'tool.here': 'сам, в этом диалоге',
+        'tool.here': 'в этом диалоге',
+        'tool.hereMale': 'сам, в этом диалоге',
+        'tool.hereFemale': 'сама, в этом диалоге',
         'tool.subagent': 'субагент',
         'tool.team': 'команда',
-        'tool.finished': 'закончил работу',
-        'tool.notStarted': 'не запущен',
+        'tool.finished': 'работа завершена',
+        'tool.finishedMale': 'закончил работу',
+        'tool.finishedFemale': 'закончила работу',
+        'tool.inProgress': 'в работе',
+        'tool.result': 'итог работы',
+        'tool.notStarted': 'запуск не удался',
         'tool.task': 'задача',
         'tool.checkpoint': 'промежуточный итог',
-        'tool.assignedBy': 'поставил: {from}',
-        'tool.returned': 'вернул задачу со статусом — {status}',
+        'tool.assignedBy': 'постановщик: {from}',
+        'tool.returned': 'задача возвращена со статусом — {status}',
         'tool.lead': 'руководитель',
         'tool.statusDone': 'выполнено',
         'tool.statusAborted': 'прервано',
@@ -316,15 +322,21 @@ window.__ModuleLoader__.load({
         'role.loading': 'Loading roles…',
         'tool.working': 'Reporting the executor…',
         'tool.works': 'working',
-        'tool.here': 'in this conversation, itself',
+        'tool.here': 'in this conversation',
+        'tool.hereMale': 'personally, in this conversation',
+        'tool.hereFemale': 'personally, in this conversation',
         'tool.subagent': 'subagent',
         'tool.team': 'team',
-        'tool.finished': 'finished the piece',
-        'tool.notStarted': 'not started',
+        'tool.finished': 'work finished',
+        'tool.finishedMale': 'finished the piece',
+        'tool.finishedFemale': 'finished the piece',
+        'tool.inProgress': 'in progress',
+        'tool.result': 'work result',
+        'tool.notStarted': 'failed to start',
         'tool.task': 'task',
         'tool.checkpoint': 'intermediate result',
-        'tool.assignedBy': 'assigned by {from}',
-        'tool.returned': 'returned the task with status — {status}',
+        'tool.assignedBy': 'assigner: {from}',
+        'tool.returned': 'task returned with status — {status}',
         'tool.lead': 'the lead',
         'tool.statusDone': 'done',
         'tool.statusAborted': 'aborted',
@@ -1279,12 +1291,17 @@ window.__ModuleLoader__.load({
      * Human status for a returned piece.
      * @param {(key: string, vars?: Record<string, string | number>) => string} t
      * @param {unknown} status
+     * @param {unknown} [gender]
      * @returns {string}
      */
-    function statusLabel(t, status) {
+    function statusLabel(t, status, gender = '') {
       const raw = typeof status === 'string' && status !== '' ? status : 'completed'
+      if (raw === 'completed') {
+        if (gender === 'female') return t('tool.finishedFemale')
+        if (gender === 'male') return t('tool.finishedMale')
+        return t('tool.finished')
+      }
       const known = {
-        completed: 'tool.finished',
         aborted: 'tool.statusAborted',
         error: 'tool.statusError',
         'max-tokens': 'tool.statusTokens',
@@ -1318,6 +1335,32 @@ window.__ModuleLoader__.load({
       return stop > 80 ? cut.slice(0, stop).trimEnd() + '…' : cut.trimEnd() + '…'
     }
 
+    /** Short display name: the person before the em dash, not the whole role. */
+    function shortRoleName(value) {
+      const raw = String(value ?? '').trim()
+      const person = raw.split(' — ')[0].trim()
+      return person === '' ? raw : person
+    }
+
+    /** One compact line for a toast: what was done, or the final result. */
+    function toastSummary(worker, finished) {
+      const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
+      const lines = artifact.split(/\r?\n/u).map((line) => line.trim()).filter((line) => line !== '')
+      const preferred = finished
+        ? ['результат:', 'сделано:', 'проверено:']
+        : ['сделано:', 'дальше:', 'статус:']
+      let line = ''
+      for (const prefix of preferred) {
+        const found = lines.find((entry) => entry.toLocaleLowerCase('ru').startsWith(prefix))
+        if (found !== undefined) {
+          line = found
+          break
+        }
+      }
+      if (line === '') line = lines[0] ?? (typeof worker.note === 'string' ? taskLine(worker.note) : '')
+      return line.replace(/^(результат|сделано|дальше|статус|проверено|осталось)\s*:\s*/iu, '').trim()
+    }
+
     /**
      * One piece of work in the conversation: who handed it over, who took it,
      * and what the piece is. All three read at a glance — the assigner and the
@@ -1327,6 +1370,7 @@ window.__ModuleLoader__.load({
     function ExecRow({ worker, t, assigner = null, returned = false }) {
       usePeopleVersion()
       const name = String(worker.name ?? '')
+      const gender = typeof worker.gender === 'string' ? worker.gender : ''
       const childId = typeof worker.agentId === 'string' && worker.agentId !== '' ? worker.agentId : ''
       const tone = returned ? statusTone(worker.status) : 'busy'
       // The card carries the assigner as a catalog row; older payloads only kept
@@ -1347,11 +1391,14 @@ window.__ModuleLoader__.load({
         : childId === ''
           ? ''
           : childId.slice(0, 8)
-      const meta = returned
-        ? ''
-        : agentLabel === ''
-          ? t('tool.here')
-          : `${t('tool.subagent')} · ${agentLabel}`
+      const hereLabel = gender === 'female'
+        ? t('tool.hereFemale')
+        : gender === 'male'
+          ? t('tool.hereMale')
+          : t('tool.here')
+      const meta = agentLabel === ''
+        ? (returned ? '' : hereLabel)
+        : `${t('tool.subagent')} · ${agentLabel}`
       return h(
         'div',
         { className: 'dx-exec-item', 'data-tone': tone },
@@ -1374,8 +1421,8 @@ window.__ModuleLoader__.load({
             ? h('span', { className: 'dx-exec-name' }, name)
             : h('button', { type: 'button', className: 'dx-exec-link', title: t('tool.openChild'), onClick: () => { openChild(childId) } }, name),
           returned
-            ? h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status))
-            : null,
+            ? h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status, gender))
+            : h('span', { className: 'dx-exec-status', 'data-tone': 'busy' }, t('tool.inProgress')),
           meta === '' ? null : h('span', { className: 'dx-exec-meta' }, meta),
         ),
         note === ''
@@ -1390,23 +1437,9 @@ window.__ModuleLoader__.load({
           ? null
           : h(
               'div',
-              { className: 'dx-exec-artifact', style: { marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '4px' } },
-              h('span', { className: 'dx-exec-task-label' }, t('tool.checkpoint')),
-              h(
-                'pre',
-                {
-                  className: 'dx-exec-artifact-text',
-                  style: {
-                    margin: 0,
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace',
-                    fontSize: '12px',
-                    lineHeight: 1.45,
-                  },
-                },
-                artifact,
-              ),
+              { className: 'dx-exec-artifact', 'data-kind': returned ? 'result' : 'progress' },
+              h('span', { className: 'dx-exec-task-label' }, returned ? t('tool.result') : t('tool.checkpoint')),
+              h('pre', { className: 'dx-exec-artifact-text' }, artifact),
             ),
       )
     }
@@ -1461,7 +1494,7 @@ window.__ModuleLoader__.load({
           for (const item of node) visit(item, depth + 1)
           return
         }
-        if (args === null && typeof node.action === 'string' && (node.done !== undefined || node.agent !== undefined || node.task !== undefined || node.id !== undefined)) {
+        if (args === null && typeof node.action === 'string' && (node.done !== undefined || node.agent !== undefined || node.task !== undefined || node.id !== undefined || node.lead !== undefined || node.artifact !== undefined)) {
           args = node
         }
         if (data === null && typeof node.ok === 'boolean') data = node
@@ -1494,7 +1527,7 @@ window.__ModuleLoader__.load({
      * @param {{ props: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string }} input
      */
     function ExpertsToolCard({ props, t }) {
-      const { action: startAction, data, running } = readExpertsCall(props)
+      const { action: startAction, args, data, running } = readExpertsCall(props)
       // The result phase carries only the settled payload, so the action also
       // travels inside it.
       const action = startAction !== '' ? startAction : (typeof data?.action === 'string' ? data.action : '')
@@ -1535,21 +1568,32 @@ window.__ModuleLoader__.load({
       }
 
       if (action === 'work') {
-        const finished = Array.isArray(data.retiredWorkers) ? data.retiredWorkers : []
-        const all = Array.isArray(data.workers) ? data.workers : []
         const rows = []
-        for (const worker of finished) {
-          rows.push(h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true }))
-        }
-        for (const worker of all) {
-          const returned = typeof worker.status === 'string'
-          rows.push(h(ExecRow, {
-            key: `${returned ? 'returned' : 'live'}:${worker.agentId ?? ''}:${worker.id}:${worker.since ?? ''}`,
-            worker,
-            t,
-            returned,
-            assigner: returned ? null : (data.assigner ?? null),
-          }))
+        if (Array.isArray(data.retiredWorkers)) {
+          for (const worker of data.retiredWorkers) {
+            rows.push(h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true, assigner: data.assigner ?? null }))
+          }
+        } else {
+          let reported = Array.isArray(data.reportedWorkers) ? data.reportedWorkers : null
+          if (reported === null) {
+            // Old payloads carried the whole active snapshot; show only the
+            // worker addressed by this particular call.
+            const all = Array.isArray(data.workers) ? data.workers : []
+            if (args?.lead === true) reported = all.filter((worker) => worker.lead === true)
+            else if (typeof args?.agent === 'string' && args.agent !== '') reported = all.filter((worker) => worker.agentName === args.agent)
+            else if (typeof args?.id === 'string' && args.id !== '') reported = all.filter((worker) => worker.id === args.id && !worker.agentId && !worker.agentName).slice(0, 1)
+            else reported = []
+          }
+          for (const [index, worker] of reported.entries()) {
+            const returned = typeof worker.status === 'string'
+            rows.push(h(ExecRow, {
+              key: `${returned ? 'returned' : 'work'}:${index}:${worker.agentId ?? ''}:${worker.id}:${worker.since ?? ''}`,
+              worker,
+              t,
+              returned,
+              assigner: data.assigner ?? null,
+            }))
+          }
         }
         if (rows.length === 0) return null
         return h(
@@ -1630,8 +1674,8 @@ window.__ModuleLoader__.load({
         const announce = (event) => {
           const worker = event.worker
           const id = `${Date.now()}-${seqRef.current++}`
-          setToasts((current) => [...current.slice(-3), { id, ...event }])
-          const ttl = event.kind === 'checkpoint' ? 8000 : 6000
+          setToasts((current) => [...current.slice(-2), { id, ...event }])
+          const ttl = event.kind === 'checkpoint' ? 6000 : 5000
           const handle = setTimeout(() => {
             setToasts((current) => current.filter((toast) => toast.id !== id))
             timersRef.current.delete(id)
@@ -1686,30 +1730,34 @@ window.__ModuleLoader__.load({
           const worker = toast.worker
           const finished = toast.kind === 'finished'
           const tone = finished ? statusTone(worker.status) : 'info'
+          const gender = typeof worker.gender === 'string' ? worker.gender : ''
           const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
           const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
+          const title = finished
+            ? `${shortRoleName(worker.name)} — ${statusLabel(t, worker.status, gender)}`
+            : `${t('toast.checkpoint')} · ${shortRoleName(worker.name)}`
+          const summary = toastSummary(worker, finished)
           return h(
             'div',
-            { className: 'dx-toast', key: toast.id, 'data-kind': toast.kind, 'data-tone': tone },
+            {
+              className: 'dx-toast',
+              key: toast.id,
+              'data-kind': toast.kind,
+              'data-tone': tone,
+              title: [String(worker.name ?? ''), note, artifact].filter((part) => part !== '').join('\n\n'),
+            },
             h(RoleIcon, {
               kind: 'expert',
               icon: worker.icon,
               name: worker.name,
               direction: typeof worker.direction === 'string' ? worker.direction : '',
-              size: 22,
+              size: 16,
             }),
             h(
               'div',
               { className: 'dx-toast-body' },
-              h(
-                'div',
-                { className: 'dx-toast-title' },
-                finished
-                  ? `${String(worker.name ?? '')} — ${statusLabel(t, worker.status)}`
-                  : `${t('toast.checkpoint')} · ${String(worker.name ?? '')}`,
-              ),
-              note === '' ? null : h('div', { className: 'dx-toast-note' }, note),
-              artifact === '' ? null : h('pre', { className: 'dx-toast-artifact' }, artifact),
+              h('div', { className: 'dx-toast-title' }, title),
+              summary === '' ? null : h('div', { className: 'dx-toast-summary' }, summary),
             ),
             h(
               'button',
@@ -2289,20 +2337,24 @@ window.__ModuleLoader__.load({
 .dx-exec-task { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 5px 9px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); }
 .dx-exec-task-label { flex: none; color: var(--dsw-alias-state-business-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .dx-exec-task-text { min-width: 0; color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
-.dx-exec-status { flex: none; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); }
+.dx-exec-status { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-2); font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.dx-exec-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dx-exec-status[data-tone='busy'] { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); }
+.dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
 .dx-exec-status[data-tone='warn'] { color: var(--dsw-alias-label-secondary); }
-.dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
-.dx-toasts { position: fixed; right: 18px; bottom: 96px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
-.dx-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px 9px 11px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 17px; }
+.dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
+.dx-exec-artifact { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); }
+.dx-exec-artifact[data-kind='result'] { border-left-color: var(--dsw-alias-state-success-primary); }
+.dx-exec-artifact-text { margin: 0; color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
+.dx-toasts { position: fixed; right: 14px; bottom: 88px; z-index: 1200; display: flex; flex-direction: column; gap: 6px; width: min(300px, calc(100vw - 24px)); pointer-events: none; }
+.dx-toast { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 7px 6px 9px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 4px 14px var(--dsw-alias-bg-mask-2); color: var(--dsw-alias-label-primary); font-size: 11px; line-height: 15px; }
 .dx-toast[data-tone='done'] { border-left-color: var(--dsw-alias-state-success-primary); }
 .dx-toast[data-tone='warn'] { border-left-color: var(--dsw-alias-label-tertiary); }
 .dx-toast[data-tone='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
-.dx-toast-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dx-toast-title { color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
-.dx-toast-note { color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; }
-.dx-toast-artifact { margin: 2px 0 0; padding: 5px 7px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11.5px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 110px; overflow-y: auto; }
-.dx-toast-close { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: none; border-radius: 6px; background: none; color: var(--dsw-alias-label-tertiary); font-size: 16px; line-height: 20px; cursor: pointer; }
+.dx-toast-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dx-toast-title { color: var(--dsw-alias-label-primary); font-size: 11px; line-height: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-toast-summary { color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-toast-close { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; border: none; border-radius: 5px; background: none; color: var(--dsw-alias-label-tertiary); font-size: 14px; line-height: 16px; cursor: pointer; }
 .dx-toast-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dx-toast-close:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
 .dx-settings { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; padding: 2px 0 24px; color: var(--dsw-alias-label-primary); font-size: 13px; }

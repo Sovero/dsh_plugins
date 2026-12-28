@@ -85,6 +85,23 @@ try {
     assert.equal(raw.version, 1)
   })
 
+  await test('collaboration history follows merged teams and renames their labels', () => {
+    const file = join(temp, 'collaboration-remap.json')
+    const store = createCollaborationStore({ file })
+    store.record({ fromId: 'a', fromName: 'Анна', toId: 'b', toName: 'Борис', kind: 'summon', teamId: 'seed-group-wb-gamedevelopmentstudio', teamName: 'Студия разработки игр' })
+    store.record({ fromId: 'a', fromName: 'Анна', toId: 'c', toName: 'Вера', kind: 'delegate', teamId: 'seed-group-platform', teamName: 'Платформа и инфраструктура' })
+    const mapping = { 'seed-group-wb-gamedevelopmentstudio': 'seed-group-games' }
+    const names = { 'seed-group-games': 'Разработка игр', 'seed-group-platform': 'Архитектура и платформа' }
+    assert.equal(store.remapTeams(mapping, names), 2)
+    const rows = store.list()
+    assert.equal(rows.find((edge) => edge.toId === 'b').teamId, 'seed-group-games')
+    assert.equal(rows.find((edge) => edge.toId === 'b').teamName, 'Разработка игр')
+    assert.equal(rows.find((edge) => edge.toId === 'c').teamId, 'seed-group-platform')
+    assert.equal(rows.find((edge) => edge.toId === 'c').teamName, 'Архитектура и платформа')
+    assert.equal(createCollaborationStore({ file }).list().find((edge) => edge.toId === 'b').teamId, 'seed-group-games', 'remapped team survives a reload')
+    assert.equal(store.remapTeams(mapping, names), 0, 'remapping is idempotent')
+  })
+
   await test('suggestion store persists, deduplicates, bounds and removes proposals', () => {
     const file = join(temp, 'suggestions.json')
     const store = createSuggestionStore({ file })
@@ -212,13 +229,13 @@ try {
     assert.equal(chosen?.id, 'seed-group-platform')
     const proposal = proposeGroupForExpert(docker, data.groups, data.experts)
     assert.equal(proposal.groupId, 'seed-group-platform')
-    assert.equal(proposal.groupName, 'Платформа и инфраструктура')
+    assert.equal(proposal.groupName, 'Архитектура и платформа')
     assert.match(proposal.groupReason, /DevOps/u)
     assert.match(proposal.groupDescription, /Инженер по контейнеризации/u)
     assert.match(proposal.groupDescription, /Новый участник/u)
     // The model's explicit pick wins when it points to an existing group.
-    const picked = proposeGroupForExpert({ ...docker, groupName: 'Студия разработки игр', groupReason: 'Нужны игры.' }, data.groups, data.experts)
-    assert.equal(picked.groupId, 'seed-group-wb-gamedevelopmentstudio')
+    const picked = proposeGroupForExpert({ ...docker, groupName: 'Разработка игр', groupReason: 'Нужны игры.' }, data.groups, data.experts)
+    assert.equal(picked.groupId, 'seed-group-games')
     assert.match(picked.groupReason, /Нужны игры/u)
     assert.match(picked.groupDescription, /Инженер по контейнеризации/u)
     // Roster and description update: role joins the «Состав» line and the note names the expert.
@@ -244,7 +261,7 @@ try {
     const added = suggestions.add({
       kind: 'expert', name: 'Док — Инженер по контейнеризации', role: 'Инженер по контейнеризации',
       direction: 'DevOps / инфраструктура', reason: 'Не было специалиста по контейнерам и Docker.',
-      groupId: 'seed-group-platform', groupName: 'Платформа и инфраструктура', groupReason: 'Команда про инфраструктуру.',
+      groupId: 'seed-group-platform', groupName: 'Архитектура и платформа', groupReason: 'Команда про инфраструктуру.',
       groupDescription: 'Предпросмотр обновлённого описания.',
     })
     assert.equal(added.added, true)

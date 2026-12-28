@@ -10,11 +10,13 @@
  * @module dsh-experts-plgn/checkpoints
  */
 
+import { FINAL_CARD_TEMPLATE, INTERMEDIATE_CARD_TEMPLATE } from './report-style.js'
+
 export const CHECKPOINT_MAX_CHARS = 600
 export const CHECKPOINT_SPEC_MAX_CHARS = 400
 
 /** Generic team checkpoint: one line per member plus a tiny shared artifact. */
-export const GROUP_CHECKPOINT = 'Мини-сводка команды: по одной строке на каждого работавшего участника («имя — что сделано, какой мини-артефакт») и, если есть общий результат, короткая схема/таблица до 5 строк. Без полного текста отчётов.'
+export const GROUP_CHECKPOINT = 'Мини-сводка команды в поле «Артефакт»: по одной строке на каждого работавшего участника («Имя — что сделано, какой мини-артефакт») и, если есть общий результат, короткая схема/таблица до 5 строк. Без полного текста отчётов.'
 
 const FALLBACK = 'Короткий промежуточный итог по специальности: 1–3 строки или мини-артефакт до 5 строк (схема, таблица, список), который показывает, что уже сделано.'
 
@@ -122,10 +124,30 @@ export function cleanArtifact(value) {
 export function checkpointInstruction(spec, options = {}) {
   const body = clean(spec, CHECKPOINT_SPEC_MAX_CHARS) || FALLBACK
   if (options.summoned === true) {
-    return `Intermediate result of your specialty: ${body} While working, publish the compact artifact upward through the \`experts\` tool action \`work\` with your own expert id and \`artifact\` (up to ${CHECKPOINT_MAX_CHARS} characters), no \`agent\`: do it right after the first meaningful step and update it when the picture changes, so the caller's executor plate shows your progress. Start your final report with a compact block headed "Промежуточный итог:" carrying the same artifact; do not paste full code or long documents.`
+    return [
+      `Intermediate result of your specialty: ${body}`,
+      `While working, publish the compact artifact upward through the \`experts\` tool action \`work\` with your own expert id and \`artifact\` (up to ${CHECKPOINT_MAX_CHARS} characters), no \`agent\`: do it right after the first meaningful step and update it when the picture changes, so the caller's executor plate shows your progress. Use this intermediate card shape:`,
+      INTERMEDIATE_CARD_TEMPLATE,
+      `When the piece ends, close it with \`work\`, \`done: true\` and a final \`artifact\`:`,
+      FINAL_CARD_TEMPLATE,
+      `Your final report and reply follow the unified report format from the role instructions; do not paste full code or long documents.`,
+    ].join('\n')
   }
   if (options.group === true) {
-    return `Intermediate result of the team: ${body} While working, publish your own compact checkpoint through the \`experts\` tool action \`work\` (your member id, \`artifact\` up to ${CHECKPOINT_MAX_CHARS} characters) after the first meaningful step and when the picture changes; for a summoned member ask for the same small artifact in the brief and fold it into your summary.`
+    return [
+      `Intermediate result of the team: ${body}`,
+      `While working, publish your own compact checkpoint through the \`experts\` tool action \`work\` (your member id, \`artifact\` up to ${CHECKPOINT_MAX_CHARS} characters) after the first meaningful step and when the picture changes; for a summoned member ask for the same small artifact in the brief and fold it into your summary. Use this intermediate card shape:`,
+      INTERMEDIATE_CARD_TEMPLATE,
+      `Close finished pieces with \`work\`, \`done: true\` and a final \`artifact\` in this shape:`,
+      FINAL_CARD_TEMPLATE,
+    ].join('\n')
   }
-  return `Intermediate result of your specialty: ${body} While working, publish it through the \`experts\` tool action \`work\` with your id and \`artifact\` (a compact block up to ${CHECKPOINT_MAX_CHARS} characters) right after the first meaningful step and update it when the picture changes; do not paste full code or long documents.`
+  return [
+    `Intermediate result of your specialty: ${body}`,
+    `While working, publish it through the \`experts\` tool action \`work\` with your id and \`artifact\` (up to ${CHECKPOINT_MAX_CHARS} characters) right after the first meaningful step and update it when the picture changes. Use this intermediate card shape:`,
+    INTERMEDIATE_CARD_TEMPLATE,
+    `Close the piece with \`work\`, \`done: true\` and a final \`artifact\`:`,
+    FINAL_CARD_TEMPLATE,
+    'Do not paste full code or long documents.',
+  ].join('\n')
 }

@@ -199,6 +199,26 @@ try {
     const saved = reopened.saveExpert({ id: first.id, name: 'Новое имя', direction: 'QA', description: 'Описание' })
     assert.equal(saved.memoryEnabled, true, 'editing an expert keeps the global memory switch')
   })
+
+  await test('merging teams moves notebooks and deduplicates identical notes', () => {
+    const file = join(root, 'remap', 'memory.json')
+    const memory = createMemoryStore({ file, log: silent })
+    const oldNote = memory.remember('group', 'old-a', { text: 'Общий урок.', scope: 'global' }).entry
+    memory.remember('group', 'new-a', { text: 'Общий урок.', scope: 'global' })
+    memory.remember('group', 'old-a', { text: 'Уникальный урок.', scope: 'global' })
+    memory.remember('group', 'new-a', { text: 'Правило новой команды.', scope: 'global' })
+    memory.remember('group', 'unrelated', { text: 'Не трогать.', scope: 'global' })
+    assert.equal(memory.remapGroups({ 'old-a': 'new-a' }), 1)
+    assert.equal(memory.list('group', 'old-a').length, 0, 'old notebook is removed')
+    const notes = memory.list('group', 'new-a')
+    assert.equal(notes.length, 3)
+    assert.ok(notes.some((entry) => entry.text === oldNote.text))
+    assert.ok(notes.some((entry) => entry.text === 'Уникальный урок.'))
+    assert.equal(memory.list('group', 'unrelated').length, 1)
+    assert.equal(memory.remapGroups({ 'old-a': 'new-a' }), 0, 'remapping is idempotent')
+    const reloaded = createMemoryStore({ file, log: silent })
+    assert.equal(reloaded.list('group', 'new-a').length, 3)
+  })
 } finally {
   const failed = checks.filter((entry) => !entry.ok)
   if (failed.length > 0) {

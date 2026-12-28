@@ -427,13 +427,13 @@ async function main() {
     await step('sidebar entry opens the page and the seeded catalog renders', async () => {
       await openPanel()
       assert.equal(await evaluate(`document.querySelectorAll('[data-dsh-experts-view] .dx-tab').length`), 2)
-      assert.equal(await cardCount(), 455, 'four hundred fifty five seeded experts')
+  assert.equal(await cardCount(), 139, 'one hundred thirty nine seeded experts')
       const tabs = await evaluate(`[...document.querySelectorAll('[data-dsh-experts-view] .dx-tab')].map((element) => (element.innerText || '').trim())`)
       assert.match(tabs[0], /Эксперты/u)
       assert.match(tabs[1], /Группы/u)
-      assert.match(tabs[0], /455/u)
+      assert.match(tabs[0], /139/u)
       assert.match(tabs[1], /32/u)
-      assert.equal(await evaluate(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card .dx-switch').length`), 455, 'every expert card has a switch')
+      assert.equal(await evaluate(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card .dx-switch').length`), 139, 'every expert card has a switch')
       const cardSwitch = await evaluate(`(() => {
         const card = [...document.querySelectorAll('[data-dsh-experts-view] article.dx-card')].find((element) => (element.innerText || '').includes(${JSON.stringify(ANNA)}))
         const button = card?.querySelector('.dx-switch')
@@ -469,14 +469,14 @@ async function main() {
       await waitFor(`!!document.querySelector('[data-dsh-experts-view] .dx-empty')`, 'no-results state')
       assert.match(await evaluate(`document.querySelector('[data-dsh-experts-view] .dx-empty').innerText`), /Ничего не найдено/u)
       await click('Сбросить фильтры')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 455`, 'cards restored')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 139`, 'cards restored')
 
       await clickStartsWith('Аналитика')
       await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 2`, 'direction-filtered cards')
       const filtered = await evaluate(`[...document.querySelectorAll('[data-dsh-experts-view] article.dx-card .dx-direction')].map((element) => (element.innerText || '').trim())`)
       assert.deepEqual(filtered, ['Аналитика', 'Аналитика'])
       await clickStartsWith('Все')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 455`, 'cards restored again')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 139`, 'cards restored again')
     })
 
     await step('the add form validates and closes on Escape', async () => {
@@ -576,7 +576,7 @@ async function main() {
       await shot('expert-delete-confirm')
       await click('Удалить', '.dx-dialog')
       await waitFor(`!document.querySelector('.dx-dialog')`, 'confirmation closed')
-      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 455`, 'deleted expert gone')
+      await waitFor(`document.querySelectorAll('[data-dsh-experts-view] article.dx-card').length === 139`, 'deleted expert gone')
       assert.equal(readDocument().experts.some((entry) => entry.name === EXPERT_EDITED), false)
     })
 
@@ -707,9 +707,9 @@ async function main() {
         }
       })()`)
       assert.match(page.title, /Роли экспертов/u)
-      assert.equal(page.rows, 455, 'the default Experts tab lists only the 455 experts')
-      assert.equal(page.switches, 455, 'one availability switch per expert row')
-      assert.match(page.tabs[0], /Эксперты\s+455/u)
+      assert.equal(page.rows, 139, 'the default Experts tab lists only the 139 experts')
+      assert.equal(page.switches, 139, 'one availability switch per expert row')
+      assert.match(page.tabs[0], /Эксперты\s+139/u)
       assert.match(page.tabs[1], /Группы\s+32/u)
       assert.ok(page.groups.some((line) => line.includes('Эксперты')))
       await shot('settings-roles')
@@ -723,7 +723,7 @@ async function main() {
       assert.equal(await evaluate(`document.querySelectorAll('.dx-settings-row .dx-switch').length`), 32, 'one switch per group row')
       await shot('settings-roles-groups')
       await evaluate(`document.querySelector('#dx-settings-tab-experts')?.click()`)
-      await waitFor(`document.querySelectorAll('.dx-settings-row').length === 455`, 'Experts tab comes back')
+      await waitFor(`document.querySelectorAll('.dx-settings-row').length === 139`, 'Experts tab comes back')
 
       await setSettingsRole(ANNA, false)
       const disabledRow = await evaluate(`(() => {
