@@ -435,6 +435,51 @@ export function createMemoryStore({ file, log, limits }) {
       })
     },
 
+    /**
+     * Merge notebooks of absorbed or retired teams into the canonical team.
+     * Notes are deduplicated by scope, project and text; all other entries keep
+     * their ids and ordering, and the old keys are removed.
+     * @param {Record<string, string>} mapping old group id → canonical group id
+     * @returns {number} number of old notebooks moved
+     */
+    remapGroups(mapping) {
+      if (mapping === null || typeof mapping !== 'object') return 0
+      load()
+      const draft = structuredClone(entries)
+      let moved = 0
+      for (const [from, to] of Object.entries(mapping)) {
+        if (typeof from !== 'string' || typeof to !== 'string' || from === '' || to === '' || from === to) continue
+        const fromKey = targetKey('group', from)
+        const source = draft[fromKey]
+        if (source === undefined) continue
+        delete draft[fromKey]
+        const toKey = targetKey('group', to)
+        const target = draft[toKey] ?? []
+        const ids = new Set(target.map((entry) => entry.id))
+        const notes = new Set(
+          target
+            .filter((entry) => entry.type === 'note')
+            .map((entry) => `${entry.scope}|${entry.project}|${entry.text.toLocaleLowerCase('ru')}`),
+        )
+        for (const entry of source) {
+          if (ids.has(entry.id)) continue
+          if (entry.type === 'note') {
+            const key = `${entry.scope}|${entry.project}|${entry.text.toLocaleLowerCase('ru')}`
+            if (notes.has(key)) continue
+            notes.add(key)
+          }
+          target.push(entry)
+          ids.add(entry.id)
+        }
+        if (target.length > 0) draft[toKey] = target
+        moved += 1
+      }
+      if (moved === 0) return 0
+      persist(draft)
+      entries = draft
+      return moved
+    },
+
     /** Count active notes and logs for one target. */
     counts(kind, id) {
       const key = keyOf(kind, id)

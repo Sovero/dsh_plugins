@@ -169,6 +169,36 @@ export function createCollaborationStore({ file, log }) {
     },
 
     /**
+     * Rewrite team metadata on collaboration edges after a seed merge, so old
+     * summons still count toward the canonical team rating.
+     * @param {Record<string, string>} mapping old group id → canonical group id
+     * @param {Record<string, string>} [names] canonical group id → team name
+     * @returns {number} number of changed edges
+     */
+    remapTeams(mapping, names = {}) {
+      if (mapping === null || typeof mapping !== 'object') return 0
+      load()
+      let changed = 0
+      const next = edges.map((edge) => {
+        let teamId = edge.teamId
+        let teamName = edge.teamName
+        if (teamId !== '' && typeof mapping[teamId] === 'string' && mapping[teamId] !== '' && mapping[teamId] !== teamId) {
+          teamId = mapping[teamId]
+        }
+        if (teamId !== '' && typeof names[teamId] === 'string' && names[teamId] !== '' && teamName !== names[teamId]) {
+          teamName = names[teamId]
+        }
+        if (teamId === edge.teamId && teamName === edge.teamName) return edge
+        changed += 1
+        return { ...edge, teamId, teamName }
+      })
+      if (changed === 0) return 0
+      edges = next
+      persist()
+      return changed
+    },
+
+    /**
      * Aggregate interaction ratings by expert id.
      * @returns {Record<string, { outgoing: number, incoming: number, total: number, topPartners: Array<{ id: string, name: string, count: number }>, teams: string[] }>}
      */

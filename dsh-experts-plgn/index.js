@@ -38,6 +38,7 @@ import { checkpointInstruction, cleanArtifact } from './checkpoints.js'
 import { computeGrowth } from './growth.js'
 import { createCollaborationStore } from './collaboration.js'
 import { createSuggestionStore, analyzeGapsWithModel, buildAutoRoleBrief, buildAutoTeamBrief, resolveTeamMembers, proposeGroupForExpert, buildGroupUpdate } from './suggestions.js'
+import { CURATED_GROUP_NAMES, CURATED_GROUP_REMAP } from './seed-curated-groups.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -1714,6 +1715,12 @@ export function apply(ctx) {
   const memory = createMemoryStore({ file: join(dirname(dataFile), 'memory.json'), log: logger })
   const collaboration = createCollaborationStore({ file: join(dirname(dataFile), 'collaboration.json'), log: logger })
   const suggestions = createSuggestionStore({ file: join(dirname(dataFile), 'suggestions.json'), log: logger })
+  // Seed revision 35 merges overlapping teams. Move saved session roles,
+  // notebooks and collaboration history to the team continuing their direction.
+  store.state()
+  roles.remapGroups(CURATED_GROUP_REMAP)
+  memory.remapGroups(CURATED_GROUP_REMAP)
+  collaboration.remapTeams(CURATED_GROUP_REMAP, CURATED_GROUP_NAMES)
 
   /** Remember a missing-role proposal unless the catalog already has it. */
   const addSuggestion = (input) => {

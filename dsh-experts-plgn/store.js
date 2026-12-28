@@ -33,15 +33,16 @@ function newId() {
 }
 import { dirname } from 'node:path'
 import { SEED_EXPERTS, SEED_REVISION } from './seed-content.js'
-import { SEED_GROUPS } from './seed-groups.js'
-import { EXTRA_SEED_EXPERTS, EXTRA_SEED_GROUPS } from './seed-extra.js'
-import { GAME_SEED_EXPERTS, GAME_SEED_GROUPS } from './seed-game.js'
-import { WORKBUDDY_SEED_EXPERTS, WORKBUDDY_SEED_GROUPS, WORKBUDDY_RETIRED_EXPERTS, WORKBUDDY_RETIRED_GROUPS } from './seed-workbuddy.js'
+import { EXTRA_SEED_EXPERTS } from './seed-extra.js'
+import { GAME_SEED_EXPERTS } from './seed-game.js'
+import { WORKBUDDY_SEED_EXPERTS, WORKBUDDY_RETIRED_EXPERTS, WORKBUDDY_RETIRED_GROUPS } from './seed-workbuddy.js'
+import { CURATED_GROUP_SOURCES, CURATED_SEED_GROUPS } from './seed-curated-groups.js'
 import { chooseExpertIcon, faceMatchesGender, normalizeIcon } from './icon-catalog.js'
 
 /** Complete shipped catalog: base, management/architecture, game studio and the WorkBuddy Expert Center import. */
 const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS, ...WORKBUDDY_SEED_EXPERTS]
-const ALL_SEED_GROUPS = [...SEED_GROUPS, ...EXTRA_SEED_GROUPS, ...GAME_SEED_GROUPS, ...WORKBUDDY_SEED_GROUPS]
+/** Curated teams shown to the user; retired overlaps stay in the old modules for history only. */
+const ALL_SEED_GROUPS = CURATED_SEED_GROUPS
 
 /** Envelope version of the persisted document. */
 export const DATA_VERSION = 13
@@ -459,30 +460,34 @@ export function upgradeSeedContent(data) {
     existingExperts.set(created.id, created)
   }
 
+  // Curated roster (seed revision 35): replace the old overlapping seed teams
+  // with the 15 canonical teams. User-created groups are kept as they are.
   const existingGroups = new Map(data.groups.map((group) => [group.id, group]))
+  const preservedUserGroups = data.groups.filter((group) => normalizeOrigin(group.origin, group.id, 'user') !== 'seed')
+  const nextGroups = []
   for (const seed of ALL_SEED_GROUPS) {
-    const group = existingGroups.get(seed.id)
-    if (group !== undefined) {
-      group.name = seed.name
-      group.icon = normalizeIcon('group', seed.icon, seed.id)
-      group.description = seed.description
-      group.origin = 'seed'
-      group.expertIds = seed.expertIds.filter((expertId) => existingExperts.has(expertId))
-      group.updatedAt = stamp
-      continue
-    }
-    if (previousRevision >= (seed.introduced ?? 0)) continue
-    const created = {
+    const sources = CURATED_GROUP_SOURCES[seed.id] ?? [seed.id]
+    const existingSources = sources.map((id) => existingGroups.get(id)).filter((group) => group !== undefined)
+    // A merged team stays available when the user kept at least one of its
+    // source teams enabled; single-source teams keep their switch unchanged.
+    const preservedEnabled = existingSources.length === 0
+      ? true
+      : existingSources.some((group) => group.enabled !== false)
+    const existing = existingGroups.get(seed.id)
+    if (existing === undefined && previousRevision >= (seed.introduced ?? 0)) continue
+    nextGroups.push({
+      ...(existing ?? {}),
       ...seed,
+      id: seed.id,
+      icon: normalizeIcon('group', seed.icon, seed.id),
       expertIds: seed.expertIds.filter((expertId) => existingExperts.has(expertId)),
       origin: 'seed',
-      enabled: true,
-      createdAt: stamp,
+      enabled: preservedEnabled,
+      createdAt: existing?.createdAt ?? stamp,
       updatedAt: stamp,
-    }
-    data.groups.push(created)
-    existingGroups.set(created.id, created)
+    })
   }
+  data.groups = [...nextGroups, ...preservedUserGroups]
 
   // Группа не должна ссылаться на потерянного эксперта: если сид-роль есть,
   // а запись пропала (например, её ошибочно убрала прошлая миграция), роль
