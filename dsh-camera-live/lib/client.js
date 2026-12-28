@@ -251,13 +251,13 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.dsh-cam-overlay{position:fixed;left:6px;top:58px;z-index:1600;width:min(328px,calc(100vw - 20px));max-height:calc(100dvh - 74px);overflow:auto;pointer-events:auto;padding:0 2px 4px 0;scrollbar-width:thin}
+.dsh-cam-overlay{position:fixed;left:8px;bottom:8px;top:auto;z-index:1600;width:min(328px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:hidden;pointer-events:auto;padding:0;margin:0;box-sizing:border-box}
 .dsh-cam-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 9px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;position:relative}
 .dsh-cam-trigger:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dsh-cam-trigger:focus-visible,.dsh-cam-panel button:focus-visible,.dsh-cam-panel select:focus-visible,.dsh-cam-panel input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .dsh-cam-trigger.is-active{color:var(--dsw-alias-label-primary)}
 .dsh-cam-trigger-dot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
-.dsh-cam-panel{width:100%;max-width:none;margin:0;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,16px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px color-mix(in srgb,var(--dsw-alias-label-primary) 14%,transparent);overflow:hidden;font-size:13px;line-height:1.45;container-type:inline-size}
+.dsh-cam-panel{width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:0;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,16px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px color-mix(in srgb,var(--dsw-alias-label-primary) 14%,transparent);overflow:hidden;font-size:13px;line-height:1.45;container-type:inline-size}
 .dsh-cam-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}
 .dsh-cam-heading{display:flex;align-items:center;gap:8px;font-weight:650;font-size:13px;min-width:0}
 .dsh-cam-heading svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
@@ -338,7 +338,6 @@ window.__ModuleLoader__.load({
 .dsh-cam-collapsedText svg{width:15px;height:15px;flex:0 0 auto}
 .dsh-cam-collapsed .dsh-cam-row{flex:0 0 auto}
 @container (max-width:430px){.dsh-cam-sourceGrid{grid-template-columns:1fr}.dsh-cam-pair{grid-template-columns:1fr;justify-items:center}.dsh-cam-pairText{width:100%}.dsh-cam-qrCard{width:min(60cqw,200px);height:auto;aspect-ratio:1}.dsh-cam-promptRow{flex-wrap:wrap}.dsh-cam-prompt{flex-basis:100%}.dsh-cam-promptRow .dsh-cam-btn{flex:1 1 auto}.dsh-cam-autoStatus{margin-left:0;flex-basis:100%}.dsh-cam-headRight .dsh-cam-chip{max-width:160px}.dsh-cam-preview{max-height:260px}}
-@media (max-width:1100px){.dsh-cam-overlay{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:calc(100dvh - 16px)}.dsh-cam-panel{max-width:640px;margin:0 auto}}
 `
 
     function tr(t, key, vars) {
@@ -553,7 +552,6 @@ window.__ModuleLoader__.load({
       useSessionPolling(sessionId)
       const info = view.info
       const active = Boolean(info && (info.client.connected || (info.auto && info.auto.enabled) || (info.pair && !info.pair.expired)))
-      const Portal = typeof useDocumentPortal === 'function' ? useDocumentPortal() : null
       React.useEffect(() => {
         const pending = pendingDisconnects.get(sessionId)
         if (pending) { clearTimeout(pending); pendingDisconnects.delete(sessionId) }
@@ -573,11 +571,11 @@ window.__ModuleLoader__.load({
         'aria-label': tr(t, 'trigger'), 'aria-expanded': view.open ? 'true' : 'false',
         onClick: () => store.update(sessionId, { open: !store.get(sessionId).open, error: null }),
       }, h(CameraIcon, { size: 16 }), h('span', null, tr(t, 'trigger')), active ? h('span', { className: 'dsh-cam-trigger-dot', 'aria-hidden': 'true' }) : null)
-      const floating = view.open
+      const Portal = typeof useDocumentPortal === 'function' ? useDocumentPortal() : null
       return h(React.Fragment, null,
         h('style', null, CSS),
         button,
-        Portal && floating ? h(Portal, null, h('div', { className: 'dsh-cam-overlay', onClick: (event) => event.stopPropagation() }, h(Panel, { sessionId, t }))) : null)
+        Portal && view.open ? h(Portal, null, h('div', { className: 'dsh-cam-overlay', onClick: (event) => event.stopPropagation() }, h(Panel, { sessionId, t }))) : null)
     }
 
     function CollapsedBar({ sessionId, t }) {
