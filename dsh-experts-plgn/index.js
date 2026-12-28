@@ -1396,10 +1396,15 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             try {
               const callerHead = sessionHead(store, roles, sessionId)
               const callerName = callerHead === null ? 'Исполнитель' : callerHead.name
+              const callerGender = callerHead === null ? '' : String(callerHead.gender ?? '')
               const helpers = started
                 .map((entry) => `${entry.name}${entry.direction === '' ? '' : ` (${entry.direction})`}`)
                 .join('; ')
-              const notice = `[dsh-experts-plgn] ${callerName} привлёк помощников при начале работы: ${helpers}. Задача: ${cleanTask(task) || 'см. описание в сессии'}.`
+              const notice = callerGender === 'female'
+                ? `[dsh-experts-plgn] ${callerName} привлекла помощников при начале работы: ${helpers}. Задача: ${cleanTask(task) || 'см. описание в сессии'}.`
+                : callerGender === 'male'
+                  ? `[dsh-experts-plgn] ${callerName} привлёк помощников при начале работы: ${helpers}. Задача: ${cleanTask(task) || 'см. описание в сессии'}.`
+                  : `[dsh-experts-plgn] ${callerName}: привлечены помощники при начале работы: ${helpers}. Задача: ${cleanTask(task) || 'см. описание в сессии'}.`
               await sendProgressMessage(runtime, context?.agent, callerParent, notice, signal)
             } catch {
               // A progress notice must never break the summon.

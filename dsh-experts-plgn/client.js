@@ -129,7 +129,9 @@ window.__ModuleLoader__.load({
         'role.loading': 'Загружаем роли…',
         'tool.working': 'Отмечаю исполнителя…',
         'tool.works': 'работает',
-        'tool.here': 'сам, в этом диалоге',
+        'tool.here': 'в этом диалоге',
+        'tool.hereMale': 'сам, в этом диалоге',
+        'tool.hereFemale': 'сама, в этом диалоге',
         'tool.subagent': 'субагент',
         'tool.team': 'команда',
         'tool.finished': 'работа завершена',
@@ -137,11 +139,11 @@ window.__ModuleLoader__.load({
         'tool.finishedFemale': 'закончила работу',
         'tool.inProgress': 'в работе',
         'tool.result': 'итог работы',
-        'tool.notStarted': 'не запущен',
+        'tool.notStarted': 'запуск не удался',
         'tool.task': 'задача',
         'tool.checkpoint': 'промежуточный итог',
-        'tool.assignedBy': 'поставил: {from}',
-        'tool.returned': 'вернул задачу со статусом — {status}',
+        'tool.assignedBy': 'постановщик: {from}',
+        'tool.returned': 'задача возвращена со статусом — {status}',
         'tool.lead': 'руководитель',
         'tool.statusDone': 'выполнено',
         'tool.statusAborted': 'прервано',
@@ -320,7 +322,9 @@ window.__ModuleLoader__.load({
         'role.loading': 'Loading roles…',
         'tool.working': 'Reporting the executor…',
         'tool.works': 'working',
-        'tool.here': 'in this conversation, itself',
+        'tool.here': 'in this conversation',
+        'tool.hereMale': 'personally, in this conversation',
+        'tool.hereFemale': 'personally, in this conversation',
         'tool.subagent': 'subagent',
         'tool.team': 'team',
         'tool.finished': 'work finished',
@@ -328,11 +332,11 @@ window.__ModuleLoader__.load({
         'tool.finishedFemale': 'finished the piece',
         'tool.inProgress': 'in progress',
         'tool.result': 'work result',
-        'tool.notStarted': 'not started',
+        'tool.notStarted': 'failed to start',
         'tool.task': 'task',
         'tool.checkpoint': 'intermediate result',
-        'tool.assignedBy': 'assigned by {from}',
-        'tool.returned': 'returned the task with status — {status}',
+        'tool.assignedBy': 'assigner: {from}',
+        'tool.returned': 'task returned with status — {status}',
         'tool.lead': 'the lead',
         'tool.statusDone': 'done',
         'tool.statusAborted': 'aborted',
@@ -1361,8 +1365,13 @@ window.__ModuleLoader__.load({
         : childId === ''
           ? ''
           : childId.slice(0, 8)
+      const hereLabel = gender === 'female'
+        ? t('tool.hereFemale')
+        : gender === 'male'
+          ? t('tool.hereMale')
+          : t('tool.here')
       const meta = agentLabel === ''
-        ? (returned ? '' : t('tool.here'))
+        ? (returned ? '' : hereLabel)
         : `${t('tool.subagent')} · ${agentLabel}`
       return h(
         'div',
