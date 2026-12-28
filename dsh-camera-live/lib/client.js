@@ -7,8 +7,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'dsh-camera-live'
-    const TRIGGER_ID = 'dsh-camera-live-trigger'
-    const PANEL_ID = 'dsh-camera-live-panel'
+    const CAMERA_TAB_ID = 'dsh-camera-live'
     const API = '/camera-live-api'
 
     const RU = {
@@ -251,12 +250,11 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.dsh-cam-overlay{position:fixed;left:8px;bottom:8px;top:auto;z-index:1600;width:min(328px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:hidden;pointer-events:auto;padding:0;margin:0;box-sizing:border-box}
-.dsh-cam-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 9px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;position:relative}
-.dsh-cam-trigger:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dsh-cam-trigger:focus-visible,.dsh-cam-panel button:focus-visible,.dsh-cam-panel select:focus-visible,.dsh-cam-panel input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.dsh-cam-trigger.is-active{color:var(--dsw-alias-label-primary)}
-.dsh-cam-trigger-dot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
+.dsh-cam-sidebarAction{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-width:0;min-height:32px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left}
+.dsh-cam-sidebarAction:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-cam-sidebarAction:focus-visible,.dsh-cam-panel button:focus-visible,.dsh-cam-panel select:focus-visible,.dsh-cam-panel input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.dsh-cam-sidebarAction svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
+.dsh-cam-rightPane{box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}
 .dsh-cam-panel{width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:0;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,16px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px color-mix(in srgb,var(--dsw-alias-label-primary) 14%,transparent);overflow:hidden;font-size:13px;line-height:1.45;container-type:inline-size}
 .dsh-cam-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}
 .dsh-cam-heading{display:flex;align-items:center;gap:8px;font-weight:650;font-size:13px;min-width:0}
@@ -365,6 +363,7 @@ window.__ModuleLoader__.load({
     function log(level, message, extra) {
       try { console[level]('camera-live: ' + message, extra === undefined ? '' : extra) } catch {}
     }
+    let ctxGet = null
 
     // ── Shared session view store ──────────────────────────────────────────
     const store = (() => {
@@ -547,50 +546,20 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M10.5 5.5h3M11 18.5h2' }))
     }
 
-    function Trigger({ sessionId, t, useDocumentPortal }) {
-      const view = useView(sessionId)
-      useSessionPolling(sessionId)
-      const info = view.info
-      const active = Boolean(info && (info.client.connected || (info.auto && info.auto.enabled) || (info.pair && !info.pair.expired)))
-      React.useEffect(() => {
-        const pending = pendingDisconnects.get(sessionId)
-        if (pending) { clearTimeout(pending); pendingDisconnects.delete(sessionId) }
-        return () => {
-          if (pendingDisconnects.has(sessionId)) return
-          const timer = setTimeout(() => {
-            pendingDisconnects.delete(sessionId)
-            const current = store.get(sessionId)
-            const live = current.info && (current.info.client.connected || (current.info.pair && !current.info.pair.expired) || (current.info.auto && current.info.auto.enabled))
-            if (live) disconnectSessionQuietly(sessionId)
-          }, 1200)
-          pendingDisconnects.set(sessionId, timer)
-        }
-      }, [sessionId])
-      const button = h('button', {
-        type: 'button', className: 'dsh-cam-trigger' + (active ? ' is-active' : ''),
-        'aria-label': tr(t, 'trigger'), 'aria-expanded': view.open ? 'true' : 'false',
-        onClick: () => store.update(sessionId, { open: !store.get(sessionId).open, error: null }),
-      }, h(CameraIcon, { size: 16 }), h('span', null, tr(t, 'trigger')), active ? h('span', { className: 'dsh-cam-trigger-dot', 'aria-hidden': 'true' }) : null)
-      const Portal = typeof useDocumentPortal === 'function' ? useDocumentPortal() : null
-      return h(React.Fragment, null,
-        h('style', null, CSS),
-        button,
-        Portal && view.open ? h(Portal, null, h('div', { className: 'dsh-cam-overlay', onClick: (event) => event.stopPropagation() }, h(Panel, { sessionId, t }))) : null)
+    function SidebarTrigger({ t }) {
+      return h('button', {
+        type: 'button', className: 'dsh-cam-sidebarAction',
+        'aria-label': tr(t, 'trigger'), title: tr(t, 'trigger'),
+        onClick: (event) => {
+          event.stopPropagation()
+          try { ctxGet?.('sidebarRight')?.openTab?.(CAMERA_TAB_ID) } catch (error) { log('error', 'open camera pane failed', error) }
+        },
+      }, h(CameraIcon, { size: 16 }), tr(t, 'trigger'))
     }
 
-    function CollapsedBar({ sessionId, t }) {
-      const view = useView(sessionId)
-      const info = view.info
-      const active = Boolean(info && (info.client.connected || (info.auto && info.auto.enabled) || (info.pair && !info.pair.expired)))
-      if (view.open || !active) return null
-      const lost = Boolean(info.pair && info.pair.bound && !info.client.connected)
-      const autoError = Boolean(info.auto && info.auto.enabled && info.auto.status === 'error')
-      const labelKey = lost ? 'collapsedLost' : autoError ? 'collapsedAutoError' : info.auto && info.auto.enabled ? 'collapsedAuto' : 'collapsed'
-      return h('div', { className: 'dsh-cam-collapsed' },
-        h('span', { className: 'dsh-cam-collapsedText' }, h(CameraIcon, { size: 15 }), tr(t, labelKey)),
-        h('span', { className: 'dsh-cam-row' },
-          h('button', { type: 'button', className: 'dsh-cam-btn ghost', onClick: () => store.update(sessionId, { open: true }) }, tr(t, 'open')),
-          h('button', { type: 'button', className: 'dsh-cam-btn ghost danger', disabled: Boolean(view.busy), onClick: () => { if (!store.get(sessionId).busy) disconnectSessionQuietly(sessionId) } }, tr(t, 'stop'))))
+    function CameraRightPane({ sessionId, t }) {
+      useSessionPolling(sessionId)
+      return h('div', { className: 'dsh-cam-rightPane' }, h(Panel, { sessionId, t }))
     }
 
     function Qr({ rows, label }) {
@@ -609,20 +578,10 @@ window.__ModuleLoader__.load({
       const busy = view.busy
 
       React.useEffect(() => {
-        if (!view.open) return undefined
-        const onKey = (event) => {
-          if (event.key === 'Escape' && !event.defaultPrevented) store.update(sessionId, { open: false })
-        }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-      }, [view.open, sessionId])
-
-      React.useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 1000)
         return () => clearInterval(id)
       }, [])
 
-      if (!view.open && !info) return null
       const connected = Boolean(info && info.client.connected)
       const pair = info && info.pair ? info.pair : null
       const frame = info && info.frame ? info.frame : null
@@ -687,10 +646,6 @@ window.__ModuleLoader__.load({
       function copy() {
         if (!pair || !pair.url) return
         return copyText(pair.url).then((ok) => { if (ok) showNotice(sessionId, 'copied'); else store.update(sessionId, { error: { code: 'copy-failed', message: '' } }) })
-      }
-
-      if (!view.open) {
-        return null
       }
 
       let chipTone = 'idle'
@@ -809,8 +764,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsh-cam-head' },
           h('div', { className: 'dsh-cam-heading' }, h(CameraIcon, { size: 16 }), h('span', null, tr(t, 'title'))),
           h('div', { className: 'dsh-cam-headRight' },
-            h('span', { className: 'dsh-cam-chip', 'data-tone': chipTone, role: 'status' }, chipText),
-            h('button', { type: 'button', className: 'dsh-cam-iconbtn', 'aria-label': tr(t, 'minimize'), onClick: () => store.update(sessionId, { open: false }) }, '×'))),
+            h('span', { className: 'dsh-cam-chip', 'data-tone': chipTone, role: 'status' }, chipText))),
         body)
     }
 
@@ -825,24 +779,49 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
+        ctxGet = typeof ctx.get === 'function' ? ctx.get.bind(ctx) : null
         const disposeLocale = installLocale(ctx)
         const slots = typeof ctx.get === 'function' ? ctx.get('slots') : ctx.slots
         if (!slots) { log('error', 'slots service unavailable'); disposeLocale(); return }
+        const sidebar = typeof ctx.get === 'function' ? ctx.get('sidebarRight') : null
+        const sidebarTabs = typeof ctx.get === 'function' ? ctx.get('sidebarRightTabs') : null
         const off = []
         try {
-          off.push(slots.inject('conversation.input.left', () => slots.register({
-            name: 'conversation.input.left', id: TRIGGER_ID, order: 86,
+          off.push(slots.inject('sidebar.footer.action', () => slots.register({
+            name: 'sidebar.footer.action', id: 'dsh-camera-live-action', order: 20,
             label: () => { try { return createFallbackT(currentLocale(ctx))('trigger') } catch { return 'Камера' } },
             locale: NS,
-          }, Trigger)))
-          off.push(slots.inject('conversation.input.dock', () => slots.register({
-            name: 'conversation.input.dock', id: 'dsh-camera-live-collapsed', order: 60,
-            label: () => { try { return createFallbackT(currentLocale(ctx))('title') } catch { return 'Камера' } },
-            locale: NS,
-          }, CollapsedBar)))
-        } catch (error) { log('error', 'slot registration failed', error) }
+          }, SidebarTrigger)))
+        } catch (error) { log('error', 'sidebar action registration failed', error) }
+        try {
+          if (typeof sidebar?.openTab === 'function' && typeof sidebarTabs?.register === 'function') {
+            const disposers = []
+            try {
+              disposers.push(sidebarTabs.register({
+                id: CAMERA_TAB_ID,
+                kind: CAMERA_TAB_ID,
+                keepMounted: true,
+                priority: 'extension',
+                title: () => { try { return createFallbackT(currentLocale(ctx))('title') } catch { return 'Камера' } },
+                guide: [{ id: CAMERA_TAB_ID, order: 80, title: () => { try { return createFallbackT(currentLocale(ctx))('title') } catch { return 'Камера' } } }],
+              }))
+              disposers.push(slots.inject('sidebar.right.pane.tab', () => slots.register({
+                name: 'sidebar.right.pane.tab', key: CAMERA_TAB_ID,
+                inject: (sessionId) => ({ sessionId, t: createFallbackT(currentLocale(ctx)) }),
+              }, CameraRightPane)))
+            } catch (error) {
+              for (const dispose of disposers.reverse()) { try { dispose() } catch {} }
+              ctxGet = null
+              log('error', 'right pane registration failed', error)
+            }
+            return () => {
+              for (const dispose of disposers.reverse()) { try { dispose() } catch {} }
+              ctxGet = null
+            }
+          }
+        } catch (error) { log('error', 'right pane registration failed', error) }
         const onPageHide = () => {
           try {
             for (const [sid, view] of store.all()) {
@@ -857,7 +836,8 @@ window.__ModuleLoader__.load({
           window.removeEventListener('pagehide', onPageHide)
           for (const timer of pendingDisconnects.values()) clearTimeout(timer)
           pendingDisconnects.clear()
-          for (const dispose of off) { try { dispose() } catch {} }
+          for (const dispose of off.reverse()) { try { dispose() } catch {} }
+          ctxGet = null
           disposeLocale()
         }, 'camera-live: client UI')
       },
