@@ -365,6 +365,7 @@ window.__ModuleLoader__.load({
       try { console[level]('camera-live: ' + message, extra === undefined ? '' : extra) } catch {}
     }
     let ctxGet = null
+    let pendingCameraOpen = null
 
     // ── Shared session view store ──────────────────────────────────────────
     const store = (() => {
@@ -553,10 +554,43 @@ window.__ModuleLoader__.load({
 
     function CameraMainBridge() {
       React.useEffect(() => {
-        try {
-          ctxGet?.('sidebarRight')?.openTab?.(CAMERA_TAB_ID)
-          ctxGet?.('layout')?.selectPanel?.('conversation')
-        } catch (error) { log('error', 'open camera pane failed', error) }
+        const layout = ctxGet?.('layout')
+        const right = ctxGet?.('sidebarRight')
+        try { layout?.selectPanel?.('conversation') }
+        catch (error) { log('error', 'restore conversation panel failed', error) }
+
+        if (pendingCameraOpen && pendingCameraOpen.timer !== null) clearTimeout(pendingCameraOpen.timer)
+        const request = { timer: null, attempts: 0 }
+        pendingCameraOpen = request
+        const attempt = () => {
+          if (pendingCameraOpen !== request) return
+          try {
+            const mountedSessionId = right?.mounted?.getSnapshot?.()
+            if (!mountedSessionId) {
+              if (++request.attempts < 30) request.timer = setTimeout(attempt, 80)
+              else pendingCameraOpen = null
+              return
+            }
+            let tab = right.openTabs?.getSnapshot?.().find((row) => row.sessionId === mountedSessionId && row.kind === CAMERA_TAB_ID)
+            if (!tab) {
+              right.openTab(CAMERA_TAB_ID)
+              tab = right.openTabs?.getSnapshot?.().find((row) => row.sessionId === mountedSessionId && row.kind === CAMERA_TAB_ID)
+            }
+            if (!tab) {
+              if (++request.attempts < 30) request.timer = setTimeout(attempt, 80)
+              else pendingCameraOpen = null
+              return
+            }
+            right.focus?.(tab.tabId)
+            if (right.isExpanded && !right.isExpanded()) right.toggleExpanded?.()
+            pendingCameraOpen = null
+          } catch (error) {
+            log('error', 'open camera pane failed', error)
+            if (++request.attempts < 30) request.timer = setTimeout(attempt, 160)
+            else pendingCameraOpen = null
+          }
+        }
+        attempt()
       }, [])
       return null
     }
@@ -839,6 +873,8 @@ window.__ModuleLoader__.load({
         window.addEventListener('pagehide', onPageHide)
         ctx.effect(() => () => {
           window.removeEventListener('pagehide', onPageHide)
+          if (pendingCameraOpen && pendingCameraOpen.timer !== null) clearTimeout(pendingCameraOpen.timer)
+          pendingCameraOpen = null
           for (const timer of pendingDisconnects.values()) clearTimeout(timer)
           pendingDisconnects.clear()
           for (const dispose of off.reverse()) { try { dispose() } catch {} }
