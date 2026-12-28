@@ -35,6 +35,7 @@ import { routeDelegation } from './delegation.js'
 import { createMemoryStore, experienceFromReport, normalizeProject } from './memory.js'
 import { REFLECT_MIN_REPORT_CHARS, reflectWithModel } from './reflect.js'
 import { checkpointInstruction, cleanArtifact } from './checkpoints.js'
+import { REPORT_FORMAT_REMINDER } from './report-style.js'
 import { computeGrowth } from './growth.js'
 import { createCollaborationStore } from './collaboration.js'
 import { createSuggestionStore, analyzeGapsWithModel, buildAutoRoleBrief, buildAutoTeamBrief, resolveTeamMembers, proposeGroupForExpert, buildGroupUpdate } from './suggestions.js'
@@ -138,10 +139,10 @@ function roleWorkersView(store, roles, sessionId) {
     if (worker.lead === true) {
       const head = sessionHead(store, roles, sessionId)
       row = head === null
-        ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId), since: worker.since }
-        : { id: 'lead', lead: true, name: head.name, direction: head.direction, icon: head.icon, since: worker.since }
+        ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId), gender: '', since: worker.since }
+        : { id: 'lead', lead: true, name: head.name, direction: head.direction, icon: head.icon, gender: head.gender ?? '', since: worker.since }
     } else {
-      row = { id: expert.id, name: expert.name, direction: expert.direction, icon: expert.icon, since: worker.since }
+      row = { id: expert.id, name: expert.name, direction: expert.direction, icon: expert.icon, gender: expert.gender ?? '', since: worker.since }
     }
     if (worker.agentId !== undefined) row.agentId = worker.agentId
     if (worker.agentName !== undefined) row.agentName = worker.agentName
@@ -203,6 +204,7 @@ function assignerView(store, roles, sessionId) {
     name: String(head.name ?? ''),
     direction: String(head.direction ?? ''),
     icon: String(head.icon ?? ''),
+    gender: String(head.gender ?? ''),
   }
 }
 
@@ -703,7 +705,7 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
   return {
     name: 'experts',
     description:
-      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: for a selected team, make `work` with `lead: true` (no `id`, no `agent`) the first tool call of EVERY user task — including every new task after a previous task has finished — before `run_code`, `pwsh`, `read` or any other tool; the team lead must open the turn, then distribute pieces with `summon`/`work`. For an individual expert make `work` with the expert id (no `agent`) the first tool call of every turn. EVERY expert — a direct role as well as a summoned team member — may bring in colleagues from their teams or external catalog experts with `summon` (find external ids with action `list` and a `query`) when the piece is outside their expertise, too large for one role, or benefits from parallel speed; helpers report to their caller, progress notices travel up the chain at start and completion, and nesting is capped at four levels. While working, publish the intermediate result of the role\'s specialty through `work` with `artifact`: a compact wireframe sketch, drawing/palette, diffstat with files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Close the piece with `done: true`.',
+      'Read and curate the user\'s expert catalog shown in the DSH «Эксперты» panel and the role picker in the conversation window. Use `delegate` when a task falls outside the selected role: it returns a coordinator (architect or product manager) and a narrow specialist with their full role briefs, and switches the conversation role to the chosen specialist. If no suitable specialist exists, `delegate` returns `needsConfirmation` with a proposal; ask the user, then create the expert and assign it. Use `assign` to switch the conversation role explicitly. Also use the tool to pick specialists, inspect teams, or add/update/remove experts and groups the user asks for. Who works: for a selected team, make `work` with `lead: true` (no `id`, no `agent`) the first tool call of EVERY user task — including every new task after a previous task has finished — before `run_code`, `pwsh`, `read` or any other tool; the team lead must open the turn, then distribute pieces with `summon`/`work`. For an individual expert make `work` with the expert id (no `agent`) the first tool call of every turn. EVERY expert — a direct role as well as a summoned team member — may bring in colleagues from their teams or external catalog experts with `summon` (find external ids with action `list` and a `query`) when the piece is outside their expertise, too large for one role, or benefits from parallel speed; pass the shared context in `task` and each helper\'s own piece in `assignments` keyed by expert id; helpers report to their caller, progress notices travel up the chain at start and completion, and nesting is capped at four levels. While working, publish the intermediate result through `work` with `artifact` in the shape «Статус: в работе / Сделано: ... / Дальше: ... / Артефакт: ...» (a compact wireframe sketch, drawing/palette, diffstat, test summary, mini schema or table, up to 600 characters). Close the piece with `done: true` and a final `artifact` in the shape «Статус: выполнено|частично|не удалось / Сделано: ... / Результат: ... / Проверено: ... / Осталось: ...».',
     parameters: {
       type: 'object',
       properties: {
@@ -734,7 +736,11 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           items: { type: 'string' },
           description: 'For summon: expert ids or names to start as subagents, one per piece; they run in parallel.',
         },
-        task: { type: 'string', description: 'For delegate: a short description of the out-of-scope task. For summon: the pieces and what each expert must return.' },
+        task: { type: 'string', description: 'For delegate: a short description of the out-of-scope task. For summon: the shared goal, context and expected result for the group of pieces; put each expert\'s own piece into assignments.' },
+        assignments: {
+          type: 'object',
+          description: 'For summon: per-expert work assignments keyed by the exact expert id from ids. Each value says what this expert owns and what to return; task stays the shared goal. Example: {"seed-system-analyst":"Собрать требования и вернуть список","seed-qa-manual":"Проверить сценарии и вернуть отчёт"}.',
+        },
         from: { type: 'string', description: 'For delegate: optional current expert id or name, so the router does not hand the task back to the same role.' },
         coordinator: { type: 'string', description: 'For delegate: optional explicit coordinator id or name (architect, product manager, team lead).' },
         specialist: { type: 'string', description: 'For delegate: optional explicit specialist id or name.' },
@@ -767,8 +773,8 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           type: 'string',
           description: 'For work: name or id of the subagent that does the piece. Omit when the expert works in this conversation itself.',
         },
-        note: { type: 'string', description: 'For work: one short line about the piece of work (max 160 characters).' },
-        artifact: { type: 'string', description: 'For work: compact intermediate result of the role\'s specialty — a small wireframe sketch, drawing/palette, diffstat with changed files and +N/-M lines, test summary, mini schema or table, up to 600 characters. Shown in the executor card so the user sees what was done so far.' },
+        note: { type: 'string', description: 'For work: one short line about the specific piece this expert is doing (max 160 characters). For summon use assignments for each expert\'s piece.' },
+        artifact: { type: 'string', description: 'For work: compact card, up to 600 characters. While in progress: «Статус: в работе / Сделано: ... / Дальше: ... / Артефакт: ...». For done: true: «Статус: выполнено | частично | не удалось / Сделано: ... / Результат: ... / Проверено: ... / Осталось: ...». Shown in the conversation card so the user sees progress and the final result of each piece.' },
         done: { type: 'boolean', description: 'For work: retire the report (of one subagent when `agent` is given, otherwise of the conversation itself).' },
         lead: { type: 'boolean', description: 'For work: report the team lead itself (the orchestrator), with no catalog expert id.' },
       },
@@ -1037,7 +1043,15 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             const isDone = (worker) => agentRef === ''
               ? worker.agentId === undefined && worker.agentName === undefined
               : (worker.agentName === agentRef || worker.agentId === agentRef)
-            const finished = existing.filter(isDone)
+            const finalArtifact = cleanArtifact(args?.artifact)
+            const finalNote = text(args?.note).slice(0, 160)
+            const finished = existing.filter(isDone).map((worker) => {
+              /** @type {import('./roles.js').RoleWorker} */
+              const entry = { ...worker }
+              if (finalArtifact !== '') entry.artifact = finalArtifact
+              if (finalNote !== '') entry.note = finalNote
+              return entry
+            })
             const kept = existing.filter((worker) => !isDone(worker))
             const retired = finished.length
             roles.setWorkers(sessionId, kept)
@@ -1050,8 +1064,8 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
               if (worker.lead === true) {
                 const head = sessionHead(store, roles, sessionId)
                 row = head === null
-                  ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId) }
-                  : { id: 'lead', lead: true, name: head.name, direction: head.direction, icon: head.icon }
+                  ? { id: 'lead', lead: true, name: leadName(store, roles, sessionId), icon: leadIcon(store, roles, sessionId), gender: '' }
+                  : { id: 'lead', lead: true, name: head.name, direction: head.direction, icon: head.icon, gender: head.gender ?? '' }
               } else {
                 const expert = catalog.experts.find((entry) => entry.id === worker.expertId)
                 row = {
@@ -1059,11 +1073,13 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
                   name: expert === undefined ? worker.expertId : expert.name,
                   direction: expert === undefined ? '' : expert.direction,
                   icon: expert === undefined ? '' : expert.icon,
+                  gender: expert === undefined ? '' : (expert.gender ?? ''),
                 }
               }
               if (worker.agentName !== undefined) row.agentName = worker.agentName
               if (worker.note !== undefined) row.note = worker.note
               if (worker.artifact !== undefined) row.artifact = worker.artifact
+              if (worker.assignedBy !== undefined) row.assignedBy = worker.assignedBy
               return row
             })
             return reply({ retired, retiredWorkers, action: 'work' })
@@ -1230,7 +1246,8 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           } catch {
             // Without the catalog we still try: a collision reports as a failed piece.
           }
-          for (const reference of ids) {
+          const assignments = args?.assignments !== null && typeof args?.assignments === 'object' ? args.assignments : null
+          for (const [pieceIndex, reference] of ids.entries()) {
             const needle = reference.toLocaleLowerCase('ru')
             const expert = data.experts.find((entry) => entry.id === reference)
               ?? data.experts.find((entry) => entry.name.toLocaleLowerCase('ru') === needle)
@@ -1239,6 +1256,11 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
               failed.push({ id: reference, message: 'эксперт не найден или отключён' })
               continue
             }
+            const assigned = Array.isArray(assignments)
+              ? assignments[pieceIndex]
+              : (assignments === null ? undefined : (assignments[expert.id] ?? assignments[reference] ?? assignments[expert.name]))
+            const assignment = text(assigned)
+            const piece = assignment === '' ? task : assignment
             // Book the child identity before the activation: the role section of
             // this plugin resolves the member brief by child session id.
             const childId = randomUUID()
@@ -1270,8 +1292,11 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             }
             const promptText = [
               `Ты — ${expert.name}. Твоя роль, границы и права заданы в системном промпте; работай строго в них.`,
-              task,
-              'Твой ответ начинается с жирной строки со своим именем — так, как оно записано в каталоге. Дальше — краткий отчёт: что сделано, что проверено, что осталось открытым. Если для твоей части нужна помощь другой специализации, коллега из команды или внешний эксперт, ты можешь привлечь их через инструмент experts действием summon в пределах лимита вложенности; не выдумывай ids.',
+              assignment === ''
+                ? task
+                : `Общий контекст и цель:\n${task}\n\nТвоя часть работы:\n${assignment}`,
+              REPORT_FORMAT_REMINDER,
+              'Если для твоей части нужна помощь другой специализации, коллега из команды или внешний эксперт, ты можешь привлечь их через инструмент experts действием summon в пределах лимита вложенности; не выдумывай ids.',
             ].join('\n\n')
             launches.push((async () => {
               try {
@@ -1291,9 +1316,10 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
                   name: expert.name,
                   direction: expert.direction,
                   icon: expert.icon,
+                  gender: expert.gender ?? '',
                   agentName,
                   childId,
-                  note: cleanTask(task).slice(0, 240),
+                  note: cleanTask(piece).slice(0, 240),
                   assignedBy: assignerName(store, roles, sessionId),
                 })
                 if (callerActor !== undefined && callerActor !== null && typeof hooks.recordCollaboration === 'function') {
@@ -1312,7 +1338,7 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
                     const parentProject = typeof hooks.projectOf === 'function' ? hooks.projectOf(sessionId) : ''
                     memory.logParticipation('expert', expert.id, {
                       sessionId: childId,
-                      task,
+                      task: piece,
                       mode: 'subagent',
                       project: parentProject,
                     })

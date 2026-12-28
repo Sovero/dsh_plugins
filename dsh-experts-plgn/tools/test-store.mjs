@@ -22,6 +22,14 @@ import { classifyTask, routeDelegation } from '../delegation.js'
 import { chooseExpertIcon, faceMatchesGender } from '../icon-catalog.js'
 import { createMemoryStore } from '../memory.js'
 import { makeExpertsTool } from '../index.js'
+import {
+  FINAL_CARD_TEMPLATE,
+  INTERMEDIATE_CARD_TEMPLATE,
+  REPORT_FORMAT_REMINDER,
+  genderInstruction,
+  reportFormatInstruction,
+  roleGender,
+} from '../report-style.js'
 import { WORKBUDDY_SEED_GROUPS } from '../seed-workbuddy.js'
 import { SEED_GROUPS } from '../seed-groups.js'
 import { EXTRA_SEED_GROUPS } from '../seed-extra.js'
@@ -1059,7 +1067,13 @@ try {
     assert.match(groupPrompt, /spawn a subagent/u, 'the lead spawns a subagent per piece')
     assert.match(groupPrompt, /Run independent pieces in parallel/u, 'pieces run in parallel')
     assert.match(groupPrompt, /action: "work"/u, 'each subagent is reported through work')
-    assert.match(groupPrompt, /bold line/u, 'the answer opens with the executor in bold')
+    assert.match(groupPrompt, /жирная строка/u, 'the answer opens with the executor in bold')
+    assert.match(groupPrompt, /Единый формат отчёта/u)
+    assert.match(groupPrompt, /### Итог/u)
+    assert.match(groupPrompt, /### Что сделано/u)
+    assert.match(groupPrompt, /### Проверка/u)
+    assert.match(groupPrompt, /### Риски и следующий шаг/u)
+    assert.match(groupPrompt, /\*\*Статус:\*\*/u)
     assert.match(groupPrompt, /team lead opens the turn/u, 'the lead opens the team turn')
     assert.match(groupPrompt, /`lead: true`/u, 'the lead work call uses lead: true')
     assert.match(groupPrompt, /Finishing one task NEVER releases the team/u, 'completion does not end the team assignment')
@@ -1100,6 +1114,7 @@ try {
     assert.match(childPrompt, /Your team colleagues/u)
     assert.match(childPrompt, /id: seed-frontend/u)
     assert.match(childPrompt, /\*\*Имя — Направление\*\*/u, 'the child opens its answer with its own bold name')
+    assert.match(childPrompt, /### Итог/u, 'a summoned child uses the same final report format')
 
     const deepestChild = buildRolePrompt({
       kind: 'expert',
@@ -1123,6 +1138,48 @@ try {
     assert.equal(buildRolePrompt(null), '')
     assert.equal(buildRolePrompt({ kind: 'expert', expert: { name: '' } }), '')
     assert.equal(buildRolePrompt({ kind: 'group', group: { name: '' } }), '')
+  })
+
+  await test('report format is unified, gender-aware and carries status and headings', () => {
+    const female = reportFormatInstruction('expert', { gender: 'female' })
+    for (const heading of ['### Итог', '### Что сделано', '### Проверка', '### Риски и следующий шаг']) {
+      assert.ok(female.includes(heading), `final report carries ${heading}`)
+    }
+    assert.match(female, /\*\*Статус:\*\* выполнено \| частично \| не удалось/u)
+    assert.match(female, /Грамматический род текущей роли — женский/u)
+    assert.match(female, /сделала/u)
+    const male = reportFormatInstruction('team', { gender: 'male' })
+    assert.match(male, /Команда · Имя — Направление, Имя — Направление/u)
+    assert.match(male, /Грамматический род текущей роли — мужской/u)
+    assert.match(male, /сделал/u)
+    assert.match(genderInstruction({}), /не указан/u)
+    assert.equal(roleGender({ gender: 'FEMALE' }), 'female')
+    assert.equal(roleGender({ gender: '' }), '')
+    assert.match(INTERMEDIATE_CARD_TEMPLATE, /Статус: в работе/u)
+    assert.match(INTERMEDIATE_CARD_TEMPLATE, /Сделано:/u)
+    assert.match(INTERMEDIATE_CARD_TEMPLATE, /Дальше:/u)
+    assert.match(INTERMEDIATE_CARD_TEMPLATE, /Артефакт:/u)
+    assert.match(FINAL_CARD_TEMPLATE, /Статус: выполнено/u)
+    assert.match(FINAL_CARD_TEMPLATE, /Проверено:/u)
+    assert.match(REPORT_FORMAT_REMINDER, /жирная атрибуция/u)
+    assert.match(reportFormatInstruction('expert', { gender: 'female' }), /work.*done: true/us, 'closing card is described in the report rules')
+
+    const womanPrompt = buildRolePrompt({
+      kind: 'expert',
+      expert: { name: 'Анна — Backend-разработчик', gender: 'female', direction: 'Backend', description: 'Backend.' },
+    }, {})
+    assert.match(womanPrompt, /Грамматический род текущей роли — женский/u)
+    const manPrompt = buildRolePrompt({
+      kind: 'expert',
+      expert: { name: 'Илья — Frontend-разработчик', gender: 'male', direction: 'Frontend', description: 'Frontend.' },
+    }, {})
+    assert.match(manPrompt, /Грамматический род текущей роли — мужской/u)
+    const teamPrompt = buildRolePrompt({
+      kind: 'group',
+      group: { id: 'g', name: 'Группа', description: 'Ты — руководитель.' },
+      members: [{ id: 'm1', name: 'Мария — Аналитик', gender: 'female', direction: 'Аналитика', description: 'x' }],
+    }, {})
+    assert.match(teamPrompt, /Грамматический род текущей роли — женский/u, 'the lead gender comes from the first/leader member')
   })
 
   await test('team turn reminder changes every user turn and always opens with the lead', () => {
@@ -1238,6 +1295,79 @@ try {
     const rootWorker = roles.workers(rootId).find((worker) => worker.agentId === chain[0])
     assert.match(rootWorker.artifact, /ASCII-набросок/u, 'the artifact reaches the caller worker row')
     assert.equal(roles.workers(chain[0]).some((worker) => worker.agentId === undefined), false, 'the checkpoint does not add a self-worker to the child session')
+  })
+
+  await test('summon gives every expert a personal piece and closing cards keep the final result', async () => {
+    const dir = join(root, 'personal-pieces')
+    const file = join(dir, 'data.json')
+    const store = createStore({ file, log: silent })
+    const roles = createRoleStore({ file: join(dir, 'roles.json'), log: silent })
+    const memory = createMemoryStore({ file: join(dir, 'memory.json'), log: silent })
+    const activations = []
+    const runtime = {
+      getProvider: () => ({ name: 'fake-spawn' }),
+      startActivation: async (spec) => {
+        activations.push(spec)
+        return { childId: spec.childId }
+      },
+      listDescendants: async () => [],
+      rootOf: () => ({ id: 'root-session' }),
+      sendMessage: async () => 'message-id',
+    }
+    const context = {
+      agent: { id: 'root-session', ctx: { get: (name) => name === 'subagents' ? runtime : undefined } },
+      signal: new AbortController().signal,
+    }
+    const tool = makeExpertsTool(store, roles, memory, {})
+    roles.set('root-session', 'expert', 'seed-backend-python')
+    const summon = JSON.parse(await tool.execute({
+      action: 'summon',
+      ids: ['seed-system-analyst', 'seed-qa-manual'],
+      task: 'Проверить сценарий запуска нового продукта.',
+      assignments: {
+        'seed-system-analyst': 'Собрать требования к сценарию запуска.',
+        'seed-qa-manual': 'Проверить сценарий запуска и вернуть отчёт.',
+      },
+    }, context))
+    assert.equal(summon.ok, true)
+    assert.equal(summon.started.length, 2)
+    assert.equal(summon.started[0].note, 'Собрать требования к сценарию запуска.')
+    assert.equal(summon.started[1].note, 'Проверить сценарий запуска и вернуть отчёт.')
+    assert.equal(summon.started[0].gender, 'female', 'worker payload carries the expert gender')
+    assert.ok(summon.started.every((entry) => entry.gender === 'male' || entry.gender === 'female'))
+    const firstPrompt = activations.find((spec) => spec.childId === summon.started[0].childId).prompt[0].text
+    const secondPrompt = activations.find((spec) => spec.childId === summon.started[1].childId).prompt[0].text
+    assert.match(firstPrompt, /Собрать требования к сценарию запуска/u)
+    assert.doesNotMatch(firstPrompt, /Проверить сценарий запуска и вернуть отчёт/u)
+    assert.match(secondPrompt, /Проверить сценарий запуска и вернуть отчёт/u)
+    assert.doesNotMatch(secondPrompt, /Собрать требования к сценарию запуска/u)
+    assert.match(firstPrompt, /Общий контекст и цель/u)
+    assert.match(firstPrompt, /единому формату/u)
+
+    const finalCard = 'Статус: выполнено\nСделано: требования собраны\nРезультат: specs/launch.md\nПроверено: сверено с задачей\nОсталось: нет'
+    const done = JSON.parse(await tool.execute({
+      action: 'work',
+      done: true,
+      agent: summon.started[0].agentName,
+      note: 'Требования собраны',
+      artifact: finalCard,
+    }, context))
+    assert.equal(done.ok, true)
+    assert.equal(done.retired, 1)
+    const row = done.retiredWorkers[0]
+    assert.equal(row.artifact, finalCard, 'closing artifact is stored before the worker is retired')
+    assert.equal(row.note, 'Требования собраны')
+    assert.equal(row.gender, 'female')
+    assert.equal(row.assignedBy, store.state().experts.find((expert) => expert.id === 'seed-backend-python').name)
+    assert.ok(roles.workers('root-session').some((worker) => worker.agentName === summon.started[1].agentName), 'the other piece stays active')
+
+    const fallback = JSON.parse(await tool.execute({
+      action: 'summon',
+      ids: ['seed-frontend'],
+      task: 'Общая задача без персонального поручения.',
+    }, context))
+    assert.equal(fallback.ok, true)
+    assert.equal(fallback.started[0].note, 'Общая задача без персонального поручения.')
   })
 
   await test('state survives a reload from disk', () => {

@@ -132,7 +132,11 @@ window.__ModuleLoader__.load({
         'tool.here': 'сам, в этом диалоге',
         'tool.subagent': 'субагент',
         'tool.team': 'команда',
-        'tool.finished': 'закончил работу',
+        'tool.finished': 'работа завершена',
+        'tool.finishedMale': 'закончил работу',
+        'tool.finishedFemale': 'закончила работу',
+        'tool.inProgress': 'в работе',
+        'tool.result': 'итог работы',
         'tool.notStarted': 'не запущен',
         'tool.task': 'задача',
         'tool.checkpoint': 'промежуточный итог',
@@ -319,7 +323,11 @@ window.__ModuleLoader__.load({
         'tool.here': 'in this conversation, itself',
         'tool.subagent': 'subagent',
         'tool.team': 'team',
-        'tool.finished': 'finished the piece',
+        'tool.finished': 'work finished',
+        'tool.finishedMale': 'finished the piece',
+        'tool.finishedFemale': 'finished the piece',
+        'tool.inProgress': 'in progress',
+        'tool.result': 'work result',
         'tool.notStarted': 'not started',
         'tool.task': 'task',
         'tool.checkpoint': 'intermediate result',
@@ -1279,12 +1287,17 @@ window.__ModuleLoader__.load({
      * Human status for a returned piece.
      * @param {(key: string, vars?: Record<string, string | number>) => string} t
      * @param {unknown} status
+     * @param {unknown} [gender]
      * @returns {string}
      */
-    function statusLabel(t, status) {
+    function statusLabel(t, status, gender = '') {
       const raw = typeof status === 'string' && status !== '' ? status : 'completed'
+      if (raw === 'completed') {
+        if (gender === 'female') return t('tool.finishedFemale')
+        if (gender === 'male') return t('tool.finishedMale')
+        return t('tool.finished')
+      }
       const known = {
-        completed: 'tool.finished',
         aborted: 'tool.statusAborted',
         error: 'tool.statusError',
         'max-tokens': 'tool.statusTokens',
@@ -1327,6 +1340,7 @@ window.__ModuleLoader__.load({
     function ExecRow({ worker, t, assigner = null, returned = false }) {
       usePeopleVersion()
       const name = String(worker.name ?? '')
+      const gender = typeof worker.gender === 'string' ? worker.gender : ''
       const childId = typeof worker.agentId === 'string' && worker.agentId !== '' ? worker.agentId : ''
       const tone = returned ? statusTone(worker.status) : 'busy'
       // The card carries the assigner as a catalog row; older payloads only kept
@@ -1347,11 +1361,9 @@ window.__ModuleLoader__.load({
         : childId === ''
           ? ''
           : childId.slice(0, 8)
-      const meta = returned
-        ? ''
-        : agentLabel === ''
-          ? t('tool.here')
-          : `${t('tool.subagent')} · ${agentLabel}`
+      const meta = agentLabel === ''
+        ? (returned ? '' : t('tool.here'))
+        : `${t('tool.subagent')} · ${agentLabel}`
       return h(
         'div',
         { className: 'dx-exec-item', 'data-tone': tone },
@@ -1374,8 +1386,8 @@ window.__ModuleLoader__.load({
             ? h('span', { className: 'dx-exec-name' }, name)
             : h('button', { type: 'button', className: 'dx-exec-link', title: t('tool.openChild'), onClick: () => { openChild(childId) } }, name),
           returned
-            ? h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status))
-            : null,
+            ? h('span', { className: 'dx-exec-status', 'data-tone': tone }, statusLabel(t, worker.status, gender))
+            : h('span', { className: 'dx-exec-status', 'data-tone': 'busy' }, t('tool.inProgress')),
           meta === '' ? null : h('span', { className: 'dx-exec-meta' }, meta),
         ),
         note === ''
@@ -1390,23 +1402,9 @@ window.__ModuleLoader__.load({
           ? null
           : h(
               'div',
-              { className: 'dx-exec-artifact', style: { marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '4px' } },
-              h('span', { className: 'dx-exec-task-label' }, t('tool.checkpoint')),
-              h(
-                'pre',
-                {
-                  className: 'dx-exec-artifact-text',
-                  style: {
-                    margin: 0,
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace',
-                    fontSize: '12px',
-                    lineHeight: 1.45,
-                  },
-                },
-                artifact,
-              ),
+              { className: 'dx-exec-artifact', 'data-kind': returned ? 'result' : 'progress' },
+              h('span', { className: 'dx-exec-task-label' }, returned ? t('tool.result') : t('tool.checkpoint')),
+              h('pre', { className: 'dx-exec-artifact-text' }, artifact),
             ),
       )
     }
@@ -1539,7 +1537,7 @@ window.__ModuleLoader__.load({
         const all = Array.isArray(data.workers) ? data.workers : []
         const rows = []
         for (const worker of finished) {
-          rows.push(h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true }))
+          rows.push(h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true, assigner: data.assigner ?? null }))
         }
         for (const worker of all) {
           const returned = typeof worker.status === 'string'
@@ -1548,7 +1546,7 @@ window.__ModuleLoader__.load({
             worker,
             t,
             returned,
-            assigner: returned ? null : (data.assigner ?? null),
+            assigner: data.assigner ?? null,
           }))
         }
         if (rows.length === 0) return null
@@ -1686,6 +1684,7 @@ window.__ModuleLoader__.load({
           const worker = toast.worker
           const finished = toast.kind === 'finished'
           const tone = finished ? statusTone(worker.status) : 'info'
+          const gender = typeof worker.gender === 'string' ? worker.gender : ''
           const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
           const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
           return h(
@@ -1705,11 +1704,18 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'dx-toast-title' },
                 finished
-                  ? `${String(worker.name ?? '')} — ${statusLabel(t, worker.status)}`
+                  ? `${String(worker.name ?? '')} — ${statusLabel(t, worker.status, gender)}`
                   : `${t('toast.checkpoint')} · ${String(worker.name ?? '')}`,
               ),
               note === '' ? null : h('div', { className: 'dx-toast-note' }, note),
-              artifact === '' ? null : h('pre', { className: 'dx-toast-artifact' }, artifact),
+              artifact === ''
+                ? null
+                : h(
+                    'div',
+                    { className: 'dx-toast-result' },
+                    h('span', { className: 'dx-toast-artifact-label' }, finished ? t('tool.result') : t('tool.checkpoint')),
+                    h('pre', { className: 'dx-toast-artifact' }, artifact),
+                  ),
             ),
             h(
               'button',
@@ -2289,10 +2295,15 @@ window.__ModuleLoader__.load({
 .dx-exec-task { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 5px 9px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); }
 .dx-exec-task-label { flex: none; color: var(--dsw-alias-state-business-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .dx-exec-task-text { min-width: 0; color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
-.dx-exec-status { flex: none; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); }
+.dx-exec-status { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-2); font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.dx-exec-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dx-exec-status[data-tone='busy'] { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); }
+.dx-exec-status[data-tone='done'] { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
 .dx-exec-status[data-tone='warn'] { color: var(--dsw-alias-label-secondary); }
-.dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
+.dx-exec-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
+.dx-exec-artifact { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); }
+.dx-exec-artifact[data-kind='result'] { border-left-color: var(--dsw-alias-state-success-primary); }
+.dx-exec-artifact-text { margin: 0; color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
 .dx-toasts { position: fixed; right: 18px; bottom: 96px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
 .dx-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px 9px 11px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 17px; }
 .dx-toast[data-tone='done'] { border-left-color: var(--dsw-alias-state-success-primary); }
@@ -2301,6 +2312,8 @@ window.__ModuleLoader__.load({
 .dx-toast-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .dx-toast-title { color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
 .dx-toast-note { color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; }
+.dx-toast-result { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.dx-toast-artifact-label { color: var(--dsw-alias-state-business-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .dx-toast-artifact { margin: 2px 0 0; padding: 5px 7px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11.5px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 110px; overflow-y: auto; }
 .dx-toast-close { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: none; border-radius: 6px; background: none; color: var(--dsw-alias-label-tertiary); font-size: 16px; line-height: 20px; cursor: pointer; }
 .dx-toast-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }

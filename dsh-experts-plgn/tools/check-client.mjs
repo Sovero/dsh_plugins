@@ -201,7 +201,12 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   const rolePrompt = read('role-prompt.js')
   assert.match(rolePrompt, /action `delegate`/u)
   assert.match(rolePrompt, /mcp__deft__search_skills/u)
-  assert.match(rolePrompt, /bold line/u)
+  assert.match(rolePrompt, /reportFormatInstruction\('expert', expert\)/u)
+  assert.match(rolePrompt, /reportFormatInstruction\('team', leadMember\)/u)
+  assert.match(read('report-style.js'), /### Итог/u)
+  assert.match(read('report-style.js'), /### Что сделано/u)
+  assert.match(read('report-style.js'), /### Проверка/u)
+  assert.match(read('report-style.js'), /### Риски и следующий шаг/u)
   assert.match(rolePrompt, /action `work`/u)
   assert.match(rolePrompt, /no subagent tool/u)
 })
@@ -245,10 +250,10 @@ check('manifest exports and files cover every runtime resource', () => {
   for (const exported of ['./index.js', './client.js', './locale/*.json', './icon.svg']) {
     assert.ok(Object.values(pkg.exports).includes(exported), `missing export ${exported}`)
   }
-  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
+  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'report-style.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
     assert.ok(pkg.files.includes(file), `missing files entry ${file}`)
   }
-  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
+  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'report-style.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
     assert.ok(existsSync(join(root, file)), `missing file ${file}`)
   }
 })
@@ -292,6 +297,7 @@ check('intermediate results are wired to the prompt, the work tool and the execu
   const index = read('index.js')
   const prompt = read('role-prompt.js')
   assert.match(index, /from '\.\/checkpoints\.js'/u)
+  assert.match(index, /from '\.\/report-style\.js'/u)
   assert.match(index, /cleanArtifact\(args\?\.artifact\)/u)
   assert.match(index, /row\.artifact = worker\.artifact/u)
   assert.match(prompt, /checkpointInstruction\(checkpointFor\(expert\)/u)
@@ -299,6 +305,10 @@ check('intermediate results are wired to the prompt, the work tool and the execu
   assert.match(read('checkpoints.js'), /export function checkpointFor/u)
   assert.match(client, /dx-exec-artifact/u)
   assert.match(client, /tool\.checkpoint/u)
+  assert.match(client, /tool\.result/u)
+  assert.match(client, /dx-exec-artifact-text/u)
+  assert.match(index, /args\?\.assignments/u, 'summon accepts personal assignments')
+  assert.match(index, /assignments\[expert\.id\]/u, 'each assignment is keyed by expert id')
 })
 
 check('team turns re-engage the lead on every user task', () => {
@@ -426,7 +436,10 @@ check('executor notifications are transient and do not alter the composer layout
   assert.match(clientCode, /createPortal\(content, document\.body\)/u)
   assert.match(clientCode, /kind: 'finished'/u)
   assert.match(clientCode, /kind: 'checkpoint'/u)
-  assert.match(clientCode, /toast\.finished|statusLabel\(t, worker\.status\)/u)
+  assert.match(clientCode, /statusLabel\(t, worker\.status, gender\)/u)
+  assert.match(clientCode, /tool\.finishedFemale/u)
+  assert.match(clientCode, /tool\.finishedMale/u)
+  assert.match(clientCode, /tool\.inProgress/u)
   assert.match(clientCode, /\}, 700\)/u)
   assert.match(clientCode, /worker\?\.status/u)
   assert.match(clientCode, /const finished = Array\.isArray\(data\.retiredWorkers\)/u)
