@@ -1335,6 +1335,32 @@ window.__ModuleLoader__.load({
       return stop > 80 ? cut.slice(0, stop).trimEnd() + '…' : cut.trimEnd() + '…'
     }
 
+    /** Short display name: the person before the em dash, not the whole role. */
+    function shortRoleName(value) {
+      const raw = String(value ?? '').trim()
+      const person = raw.split(' — ')[0].trim()
+      return person === '' ? raw : person
+    }
+
+    /** One compact line for a toast: what was done, or the final result. */
+    function toastSummary(worker, finished) {
+      const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
+      const lines = artifact.split(/\r?\n/u).map((line) => line.trim()).filter((line) => line !== '')
+      const preferred = finished
+        ? ['результат:', 'сделано:', 'проверено:']
+        : ['сделано:', 'дальше:', 'статус:']
+      let line = ''
+      for (const prefix of preferred) {
+        const found = lines.find((entry) => entry.toLocaleLowerCase('ru').startsWith(prefix))
+        if (found !== undefined) {
+          line = found
+          break
+        }
+      }
+      if (line === '') line = lines[0] ?? (typeof worker.note === 'string' ? taskLine(worker.note) : '')
+      return line.replace(/^(результат|сделано|дальше|статус|проверено|осталось)\s*:\s*/iu, '').trim()
+    }
+
     /**
      * One piece of work in the conversation: who handed it over, who took it,
      * and what the piece is. All three read at a glance — the assigner and the
@@ -1648,8 +1674,8 @@ window.__ModuleLoader__.load({
         const announce = (event) => {
           const worker = event.worker
           const id = `${Date.now()}-${seqRef.current++}`
-          setToasts((current) => [...current.slice(-3), { id, ...event }])
-          const ttl = event.kind === 'checkpoint' ? 8000 : 6000
+          setToasts((current) => [...current.slice(-2), { id, ...event }])
+          const ttl = event.kind === 'checkpoint' ? 6000 : 5000
           const handle = setTimeout(() => {
             setToasts((current) => current.filter((toast) => toast.id !== id))
             timersRef.current.delete(id)
@@ -1707,35 +1733,31 @@ window.__ModuleLoader__.load({
           const gender = typeof worker.gender === 'string' ? worker.gender : ''
           const note = typeof worker.note === 'string' ? taskLine(worker.note) : ''
           const artifact = typeof worker.artifact === 'string' ? worker.artifact.trim() : ''
+          const title = finished
+            ? `${shortRoleName(worker.name)} — ${statusLabel(t, worker.status, gender)}`
+            : `${t('toast.checkpoint')} · ${shortRoleName(worker.name)}`
+          const summary = toastSummary(worker, finished)
           return h(
             'div',
-            { className: 'dx-toast', key: toast.id, 'data-kind': toast.kind, 'data-tone': tone },
+            {
+              className: 'dx-toast',
+              key: toast.id,
+              'data-kind': toast.kind,
+              'data-tone': tone,
+              title: [String(worker.name ?? ''), note, artifact].filter((part) => part !== '').join('\n\n'),
+            },
             h(RoleIcon, {
               kind: 'expert',
               icon: worker.icon,
               name: worker.name,
               direction: typeof worker.direction === 'string' ? worker.direction : '',
-              size: 22,
+              size: 16,
             }),
             h(
               'div',
               { className: 'dx-toast-body' },
-              h(
-                'div',
-                { className: 'dx-toast-title' },
-                finished
-                  ? `${String(worker.name ?? '')} — ${statusLabel(t, worker.status, gender)}`
-                  : `${t('toast.checkpoint')} · ${String(worker.name ?? '')}`,
-              ),
-              note === '' ? null : h('div', { className: 'dx-toast-note' }, note),
-              artifact === ''
-                ? null
-                : h(
-                    'div',
-                    { className: 'dx-toast-result' },
-                    h('span', { className: 'dx-toast-artifact-label' }, finished ? t('tool.result') : t('tool.checkpoint')),
-                    h('pre', { className: 'dx-toast-artifact' }, artifact),
-                  ),
+              h('div', { className: 'dx-toast-title' }, title),
+              summary === '' ? null : h('div', { className: 'dx-toast-summary' }, summary),
             ),
             h(
               'button',
@@ -2324,18 +2346,15 @@ window.__ModuleLoader__.load({
 .dx-exec-artifact { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); }
 .dx-exec-artifact[data-kind='result'] { border-left-color: var(--dsw-alias-state-success-primary); }
 .dx-exec-artifact-text { margin: 0; color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
-.dx-toasts { position: fixed; right: 18px; bottom: 96px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
-.dx-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px 9px 11px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 17px; }
+.dx-toasts { position: fixed; right: 14px; bottom: 88px; z-index: 1200; display: flex; flex-direction: column; gap: 6px; width: min(300px, calc(100vw - 24px)); pointer-events: none; }
+.dx-toast { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 7px 6px 9px; border: 1px solid var(--dsw-alias-border-l1); border-left: 3px solid var(--dsw-alias-state-business-primary); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 4px 14px var(--dsw-alias-bg-mask-2); color: var(--dsw-alias-label-primary); font-size: 11px; line-height: 15px; }
 .dx-toast[data-tone='done'] { border-left-color: var(--dsw-alias-state-success-primary); }
 .dx-toast[data-tone='warn'] { border-left-color: var(--dsw-alias-label-tertiary); }
 .dx-toast[data-tone='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
-.dx-toast-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dx-toast-title { color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
-.dx-toast-note { color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; }
-.dx-toast-result { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
-.dx-toast-artifact-label { color: var(--dsw-alias-state-business-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.dx-toast-artifact { margin: 2px 0 0; padding: 5px 7px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11.5px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 110px; overflow-y: auto; }
-.dx-toast-close { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: none; border-radius: 6px; background: none; color: var(--dsw-alias-label-tertiary); font-size: 16px; line-height: 20px; cursor: pointer; }
+.dx-toast-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dx-toast-title { color: var(--dsw-alias-label-primary); font-size: 11px; line-height: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-toast-summary { color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-toast-close { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; border: none; border-radius: 5px; background: none; color: var(--dsw-alias-label-tertiary); font-size: 14px; line-height: 16px; cursor: pointer; }
 .dx-toast-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dx-toast-close:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
 .dx-settings { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; padding: 2px 0 24px; color: var(--dsw-alias-label-primary); font-size: 13px; }
