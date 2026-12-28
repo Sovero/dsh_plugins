@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Usage",
+    "description": "Shows real DeepSeek spending in DSH: tokens from assistant/message events, cost by UTC tariff with the multiplier fixed when the request starts, editable ₽/$ and ₽/¥ rates, and the DeepSeek API balance. The API key form appears only when no working key is available, and the key is stored in DSH credentials. Prices are a configurable preset, not an offer.",
+    "detail": "docs/DETAIL.md"
+  }
+}

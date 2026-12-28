@@ -1,0 +1,4 @@
+# DSH bundle patch: installed profiles merge this layer automatically.
+- insert:
+    - id: dsh-tariff
+      name: dsh-tariff

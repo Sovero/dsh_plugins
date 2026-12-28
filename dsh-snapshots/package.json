@@ -1,0 +1,56 @@
+{
+  "name": "dsh-snapshots",
+  "version": "1.0.2",
+  "description": "Snapshots for DeepSeek Harness: shadow git snapshots of the project stored outside the repository, safe rollback with an automatic safety snapshot, auto snapshot before every agent turn, and background project tests with the result shown in the UI.",
+  "license": "MIT",
+  "author": "Sovero",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "snapshots",
+    "rollback",
+    "shadow-git",
+    "tests"
+  ],
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./icon.svg",
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --check lib/core.js && node --check lib/store.js && node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Snapshots",
+    "description": "Shadow git snapshots of the project stored outside the repository: safe rollback with an automatic safety snapshot, auto snapshot before every agent turn, and background tests with the result shown in the UI.",
+    "detail": "docs/DETAIL.md"
+  }
+}

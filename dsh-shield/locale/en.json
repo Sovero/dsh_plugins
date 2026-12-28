@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Shield",
+    "description": "Protects the project folder and agent secrets: blocks paths outside the project, .env and key files, dangerous commands, masks API keys and tokens in output, and shows an interception log.",
+    "detail": "docs/DETAIL.md"
+  }
+}

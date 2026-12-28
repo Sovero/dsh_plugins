@@ -1,0 +1,55 @@
+{
+  "name": "dsh-shield",
+  "version": "1.0.1",
+  "description": "Щит для DeepSeek Harness: не выпускает инструменты за пределы папки проекта, блокирует секретные файлы и опасные команды, маскирует ключи и токены в выводе и ведёт журнал перехватов.",
+  "license": "MIT",
+  "author": "Sovero",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./icon.svg",
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/core.js && node --check lib/store.js && node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "shield",
+    "security",
+    "guard"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

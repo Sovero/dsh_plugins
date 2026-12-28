@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Снимки">
+  <defs>
+    <linearGradient id="dsh-snapshots-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#dsh-snapshots-bg)"/>
+  <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="19" y="18" width="29" height="23" rx="5" opacity=".5"/>
+    <rect x="14" y="23" width="30" height="24" rx="5" opacity=".9"/>
+    <path d="M30.5 29.5a6.3 6.3 0 1 0 5.6 5.2"/>
+    <path d="M31 26.2v3.3h-3.3"/>
+    <path d="M29 32.6v3l2.3 1.4"/>
+  </g>
+</svg>
