@@ -1263,6 +1263,8 @@ try {
     assert.match(FINAL_CARD_TEMPLATE, /Статус: выполнено/u)
     assert.match(FINAL_CARD_TEMPLATE, /Проверено:/u)
     assert.match(REPORT_FORMAT_REMINDER, /жирная атрибуция/u)
+    assert.match(REPORT_FORMAT_REMINDER, /<thinking>/u, 'visible reasoning tags are forbidden')
+    assert.match(female, /<thinking>/u, 'the final report instruction forbids visible reasoning tags')
     assert.match(reportFormatInstruction('expert', { gender: 'female' }), /work.*done: true/us, 'closing card is described in the report rules')
 
     const womanPrompt = buildRolePrompt({
@@ -1333,9 +1335,12 @@ try {
     assert.equal(lead.ok, true)
     assert.equal(leadStarted, 1, 'the lead report opens the turn')
     assert.ok(lead.workers.some((worker) => worker.lead === true), 'the lead is the first worker in the turn')
+    assert.equal(lead.reportedWorkers.length, 1, 'the lead work card names only the lead')
+    assert.equal(lead.reportedWorkers[0].lead, true)
     const member = JSON.parse(await tool.execute({ action: 'work', id: 'seed-frontend', note: 'Вёрстка' }, context))
     assert.equal(member.ok, true, 'after the lead opens the turn, a member piece is accepted')
     assert.ok(member.workers.some((worker) => worker.id === 'seed-frontend'), 'the member is recorded after the lead')
+    assert.deepEqual(member.reportedWorkers.map((worker) => worker.id), ['seed-frontend'], 'the member card does not repeat the lead and other workers')
   })
 
   await test('any expert can chain helpers four levels deep and reports helper starts upward', async () => {

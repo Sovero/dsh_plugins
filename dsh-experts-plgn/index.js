@@ -1111,7 +1111,8 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
             kept.unshift(entry)
             roles.setWorkers(sessionId, kept)
             if (typeof hooks.leadStarted === 'function') hooks.leadStarted(sessionId)
-            return reply({ action: 'work' })
+            const reportedWorkers = roleWorkersView(store, roles, sessionId).filter((worker) => worker.lead === true)
+            return reply({ action: 'work', reportedWorkers })
           }
           const data = state()
           const needle = reference.toLocaleLowerCase('ru')
@@ -1185,7 +1186,17 @@ export function makeExpertsTool(store, roles, memory, hooks = {}) {
           } catch {
             // The participation log must never break a work report.
           }
-          return reply({ action: 'work', warning })
+          const reportedWorkers = roleWorkersView(store, roles, sessionId).filter((worker) => {
+            if (worker.lead === true) return false
+            if (agentRef === '') {
+              return worker.id === expert.id
+                && (typeof worker.agentId !== 'string' || worker.agentId === '')
+                && (typeof worker.agentName !== 'string' || worker.agentName === '')
+            }
+            if (typeof agentId === 'string' && agentId !== '') return worker.agentId === agentId
+            return worker.agentName === agentRef
+          })
+          return reply({ action: 'work', warning, reportedWorkers })
         }
         if (action === 'summon') {
           const sessionId = toolSessionId(context)

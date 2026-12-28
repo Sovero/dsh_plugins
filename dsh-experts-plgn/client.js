@@ -1459,7 +1459,7 @@ window.__ModuleLoader__.load({
           for (const item of node) visit(item, depth + 1)
           return
         }
-        if (args === null && typeof node.action === 'string' && (node.done !== undefined || node.agent !== undefined || node.task !== undefined || node.id !== undefined)) {
+        if (args === null && typeof node.action === 'string' && (node.done !== undefined || node.agent !== undefined || node.task !== undefined || node.id !== undefined || node.lead !== undefined || node.artifact !== undefined)) {
           args = node
         }
         if (data === null && typeof node.ok === 'boolean') data = node
@@ -1492,7 +1492,7 @@ window.__ModuleLoader__.load({
      * @param {{ props: Record<string, any>, t: (key: string, vars?: Record<string, string | number>) => string }} input
      */
     function ExpertsToolCard({ props, t }) {
-      const { action: startAction, data, running } = readExpertsCall(props)
+      const { action: startAction, args, data, running } = readExpertsCall(props)
       // The result phase carries only the settled payload, so the action also
       // travels inside it.
       const action = startAction !== '' ? startAction : (typeof data?.action === 'string' ? data.action : '')
@@ -1533,21 +1533,32 @@ window.__ModuleLoader__.load({
       }
 
       if (action === 'work') {
-        const finished = Array.isArray(data.retiredWorkers) ? data.retiredWorkers : []
-        const all = Array.isArray(data.workers) ? data.workers : []
         const rows = []
-        for (const worker of finished) {
-          rows.push(h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true, assigner: data.assigner ?? null }))
-        }
-        for (const worker of all) {
-          const returned = typeof worker.status === 'string'
-          rows.push(h(ExecRow, {
-            key: `${returned ? 'returned' : 'live'}:${worker.agentId ?? ''}:${worker.id}:${worker.since ?? ''}`,
-            worker,
-            t,
-            returned,
-            assigner: data.assigner ?? null,
-          }))
+        if (Array.isArray(data.retiredWorkers)) {
+          for (const worker of data.retiredWorkers) {
+            rows.push(h(ExecRow, { key: `done:${worker.agentName ?? ''}:${worker.id}`, worker, t, returned: true, assigner: data.assigner ?? null }))
+          }
+        } else {
+          let reported = Array.isArray(data.reportedWorkers) ? data.reportedWorkers : null
+          if (reported === null) {
+            // Old payloads carried the whole active snapshot; show only the
+            // worker addressed by this particular call.
+            const all = Array.isArray(data.workers) ? data.workers : []
+            if (args?.lead === true) reported = all.filter((worker) => worker.lead === true)
+            else if (typeof args?.agent === 'string' && args.agent !== '') reported = all.filter((worker) => worker.agentName === args.agent)
+            else if (typeof args?.id === 'string' && args.id !== '') reported = all.filter((worker) => worker.id === args.id && !worker.agentId && !worker.agentName).slice(0, 1)
+            else reported = []
+          }
+          for (const [index, worker] of reported.entries()) {
+            const returned = typeof worker.status === 'string'
+            rows.push(h(ExecRow, {
+              key: `${returned ? 'returned' : 'work'}:${index}:${worker.agentId ?? ''}:${worker.id}:${worker.since ?? ''}`,
+              worker,
+              t,
+              returned,
+              assigner: data.assigner ?? null,
+            }))
+          }
         }
         if (rows.length === 0) return null
         return h(
