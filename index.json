@@ -328,11 +328,11 @@
       "versions": [
         {
           "version": "0.3.1",
-          "publishTimestamp": 1798051877,
+          "publishTimestamp": 1798485169,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "fafa0a3877ac4c8e25f194f9621686ee76d92426",
+            "commit": "834eb191bf5af6b5a642ae9ca13e3ac986521ae6",
             "path": "dsh-camera-live"
           },
           "engines": {
