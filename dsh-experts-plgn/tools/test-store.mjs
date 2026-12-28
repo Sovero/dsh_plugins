@@ -1263,8 +1263,11 @@ try {
     assert.match(FINAL_CARD_TEMPLATE, /Статус: выполнено/u)
     assert.match(FINAL_CARD_TEMPLATE, /Проверено:/u)
     assert.match(REPORT_FORMAT_REMINDER, /жирная атрибуция/u)
+    assert.match(REPORT_FORMAT_REMINDER, /task.*assignments.*note.*artifact.*по-русски/us, 'all user-visible tool fields are Russian')
     assert.match(REPORT_FORMAT_REMINDER, /<thinking>/u, 'visible reasoning tags are forbidden')
     assert.match(female, /<thinking>/u, 'the final report instruction forbids visible reasoning tags')
+    assert.match(female, /task.*assignments.*note.*artifact/us, 'the report rules list every visible tool field')
+    assert.match(female, /пиши по-русски/u, 'the report rules keep tool fields in Russian')
     assert.match(reportFormatInstruction('expert', { gender: 'female' }), /work.*done: true/us, 'closing card is described in the report rules')
 
     const womanPrompt = buildRolePrompt({
