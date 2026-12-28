@@ -199,6 +199,49 @@ export function createCollaborationStore({ file, log }) {
     },
 
     /**
+     * Move collaboration edges of retired single experts to their canonical
+     * cards. An edge whose both ends merge into one expert is dropped because
+     * it would otherwise become a self-link.
+     * @param {Record<string, string>} mapping old expert id → canonical expert id
+     * @param {Record<string, string>} [names] canonical expert id → expert name
+     * @returns {number} number of changed or dropped edges
+     */
+    remapExperts(mapping, names = {}) {
+      if (mapping === null || typeof mapping !== 'object') return 0
+      load()
+      let changed = 0
+      const next = []
+      for (const edge of edges) {
+        let fromId = edge.fromId
+        let toId = edge.toId
+        let fromName = edge.fromName
+        let toName = edge.toName
+        let touched = false
+        if (typeof mapping[fromId] === 'string' && mapping[fromId] !== '' && mapping[fromId] !== fromId) {
+          fromId = mapping[fromId]
+          touched = true
+        }
+        if (typeof mapping[toId] === 'string' && mapping[toId] !== '' && mapping[toId] !== toId) {
+          toId = mapping[toId]
+          touched = true
+        }
+        if (!touched) {
+          next.push(edge)
+          continue
+        }
+        changed += 1
+        if (fromId === toId) continue
+        if (typeof names[fromId] === 'string' && names[fromId] !== '') fromName = names[fromId]
+        if (typeof names[toId] === 'string' && names[toId] !== '') toName = names[toId]
+        next.push({ ...edge, fromId, fromName, toId, toName })
+      }
+      if (changed === 0) return 0
+      edges = next
+      persist()
+      return changed
+    },
+
+    /**
      * Aggregate interaction ratings by expert id.
      * @returns {Record<string, { outgoing: number, incoming: number, total: number, topPartners: Array<{ id: string, name: string, count: number }>, teams: string[] }>}
      */

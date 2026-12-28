@@ -118,18 +118,29 @@ check('catalog ships versioned Russian role briefs and a seed migration', () => 
   const game = read('seed-game.js')
   const workbuddy = read('seed-workbuddy.js')
   const curatedGroups = read('seed-curated-groups.js')
+  const curatedExperts = read('seed-curated-experts.js')
   const icons = read('icon-catalog.js')
   const client = read('client.js')
   assert.match(store, /export const DATA_VERSION = 13/u)
   assert.match(store, /description: 12000/u)
   assert.match(store, /export function upgradeSeedContent/u)
   assert.match(store, /from '\.\/seed-workbuddy\.js'/u)
-  assert.match(store, /\.\.\.WORKBUDDY_SEED_EXPERTS/u)
+  assert.match(store, /CURATED_SEED_EXPERTS/u)
   assert.match(store, /CURATED_SEED_GROUPS/u)
+  assert.match(curatedExperts, /CURATED_EXPERTS_REVISION = 36/u)
+  assert.match(curatedExperts, /\.\.\.WORKBUDDY_SEED_EXPERTS/u)
+  assert.match(curatedExperts, /export const CURATED_SEED_EXPERTS = /u)
+  assert.match(curatedExperts, /export const CURATED_EXPERT_REMAP = /u)
+  assert.match(curatedExperts, /export const CURATED_RETIRED_EXPERTS = /u)
+  assert.match(store, /CURATED_RETIRED_EXPERTS/u)
+  const host = read('index.js')
+  assert.match(host, /roles\.remapExperts\(CURATED_EXPERT_REMAP\)/u)
+  assert.match(host, /memory\.remapExperts\(CURATED_EXPERT_REMAP\)/u)
+  assert.match(host, /collaboration\.remapExperts\(CURATED_EXPERT_REMAP, CURATED_EXPERT_NAMES\)/u)
   assert.match(curatedGroups, /CURATED_GROUPS_REVISION = 35/u)
   assert.match(curatedGroups, /\.\.\.WORKBUDDY_SEED_GROUPS/u)
   assert.match(curatedGroups, /export const CURATED_SEED_GROUPS = \[/u)
-  assert.match(seeds, /export const SEED_REVISION = 35/u)
+  assert.match(seeds, /export const SEED_REVISION = 36/u)
   assert.match(seeds, /Ты — \*\*Ведущий разработчик\*\*/u)
   assert.match(seeds, /Ты — \*\*GameDesigner\*\*/u)
   assert.match(extra, /seed-team-lead/u)
@@ -250,10 +261,10 @@ check('manifest exports and files cover every runtime resource', () => {
   for (const exported of ['./index.js', './client.js', './locale/*.json', './icon.svg']) {
     assert.ok(Object.values(pkg.exports).includes(exported), `missing export ${exported}`)
   }
-  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'report-style.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
+  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'report-style.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-curated-groups.js', 'seed-curated-experts.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'assets/icons', 'docs', 'locale/*.json']) {
     assert.ok(pkg.files.includes(file), `missing files entry ${file}`)
   }
-  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'report-style.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
+  for (const file of ['index.js', 'memory.js', 'reflect.js', 'checkpoints.js', 'report-style.js', 'growth.js', 'collaboration.js', 'suggestions.js', 'store.js', 'seed-content.js', 'seed-groups.js', 'seed-curated-groups.js', 'seed-curated-experts.js', 'seed-extra.js', 'seed-game.js', 'seed-workbuddy.js', 'delegation.js', 'icon-catalog.js', 'improve.js', 'roles.js', 'role-prompt.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'NOTICE']) {
     assert.ok(existsSync(join(root, file)), `missing file ${file}`)
   }
 })

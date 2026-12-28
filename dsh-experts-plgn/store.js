@@ -32,15 +32,14 @@ function newId() {
   return id
 }
 import { dirname } from 'node:path'
-import { SEED_EXPERTS, SEED_REVISION } from './seed-content.js'
-import { EXTRA_SEED_EXPERTS } from './seed-extra.js'
-import { GAME_SEED_EXPERTS } from './seed-game.js'
-import { WORKBUDDY_SEED_EXPERTS, WORKBUDDY_RETIRED_EXPERTS, WORKBUDDY_RETIRED_GROUPS } from './seed-workbuddy.js'
+import { SEED_REVISION } from './seed-content.js'
+import { WORKBUDDY_RETIRED_EXPERTS, WORKBUDDY_RETIRED_GROUPS } from './seed-workbuddy.js'
 import { CURATED_GROUP_SOURCES, CURATED_SEED_GROUPS } from './seed-curated-groups.js'
+import { CURATED_SEED_EXPERTS, CURATED_RETIRED_EXPERTS } from './seed-curated-experts.js'
 import { chooseExpertIcon, faceMatchesGender, normalizeIcon } from './icon-catalog.js'
 
-/** Complete shipped catalog: base, management/architecture, game studio and the WorkBuddy Expert Center import. */
-const ALL_SEED_EXPERTS = [...SEED_EXPERTS, ...EXTRA_SEED_EXPERTS, ...GAME_SEED_EXPERTS, ...WORKBUDDY_SEED_EXPERTS]
+/** Curated shipped experts: team members, author roles and two direction cards. */
+const ALL_SEED_EXPERTS = CURATED_SEED_EXPERTS
 /** Curated teams shown to the user; retired overlaps stay in the old modules for history only. */
 const ALL_SEED_GROUPS = CURATED_SEED_GROUPS
 
@@ -426,7 +425,7 @@ export function upgradeSeedContent(data) {
   // юридические роли и команды, удалённые по требованию владельца, не должны
   // оставаться в профиле. Членство в группах чистится вместе с ролями; роли
   // участников удалённых команд остаются в каталоге отдельными экспертами.
-  const retiredExperts = new Set(WORKBUDDY_RETIRED_EXPERTS)
+  const retiredExperts = new Set([...WORKBUDDY_RETIRED_EXPERTS, ...CURATED_RETIRED_EXPERTS])
   if (retiredExperts.size > 0) {
     data.experts = data.experts.filter((expert) => !retiredExperts.has(expert.id))
     for (const group of data.groups) {

@@ -40,6 +40,7 @@ import { computeGrowth } from './growth.js'
 import { createCollaborationStore } from './collaboration.js'
 import { createSuggestionStore, analyzeGapsWithModel, buildAutoRoleBrief, buildAutoTeamBrief, resolveTeamMembers, proposeGroupForExpert, buildGroupUpdate } from './suggestions.js'
 import { CURATED_GROUP_NAMES, CURATED_GROUP_REMAP } from './seed-curated-groups.js'
+import { CURATED_EXPERT_NAMES, CURATED_EXPERT_REMAP } from './seed-curated-experts.js'
 
 /** Exact bridge path; Registered as one `exact` Web route. */
 const RPC_PATH = '/api/dsh-experts-plgn/rpc'
@@ -1747,6 +1748,9 @@ export function apply(ctx) {
   roles.remapGroups(CURATED_GROUP_REMAP)
   memory.remapGroups(CURATED_GROUP_REMAP)
   collaboration.remapTeams(CURATED_GROUP_REMAP, CURATED_GROUP_NAMES)
+  roles.remapExperts(CURATED_EXPERT_REMAP)
+  memory.remapExperts(CURATED_EXPERT_REMAP)
+  collaboration.remapExperts(CURATED_EXPERT_REMAP, CURATED_EXPERT_NAMES)
 
   /** Remember a missing-role proposal unless the catalog already has it. */
   const addSuggestion = (input) => {

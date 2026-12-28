@@ -443,17 +443,36 @@ export function createMemoryStore({ file, log, limits }) {
      * @returns {number} number of old notebooks moved
      */
     remapGroups(mapping) {
+      return this.remapTargets('group', mapping)
+    },
+
+    /**
+     * Merge notebooks of retired single experts into their canonical card.
+     * @param {Record<string, string>} mapping old expert id → canonical expert id
+     * @returns {number} number of old notebooks moved
+     */
+    remapExperts(mapping) {
+      return this.remapTargets('expert', mapping)
+    },
+
+    /**
+     * @param {'group' | 'expert'} kind
+     * @param {Record<string, string>} mapping
+     * @returns {number}
+     */
+    remapTargets(kind, mapping) {
       if (mapping === null || typeof mapping !== 'object') return 0
+      if (kind !== 'group' && kind !== 'expert') return 0
       load()
       const draft = structuredClone(entries)
       let moved = 0
       for (const [from, to] of Object.entries(mapping)) {
         if (typeof from !== 'string' || typeof to !== 'string' || from === '' || to === '' || from === to) continue
-        const fromKey = targetKey('group', from)
+        const fromKey = targetKey(kind, from)
         const source = draft[fromKey]
         if (source === undefined) continue
         delete draft[fromKey]
-        const toKey = targetKey('group', to)
+        const toKey = targetKey(kind, to)
         const target = draft[toKey] ?? []
         const ids = new Set(target.map((entry) => entry.id))
         const notes = new Set(

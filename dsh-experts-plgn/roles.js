@@ -380,6 +380,39 @@ export function createRoleStore({ file, limit = MAX_ROLE_SESSIONS, log }) {
       return changed
     },
 
+    /**
+     * Move saved expert selections and live worker rows to the kept card that
+     * absorbed a retired single expert. Group selections are handled by
+     * `remapGroups`.
+     * @param {Record<string, string>} mapping old expert id → canonical expert id
+     * @returns {number} number of changed sessions and worker rows
+     */
+    remapExperts(mapping) {
+      if (mapping === null || typeof mapping !== 'object') return 0
+      load()
+      let changed = 0
+      for (const entry of Object.values(data.sessions)) {
+        if (entry.kind !== 'expert') continue
+        const target = mapping[entry.id]
+        if (typeof target === 'string' && target !== '' && target !== entry.id) {
+          entry.id = target
+          changed += 1
+        }
+      }
+      for (const list of Object.values(data.workers)) {
+        for (const worker of list) {
+          if (typeof worker.expertId !== 'string') continue
+          const target = mapping[worker.expertId]
+          if (typeof target === 'string' && target !== '' && target !== worker.expertId) {
+            worker.expertId = target
+            changed += 1
+          }
+        }
+      }
+      if (changed > 0) persist()
+      return changed
+    },
+
     /** @returns {number} number of stored selections. */
     size() {
       load()
