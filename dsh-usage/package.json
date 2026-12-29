@@ -1,6 +1,6 @@
 {
   "name": "dsh-usage",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Учёт реальных токенов DeepSeek в DSH: стоимость по UTC-тарифу, редактируемые курсы, баланс DeepSeek API и ключ доступа.",
   "license": "MIT",
   "author": "Sovero",

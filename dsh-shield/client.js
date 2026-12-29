@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-shield'
     const TAB_ID = 'dsh-shield'
     const API = '/api/dsh-shield'
-    const VERSION = '1.0.1'
+    const VERSION = '1.0.2'
 
     const RU = {
       trigger: 'Щит',

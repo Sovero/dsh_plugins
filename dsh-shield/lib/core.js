@@ -6,7 +6,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 
 export const PLUGIN_ID = 'dsh-shield'
-export const VERSION = '1.0.1'
+export const VERSION = '1.0.2'
 
 export const DEFAULT_CONFIG = Object.freeze({
   enabled: true,

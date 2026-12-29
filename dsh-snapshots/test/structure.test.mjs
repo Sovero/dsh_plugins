@@ -30,7 +30,7 @@ test('package: all required files exist and no JSON has a BOM', () => {
 test('package.json matches the DSH plugin contract', () => {
   const pkg = JSON.parse(read('package.json'))
   assert.equal(pkg.name, 'dsh-snapshots')
-  assert.equal(pkg.version, '1.0.2')
+  assert.equal(pkg.version, '1.0.3')
   assert.equal(pkg.author, 'Sovero')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.type, 'module')

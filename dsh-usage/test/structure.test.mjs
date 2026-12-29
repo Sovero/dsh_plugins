@@ -42,11 +42,11 @@ test('required files exist, are non-empty and have no UTF-8 BOM', () => {
   assert.equal(TEXT_FILES.some((rel) => rel.startsWith('test/')), true)
 })
 
-test('package.json: dsh-usage 1.0.1, Sovero, MIT, contract exports, files and dsh block', () => {
+test('package.json: dsh-usage 1.0.2, Sovero, MIT, contract exports, files and dsh block', () => {
   const raw = read('package.json')
   const pkg = JSON.parse(raw)
   assert.equal(pkg.name, 'dsh-usage')
-  assert.equal(pkg.version, '1.0.1')
+  assert.equal(pkg.version, '1.0.2')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.author, 'Sovero')
   assert.equal(pkg.type, 'module')

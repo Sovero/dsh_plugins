@@ -38,7 +38,7 @@ import { createStore } from './lib/store.js'
 
 export const inject = ['webServer']
 export const API_PREFIX = '/api/dsh-usage'
-export const VERSION = '1.0.1'
+export const VERSION = '1.0.2'
 
 const BALANCE_URL = 'https://api.deepseek.com/user/balance'
 const KEY_REF = 'DEEPSEEK_API_KEY'
