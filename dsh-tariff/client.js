@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const NS = 'dsh-tariff'
     const TAB_ID = 'dsh-tariff'
-    const VERSION = '1.0.1'
+    const VERSION = '1.0.2'
     const ZONE_KEY = 'dsh-tariff:timezone'
     const MODE_KEY = 'dsh-tariff:mode'
     const ZONES = ['local', 'msk', 'utc']

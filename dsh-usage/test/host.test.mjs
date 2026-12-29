@@ -175,7 +175,7 @@ function authService(calls, granted = GRANTED) {
 test('apply: registers the prefix route, both listeners and cleans everything up', async (t) => {
   const dir = tempDir(t)
   const ctx = createCtx({})
-  assert.equal(VERSION, '1.0.1')
+  assert.equal(VERSION, '1.0.2')
   assert.deepEqual(inject, ['webServer'])
   apply(ctx, { dataDir: dir, debounceMs: 5 })
   assert.equal(ctx.routes.length, 1)
@@ -194,7 +194,7 @@ test('apply: registers the prefix route, both listeners and cleans everything up
   assert.equal(res.statusCode, 200)
   const parsed = JSON.parse(res.body)
   assert.equal(parsed.ok, true)
-  assert.equal(parsed.value.version, '1.0.1')
+  assert.equal(parsed.value.version, '1.0.2')
   assert.equal(parsed.value.totals.calls, 0)
   assert.equal(parsed.value.syncing, false, 'without sessionQuery the backfill finishes at once')
 

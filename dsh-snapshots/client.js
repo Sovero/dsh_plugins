@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-snapshots'
     const TAB_ID = 'dsh-snapshots'
     const API = '/api/dsh-snapshots'
-    const VERSION = '1.0.2'
+    const VERSION = '1.0.3'
     const MAX_SHOWN = 30
     const CONFIRM_MS = 5000
 

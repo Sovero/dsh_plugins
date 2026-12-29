@@ -120,7 +120,7 @@ test('ShieldStore: defaults, atomic persistence, partial updates and whitelist l
   })
   assert.deepEqual(store.getLog(), [])
   assert.equal(store.getState().version, VERSION)
-  assert.equal(store.getState().version, '1.0.1')
+  assert.equal(store.getState().version, '1.0.2')
 
   const updated = store.updateConfig({ blockSecrets: false, whitelist: [' logs ', '', ' .env.example '] })
   assert.equal(updated.blockSecrets, false)
@@ -199,7 +199,7 @@ test('Host API: state, config validation, method/route errors and body limit', a
   assert.equal(res.status, 200)
   assert.equal(res.headers['Cache-Control'], 'no-store, max-age=0')
   assert.equal(res.json.ok, true)
-  assert.equal(res.json.value.version, '1.0.1')
+  assert.equal(res.json.value.version, '1.0.2')
   assert.deepEqual(res.json.value.log, [])
   assert.deepEqual(res.json.value.config, {
     enabled: true, blockOutside: true, blockSecrets: true, blockDangerous: true, maskOutput: true, whitelist: [],

@@ -1,5 +1,5 @@
-// Client half of dsh-camera-live: a camera launcher in the composer tool row
-// and a live-frame panel docked under the composer. Plain browser JavaScript,
+// Client half of dsh-camera-live: a camera action in the left sidebar panel
+// list and a live-frame tab in the right sidebar pane. Plain browser JavaScript,
 // no imports and no JSX; React comes from the DSH module table.
 window.__ModuleLoader__.load({
   id: 'dsh-camera-live',

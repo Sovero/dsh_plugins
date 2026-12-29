@@ -1,6 +1,6 @@
 {
   "name": "dsh-snapshots",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Snapshots for DeepSeek Harness: shadow git snapshots of the project stored outside the repository, safe rollback with an automatic safety snapshot, auto snapshot before every agent turn, and background project tests with the result shown in the UI.",
   "license": "MIT",
   "author": "Sovero",

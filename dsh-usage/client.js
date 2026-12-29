@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-usage'
     const TAB_ID = 'dsh-usage'
     const API = '/api/dsh-usage'
-    const VERSION_LABEL = 'v1.0.1'
+    const VERSION_LABEL = 'v1.0.2'
     const CURRENCY_KEY = 'dsh-usage:currency'
 
     const RU = {

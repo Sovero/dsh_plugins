@@ -36,7 +36,7 @@ test('required package files exist and contain no BOM', () => {
 
 test('package.json matches the workshop contract', () => {
   assert.equal(pkg.name, 'dsh-tariff')
-  assert.equal(pkg.version, '1.0.1')
+  assert.equal(pkg.version, '1.0.2')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.author, 'Sovero')
   assert.equal(pkg.type, 'module')
@@ -107,7 +107,7 @@ test('client.js is plain browser JavaScript with the required DSH wiring', () =>
   assert.match(clientSource, /const h = React\.createElement/)
   assert.match(clientSource, /const NS = 'dsh-tariff'/)
   assert.match(clientSource, /const TAB_ID = 'dsh-tariff'/)
-  assert.match(clientSource, /const VERSION = '1\.0\.1'/)
+  assert.match(clientSource, /const VERSION = '1\.0\.2'/)
   // Only react is required; no imports or exports (no build step).
   const requires = [...clientSource.matchAll(/\brequire\(([^)]*)\)/g)].map((m) => m[1].trim())
   assert.deepEqual(requires, ["'react'"])
@@ -253,7 +253,7 @@ test('LICENSE is MIT by Sovero', () => {
 test('README and DETAIL document the schedule, storage keys and limitations', () => {
   const readme = readText('README.md')
   const detail = readText('docs/DETAIL.md')
-  for (const needle of ['dsh-tariff', 'Тариф', '1.0.1', 'Sovero', 'MIT', '01:00–04:00', '06:00–10:00', '×0.5', '×2', '04:00–07:00', '09:00–13:00', '62:37:14', 'dsh-tariff:timezone', 'dsh-tariff:mode', 'node --test', 'Местное', 'МСК', 'Авто', 'Дорогое', 'Дешёвое', 'sidebar.panellist', 'order: 101', 'order: 41', 'client-parity.test.mjs']) {
+  for (const needle of ['dsh-tariff', 'Тариф', '1.0.2', 'Sovero', 'MIT', '01:00–04:00', '06:00–10:00', '×0.5', '×2', '04:00–07:00', '09:00–13:00', '62:37:14', 'dsh-tariff:timezone', 'dsh-tariff:mode', 'node --test', 'Местное', 'МСК', 'Авто', 'Дорогое', 'Дешёвое', 'sidebar.panellist', 'order: 101', 'order: 41', 'client-parity.test.mjs']) {
     assert.equal(readme.includes(needle), true, 'README mentions ' + needle)
   }
   for (const needle of ['Тариф', 'UTC', '01:00–04:00', '06:00–10:00', '04:00–07:00', '09:00–13:00', '62:37:14', 'Местное', 'МСК', '«Авто»', '«Дорогое»', '«Дешёвое»', 'Ручной предпросмотр', 'dsh-tariff:timezone', 'dsh-tariff:mode', 'Ограничения']) {
