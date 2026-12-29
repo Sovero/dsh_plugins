@@ -81,8 +81,8 @@ test('renders the camera-style panel: header, clock, chip, countdown, switchers 
 
     // Header: icon + one-word title + version badge on the left, clock on the right.
     const heading = byClass(tree, 'dsh-tariff-heading')[0]
-    assert.equal(collectText(heading), 'Тарифv1.0.2')
-    assert.equal(byClass(heading, 'dsh-tariff-version')[0].props['aria-label'], 'Версия 1.0.2')
+    assert.equal(collectText(heading), 'Тарифv1.1.0')
+    assert.equal(byClass(heading, 'dsh-tariff-version')[0].props['aria-label'], 'Версия 1.1.0')
     assert.equal(byClass(tree, 'dsh-tariff-clock')[0].children.length > 0, true)
     assert.equal(collectText(byClass(tree, 'dsh-tariff-clock')[0]), '13:22:46 UTC+3')
     const headerIcons = findAll(heading, (el) => typeof el.type === 'function' && el.type.name === 'TariffIcon')
@@ -307,7 +307,7 @@ test('English locale translates the whole panel', () => {
   const app = setup({ storage, localeId: 'en' })
   try {
     assert.equal(byTag(app.tree, 'section')[0].props['aria-label'], 'Tariff')
-    assert.equal(collectText(byClass(app.tree, 'dsh-tariff-heading')[0]), 'Tariffv1.0.2')
+    assert.equal(collectText(byClass(app.tree, 'dsh-tariff-heading')[0]), 'Tariffv1.1.0')
     assert.equal(collectText(byClass(app.tree, 'dsh-tariff-clock')[0]), '10:22:46 UTC+0')
     assert.equal(collectText(app.chip()), 'Cheap time · ×0.5')
     assert.equal(collectText(byClass(app.tree, 'dsh-tariff-countLabel')[0]), 'Until expensive time:')

@@ -3,7 +3,7 @@
 Виджет DeepSeek Harness: текущий тариф DeepSeek по UTC, обратный отсчёт до смены, расписание дорогих окон, выбор часового пояса и режима просмотра. Дизайн повторяет структуру плагина `dsh-camera-live`: панель, шапка с иконкой и бейджем версии, чипы, токены темы и адаптивность через container query.
 
 - Пакет: `dsh-tariff`
-- Версия: `1.0.2`
+- Версия: `1.1.0`
 - Автор: Sovero
 - Лицензия: MIT
 - Тип: только клиент; Host `index.js` — пустой `apply()`, без HTTP API и без сетевых запросов
@@ -59,7 +59,7 @@
 
 ```
 dsh-tariff/
-  package.json          манифест пакета (dsh-tariff 1.0.2, exports, files)
+  package.json          манифест пакета (dsh-tariff 1.1.0, exports, files)
   cordis.patch.yml      bundle-патч: insert dsh-tariff
   index.js              пустой Host apply()
   client.js             клиент: логика-копия, CSS, компоненты, регистрация слотов

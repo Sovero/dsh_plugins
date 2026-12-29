@@ -37,7 +37,7 @@ test('client.js loads through window.__ModuleLoader__.load and requires only rea
   // The test hooks stay hidden from Object.keys/the host module table.
   assert.equal(Object.keys(loaded.plugin).includes('__test'), false)
   assert.equal(typeof loaded.plugin.__test, 'object')
-  assert.equal(loaded.plugin.__test.VERSION, '1.0.2')
+  assert.equal(loaded.plugin.__test.VERSION, '1.1.0')
   assert.equal(loaded.definition.id, 'dsh-tariff')
   assert.equal(loaded.plugin.__test.ZONE_KEY, 'dsh-tariff:timezone')
   assert.equal(loaded.plugin.__test.MODE_KEY, 'dsh-tariff:mode')

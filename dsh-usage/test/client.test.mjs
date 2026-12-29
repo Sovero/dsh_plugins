@@ -250,13 +250,13 @@ test('drawer wiring and render: launcher, main bridge, tab definition, loading p
   assert.equal(section.props['data-syncing'], '0')
   const text = textOf(section)
   assert.equal(text.includes('Расход'), true)
-  assert.equal(text.includes('v1.0.2'), true)
+  assert.equal(text.includes('v1.1.0'), true)
   assert.equal(text.includes('Загружаем данные…'), true)
   assert.equal(text.includes('580'), false, 'no demo call count')
   assert.equal(text.includes('110,91'), false, 'no demo amount')
   assert.equal(text.includes('1,3363'), false, 'no demo dollar amount')
   const badge = findOne(section, byClass('dsh-usage-badge'))
-  assert.equal(textOf(badge), 'v1.0.2')
+  assert.equal(textOf(badge), 'v1.1.0')
   const style = findOne(tree, (element) => element.type === 'style')
   assert.equal(typeof style.props.children, 'string')
   assert.equal(style.props.children.includes('.dsh-usage-panel{'), true)
@@ -301,7 +301,7 @@ function utc(day, hours = 0, minutes = 0, seconds = 0, ms = 0) {
 function loadedState(overrides = {}) {
   const usd = 0.211204
   return {
-    version: '1.0.2',
+    version: '1.1.0',
     syncing: false,
     sync: { scanned: 1, total: 1, errors: 0 },
     rates: { usdRub: 83, cnyRub: 12 },
