@@ -14,7 +14,7 @@ test('manifest: identity, exports, files, DSH metadata and scripts', () => {
   assert.notDeepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'package.json must not have a BOM')
   const pkg = JSON.parse(raw.toString('utf8'))
   assert.equal(pkg.name, 'dsh-shield')
-  assert.equal(pkg.version, '1.0.2')
+  assert.equal(pkg.version, '1.1.0')
   assert.equal(pkg.author, 'Sovero')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.type, 'module')
@@ -64,7 +64,7 @@ test('cordis patch, locale metadata, docs, license and SVG icon are present', ()
   assert.match(detail, /API|api/)
   const readme = read('README.md')
   assert.match(readme, /dsh-shield/)
-  assert.match(readme, /1\.0\.2/)
+  assert.match(readme, /1\.1\.0/)
   assert.match(readme, /Sovero/)
   assert.match(readme, /MIT/)
   assert.match(readme, /node --test/)
@@ -91,14 +91,14 @@ test('core exports the required pure functions and host modules import cleanly',
   ]) {
     assert.ok(name in core, `core export ${name}`)
   }
-  assert.equal(core.VERSION, '1.0.2')
+  assert.equal(core.VERSION, '1.1.0')
   assert.deepEqual(Object.keys(core.DEFAULT_CONFIG).sort(), [
     'blockDangerous', 'blockOutside', 'blockSecrets', 'enabled', 'maskOutput', 'whitelist',
   ])
   const host = await import('../index.js')
   assert.equal(typeof host.apply, 'function')
   assert.equal(host.API_PREFIX, '/api/dsh-shield')
-  assert.equal(host.VERSION, '1.0.2')
+  assert.equal(host.VERSION, '1.1.0')
   assert.ok(host.inject.includes('webServer'))
   assert.ok(host.inject.includes('tools'))
   const indexSource = read('index.js')
@@ -155,7 +155,7 @@ test('client is a plain-module React tab with the camera-style registration and 
   // Visual and content requirements.
   for (const marker of [
     '.dsh-shield-panel', '.dsh-shield-head', '.dsh-shield-body', '--dsw-alias-border-l1',
-    '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-radius-lg,16px',
+    '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-alias-bg-base', 'border-radius:14px',
     'container-type:inline-size', '@container (max-width:430px)', 'var(--dsw-alias-button-primary-fill',
     'var(--dsw-alias-state-success-primary)', 'var(--dsw-alias-state-error-primary)',
   ]) assert.ok(client.includes(marker), `CSS/UI marker ${marker}`)

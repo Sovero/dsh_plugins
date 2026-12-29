@@ -4,7 +4,7 @@
 import path from 'node:path'
 
 export const PLUGIN_ID = 'dsh-snapshots'
-export const VERSION = '1.0.3'
+export const VERSION = '1.1.0'
 export const API_PREFIX = '/api/dsh-snapshots'
 
 export const LIMITS = Object.freeze({

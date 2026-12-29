@@ -327,12 +327,12 @@
       },
       "versions": [
         {
-          "version": "0.4.0",
-          "publishTimestamp": 1798560584,
+          "version": "0.5.0",
+          "publishTimestamp": 1798561775,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "8fd73f5fbad037ecea34d305546434ab52e12939",
+            "commit": "d6c7ebec830c8cbe53b3519726b2ea839b893c66",
             "path": "dsh-camera-live"
           },
           "engines": {
@@ -370,12 +370,12 @@
       },
       "versions": [
         {
-          "version": "1.0.2",
-          "publishTimestamp": 1798560584,
+          "version": "1.1.0",
+          "publishTimestamp": 1798561775,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "8fd73f5fbad037ecea34d305546434ab52e12939",
+            "commit": "d6c7ebec830c8cbe53b3519726b2ea839b893c66",
             "path": "dsh-tariff"
           },
           "engines": {
@@ -414,12 +414,12 @@
       },
       "versions": [
         {
-          "version": "1.0.2",
-          "publishTimestamp": 1798560584,
+          "version": "1.1.0",
+          "publishTimestamp": 1798561775,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "8fd73f5fbad037ecea34d305546434ab52e12939",
+            "commit": "d6c7ebec830c8cbe53b3519726b2ea839b893c66",
             "path": "dsh-usage"
           },
           "engines": {
@@ -458,12 +458,12 @@
       },
       "versions": [
         {
-          "version": "1.0.3",
-          "publishTimestamp": 1798560584,
+          "version": "1.1.0",
+          "publishTimestamp": 1798561775,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "8fd73f5fbad037ecea34d305546434ab52e12939",
+            "commit": "d6c7ebec830c8cbe53b3519726b2ea839b893c66",
             "path": "dsh-snapshots"
           },
           "engines": {
@@ -501,12 +501,12 @@
       },
       "versions": [
         {
-          "version": "1.0.2",
-          "publishTimestamp": 1798560584,
+          "version": "1.1.0",
+          "publishTimestamp": 1798561775,
           "source": {
             "type": "git",
             "url": "https://github.com/Sovero/dsh_plugins",
-            "commit": "8fd73f5fbad037ecea34d305546434ab52e12939",
+            "commit": "d6c7ebec830c8cbe53b3519726b2ea839b893c66",
             "path": "dsh-shield"
           },
           "engines": {
